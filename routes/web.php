@@ -104,6 +104,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/collezioni/{collection}/posts/{post}', [CollectionController::class, 'save'])->name('collections.save');
     Route::delete('/collezioni/{collection}/posts/{post}', [CollectionController::class, 'remove'])->name('collections.remove');
 
+    Route::get('/attori/{actor}/collezioni/salva', [CollectionController::class, 'actorPicker'])->name('collections.actors.picker');
+    Route::post('/collezioni/{collection}/attori/{actor}', [CollectionController::class, 'saveActor'])->name('collections.actors.save');
+    Route::delete('/collezioni/{collection}/attori/{actor}', [CollectionController::class, 'removeActor'])->name('collections.actors.remove');
+
     Route::get('/home', [FeedController::class, 'index'])->name('feed.index');
     Route::get('/tendenze/sidebar', [HashtagController::class, 'sidebar'])->name('hashtags.sidebar');
     Route::get('/mondo', [WorldController::class, 'index'])->name('world.index');
@@ -413,6 +417,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/attori/{actor}/seguiti', [ActorProfileController::class, 'following'])->name('actors.following');
     Route::get('/attori/{actor}/fissati', [ActorProfileController::class, 'featured'])->name('actors.featured');
     Route::get('/attori/{actor}/collezioni', [ActorProfileController::class, 'collections'])->name('actors.collections');
+    Route::get('/attori/{actor}/collezioni/{collection}', [ActorProfileController::class, 'collection'])->name('actors.collection');
     Route::get('/attori/{actor}/foto', [ActorProfileController::class, 'photos'])->name('actors.photos');
     Route::get('/attori/{actor}/eventi', [ActorProfileController::class, 'events'])->name('actors.events');
     Route::get('/attori/{actor}/attivita', [ActorProfileController::class, 'activity'])->name('actors.activity');

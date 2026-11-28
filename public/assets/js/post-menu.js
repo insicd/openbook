@@ -26,6 +26,21 @@
             return;
         }
 
+        var profileCollectionLink = event.target.closest('[data-profile-collection-link]');
+        if (profileCollectionLink && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            openProfileCollectionPicker(profileCollectionLink);
+            return;
+        }
+
+        var profileCollectionBack = event.target.closest('[data-profile-collection-back]');
+        if (profileCollectionBack) {
+            var profileMenu = profileCollectionBack.closest('details');
+            restoreProfileActions(profileMenu);
+            profileMenu.querySelector('[data-profile-collection-link]').focus();
+            return;
+        }
+
         var shareMenu = event.target.closest('.ob-post__share-menu');
 
         if (shareMenu && typeof navigator.share === 'function') {
@@ -71,21 +86,17 @@
             return;
         }
 
-        if (!target.matches || !target.matches(MENU_SELECTOR) || !target.open) {
+        if (!target.matches || !target.matches(MENU_SELECTOR)) {
+            return;
+        }
+
+        if (!target.open) {
+            restoreProfileActions(target);
             return;
         }
 
         if (target.hasAttribute('data-collection-picker')) {
-            var panel = target.querySelector('[data-collection-options]');
-            fetch(target.getAttribute('data-collection-picker'), {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                credentials: 'same-origin'
-            }).then(function (response) {
-                if (!response.ok) throw new Error('Collection picker unavailable');
-                return response.text();
-            }).then(function (html) {
-                panel.innerHTML = html;
-            }).catch(function () {
+            loadCollectionOptions(target.getAttribute('data-collection-picker'), target.querySelector('[data-collection-options]')).catch(function () {
                 // Keep the ordinary page link available if the request fails.
             });
         }
@@ -96,6 +107,39 @@
             }
         });
     }, true);
+
+    function loadCollectionOptions(url, panel) {
+        return fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            redirect: 'error'
+        }).then(function (response) {
+            if (!response.ok) throw new Error('Collection picker unavailable');
+            return response.text();
+        }).then(function (html) {
+            panel.innerHTML = html;
+        });
+    }
+
+    function openProfileCollectionPicker(link) {
+        var menu = link.closest('details');
+        var picker = menu.querySelector('[data-profile-collection-picker]');
+        loadCollectionOptions(link.href, picker.querySelector('[data-collection-options]')).then(function () {
+            if (!menu.open) return;
+            menu.querySelector('[data-profile-actions]').hidden = true;
+            picker.hidden = false;
+            picker.querySelector('[data-profile-collection-back]').focus();
+        }).catch(function () {
+            if (menu.open) window.location.assign(link.href);
+        });
+    }
+
+    function restoreProfileActions(menu) {
+        var picker = menu.querySelector('[data-profile-collection-picker]');
+        if (!picker) return;
+        picker.hidden = true;
+        menu.querySelector('[data-profile-actions]').hidden = false;
+    }
 
     function copyPostUrl(button) {
         var url = button.getAttribute('data-copy-url');

@@ -7,7 +7,7 @@
     data-error-label="{{ __('openbook.world.infinite_scroll.error') }}"
 >
     @forelse ($suggestedActors as $rowActor)
-        @include('world._suggestion', ['rowActor' => $rowActor])
+        @include('profile._suggestion', ['rowActor' => $rowActor])
     @empty
         @unless ($fragment ?? false)
             <div class="ob-empty-state">

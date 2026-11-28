@@ -434,6 +434,7 @@ return [
 
     'follow' => [
         'follow' => 'Segui',
+        'already_following' => 'Segui già',
         'unfollow' => 'Smetti di seguire',
         'cancel_request' => 'Annulla richiesta',
         'pending_requests' => 'Richieste di follow in attesa',
@@ -1360,6 +1361,12 @@ return [
     ],
 
     'collections' => [
+        'actors' => 'Profili',
+        'add_actor' => 'Aggiungi a collezione',
+        'actor_bookmarked' => 'Profilo già salvato in una collezione',
+        'actor_saved' => 'Profilo salvato nella collezione.',
+        'actor_removed' => 'Profilo rimosso dalla collezione.',
+        'back_to_actions' => 'Torna alle azioni del profilo',
         'description' => 'Descrizione (facoltativa)',
         'add_description' => 'Aggiungi descrizione',
         'edit_description' => 'Modifica descrizione',
@@ -1381,6 +1388,7 @@ return [
         'apply' => 'Applica',
         'empty' => 'Nessuna collezione da mostrare.',
         'no_posts' => 'Nessun post salvato da mostrare.',
+        'no_actors' => 'Nessun profilo disponibile da mostrare.',
     ],
 
     'footer' => [

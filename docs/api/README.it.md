@@ -126,6 +126,8 @@ la home personale. `postAnnounce` è il contesto di un rilancio selezionato dal
 feed e può essere assente. Non viene inventato per dettagli, World o /me/posts.
 `postMyInteractions.postDirectAnnounced` indica invece il proprio rilancio
 manuale; `postAnnounced` comprende anche le condivisioni implicite delle citazioni.
+`postMyInteractions.postBookmarked` vale true quando il post è salvato in
+almeno una collezione dell’utente autenticato.
 
 Il dettaglio Person aggiorna metadati e conteggi remoti secondo le cache
 esistenti; il suo elenco post importa i contenuti quando scade il TTL.

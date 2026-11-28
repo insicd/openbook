@@ -19,11 +19,16 @@ la [roadmap](docs/roadmap.md).
 ## [26.48] - Happy Nacho
 
 ### Added
-- **Collezioni personali di post**: salvataggio e rimozione dal menu sotto i
-  post, tab sul profilo e raccolte pubbliche o private con descrizione
-  facoltativa che supporta Markdown, hashtag e menzioni. Gli altri vedono solo
-  i post pubblici consentiti dall’autore; il proprietario mantiene i normali
-  filtri di lettura.
+- **Collezioni personali di post e profili**: salvataggio e rimozione dal menu
+  sotto i post o dai tre puntini di un profilo. Le raccolte pubbliche e
+  private hanno una descrizione facoltativa con Markdown, hashtag e menzioni,
+  visibile anche nell’elenco. Un occhio barrato indica le raccolte private nel selettore.
+  I profili salvati compaiono sopra i post, con il comando Segui e lo stato
+  del follow. I post continuano a rispettare visibilità e preferenze dell’autore.
+  Le risposte REST dei post indicano se l’utente li ha salvati in una collezione.
+- **Collezioni di profili Mastodon** nel tab Collezioni dei profili remoti.
+  Le raccolte pubbliche elencate mantengono l’ordine scelto dal curatore e
+  vengono aggiornate a richiesta con una cache di 24 ore.
 - **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
   paginazione cronologica e i normali controlli di visibilità dei post.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e

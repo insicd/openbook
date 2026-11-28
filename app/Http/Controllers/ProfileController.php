@@ -8,6 +8,7 @@ use App\Application\Queries\ActorMediaQuery;
 use App\Application\Queries\FeedCursor;
 use App\Application\Queries\FeedQuery;
 use App\Application\Queries\FollowListQuery;
+use App\Application\Services\CollectionManager;
 use App\Application\Services\FollowManager;
 use App\Application\Services\PublicWebVisibility;
 use App\Application\Services\QuotedActorResolver;
@@ -75,7 +76,7 @@ class ProfileController extends Controller
         $viewer = $request->user()?->actor;
         $selected = Collection::query()->visibleTo($viewer)->findOrFail($collection);
         $owner = $selected->actor;
-        abort_unless($owner->isActive() && app(PublicWebVisibility::class)->allowsActor($owner), 404);
+        abort_unless($owner->isLocal() && $owner->isActive() && app(PublicWebVisibility::class)->allowsActor($owner), 404);
 
         return $this->renderPersonProfile($request, $owner->preferred_username, 'collections', $selected);
     }
@@ -198,15 +199,19 @@ class ProfileController extends Controller
         $activity = null;
         $events = null;
         $collections = null;
+        $collectedActors = null;
         $eventsArchive = $request->boolean('archivio');
 
         if ($profileSuspended) {
             // Nessun contenuto sotto le tab: il profilo resta solo l'avviso.
         } elseif ($activeTab === 'collections') {
             if ($collection !== null) {
+                $visibility = app(PublicWebVisibility::class);
+                $localOnly = $visibility->localOnly($viewerActor);
+                $collectedActors = app(CollectionManager::class)->actorsFor($collection, $viewerActor, $localOnly);
                 $query = $collection->postsFor($viewerActor);
-                if (app(PublicWebVisibility::class)->localOnly($viewerActor)) {
-                    app(PublicWebVisibility::class)->constrainContent($query->getQuery());
+                if ($localOnly) {
+                    $visibility->constrainContent($query->getQuery());
                 }
                 $posts = $query->orderByPivot('created_at', 'desc')->orderByPivot('post_id', 'desc')->simplePaginate(20);
             } else {
@@ -242,6 +247,7 @@ class ProfileController extends Controller
             'events' => $events,
             'collections' => $collections,
             'collection' => $collection,
+            'collectedActors' => $collectedActors,
             'eventsArchive' => $eventsArchive,
             'followersCount' => $followersCount,
             'followingCount' => $followingCount,

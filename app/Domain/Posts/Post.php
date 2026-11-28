@@ -433,30 +433,22 @@ class Post extends Model
             ->pluck('likeable_id')
             ->all();
 
-        $announcedIds = Announce::query()
+        $announces = Announce::query()
             ->where('actor_id', $viewer->id)
             ->whereIn('post_id', $postIds)
-            ->pluck('post_id')
-            ->all();
-
-        $directAnnouncedIds = Announce::query()
-            ->where('actor_id', $viewer->id)
-            ->where('is_direct', true)
-            ->whereIn('post_id', $postIds)
-            ->pluck('post_id')
-            ->all();
+            ->pluck('is_direct', 'post_id');
 
         $collectedIds = Collection::query()
             ->join('collection_posts', 'collection_posts.collection_id', '=', 'collections.id')
             ->where('collections.actor_id', $viewer->id)
             ->whereIn('collection_posts.post_id', $postIds)
-            ->distinct()->pluck('collection_posts.post_id')->all();
+            ->distinct()->pluck('collection_posts.post_id')->flip();
 
         foreach ($posts as $post) {
-            $post->setAttribute('collected_by_viewer', in_array($post->id, $collectedIds, true));
+            $post->setAttribute('collected_by_viewer', $collectedIds->has($post->id));
             $post->setAttribute('liked_by_viewer', in_array($post->id, $likedIds, true));
-            $post->setAttribute('announced_by_viewer', in_array($post->id, $announcedIds, true));
-            $post->setAttribute('direct_announced_by_viewer', in_array($post->id, $directAnnouncedIds, true));
+            $post->setAttribute('announced_by_viewer', $announces->has($post->id));
+            $post->setAttribute('direct_announced_by_viewer', (bool) $announces->get($post->id));
         }
     }
 

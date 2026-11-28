@@ -427,7 +427,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         }
                       }
                     ]
@@ -2007,7 +2008,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         }
                       }
                     ]
@@ -4478,7 +4480,8 @@
                     "postMyInteractions": {
                       "postLiked": false,
                       "postAnnounced": false,
-                      "postDirectAnnounced": false
+                      "postDirectAnnounced": false,
+                      "postBookmarked": false
                     },
                     "postTimelineAt": "2026-10-26T10:00:00Z",
                     "postAnnounce": {
@@ -4880,7 +4883,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         }
                       }
                     ]
@@ -4913,7 +4917,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         },
                         "postTimelineAt": "2026-10-26T10:00:00Z",
                         "postAnnounce": {
@@ -5247,7 +5252,8 @@
                   "postMyInteractions": {
                     "postLiked": false,
                     "postAnnounced": false,
-                    "postDirectAnnounced": false
+                    "postDirectAnnounced": false,
+                    "postBookmarked": false
                   }
                 }
               }
@@ -5591,7 +5597,8 @@
                   "postMyInteractions": {
                     "postLiked": false,
                     "postAnnounced": false,
-                    "postDirectAnnounced": false
+                    "postDirectAnnounced": false,
+                    "postBookmarked": false
                   }
                 }
               }
@@ -5865,7 +5872,8 @@
                   "postMyInteractions": {
                     "postLiked": false,
                     "postAnnounced": false,
-                    "postDirectAnnounced": false
+                    "postDirectAnnounced": false,
+                    "postBookmarked": false
                   },
                   "postEditedAt": "2026-10-27T10:00:00Z"
                 }
@@ -9694,7 +9702,8 @@
             "required": [
               "postLiked",
               "postAnnounced",
-              "postDirectAnnounced"
+              "postDirectAnnounced",
+              "postBookmarked"
             ],
             "properties": {
               "postLiked": {
@@ -9705,6 +9714,10 @@
               },
               "postDirectAnnounced": {
                 "type": "boolean"
+              },
+              "postBookmarked": {
+                "type": "boolean",
+                "description": "True when the authenticated user has saved the post in at least one of their collections."
               }
             }
           },

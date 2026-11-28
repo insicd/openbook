@@ -1,4 +1,4 @@
-# Collezioni di post in OpenBook
+# Collezioni in OpenBook
 
 Analisi di prodotto e interoperabilità · 28 novembre 2026 · OpenBook `main` (`1b7466d`)
 
@@ -32,8 +32,8 @@ Analisi di prodotto e interoperabilità · 28 novembre 2026 · OpenBook `main` (
 - Si possono salvare post propri e altrui, locali e federati.
   Si riusano gli oggetti Post già presenti e i permessi esistenti. I messaggi
   delle conversazioni restano fuori dalle collezioni, come dalle timeline.
-- Il primo sprint riguarda la funzionalità Web. La pubblicazione
-  ActivityPub delle collezioni, REST e il supporto agli starter pack
+- Il primo sprint riguarda la creazione e la gestione sul sito. La pubblicazione
+  ActivityPub, la gestione delle collezioni via REST e il supporto agli starter pack
   restano evoluzioni successive.
 
 La preferenza remota canCollect viene conservata sul profilo autore,
@@ -43,9 +43,9 @@ un divieto la esclude dalle viste degli altri. La preferenza assente
 permette la visualizzazione pubblica. Un cambio di preferenza si
 applica ai post già salvati alla successiva lettura.
 
-Il dettaglio si ordina per ultimo salvataggio. Nome, descrizione e visibilità
-sono i dati della raccolta. La descrizione
-si mostra sotto il nome. Solo il proprietario può sostituire il testo
+Il dettaglio delle raccolte locali si ordina per ultimo salvataggio. Nome,
+descrizione e visibilità compaiono nell’elenco. La descrizione si mostra
+sotto il nome anche nel dettaglio. Solo il proprietario può sostituire il testo
 con il campo di modifica nella stessa posizione, poi salvare o annullare.
 Usa lo stesso renderer della bio per Markdown, citazioni a blocco, hashtag e
 menzioni. Il renderer rimuove l’HTML grezzo. La descrizione si può svuotare e
@@ -53,8 +53,9 @@ segue la visibilità della raccolta. Una futura rappresentazione
 ActivityStreams potrà esporla come `summary` (proprietà standard di Object,
 ereditata da Collection e OrderedCollection). Il menu permette di
 riconoscere i post già salvati. Il segnalibro si accende se il post compare
-in almeno una propria collezione; il calcolo è in batch per pagina. Non
-servono nuovi percorsi di fetch durante la lettura delle collezioni.
+in almeno una propria collezione. Il calcolo in batch è condiviso con gli
+altri stati del post e alimenta anche `postMyInteractions.postBookmarked`
+nella rappresentazione REST.
 
 ## 2. Cosa contengono le collezioni degli altri software
 
@@ -150,8 +151,8 @@ inviate ai peer, anteprime e ricerche pubbliche restano fuori dalla
 superficie di lettura. La stessa decisione vale per nomi e contatori
 delle collezioni.
 
-La prima versione comprende le due visibilità sul profilo OpenBook e
-la lettura ActivityPub delle collezioni pubbliche. La consegna di
+L'esposizione ActivityPub delle collezioni pubbliche è un'evoluzione delle
+due visibilità già implementate sul sito. La consegna di
 `Add` e `Remove` ai peer è una scelta successiva, utile se c'è un
 consumer che li usa e con destinatari coerenti con la visibilità.
 La verifica di importazione, scoperta e rendering dentro Mastodon e
@@ -189,12 +190,23 @@ esistente. L'ordinamento iniziale può seguire l'ultimo salvataggio.
 
 ## 6. Implementazione del primo sprint
 
-`collections` contiene proprietario, nome, descrizione e visibilità. La
-relazione `collection_posts` collega i post esistenti alla raccolta. Una futura
-relazione `collection_actors` potrà collegare i profili alla stessa raccolta,
-con i controlli di visibilità degli actor, e `collection_events` potrà fare lo
-stesso per gli eventi. Il modello `Collection` resta indipendente dal tipo di
-contenuto.
+`collections` contiene proprietario, nome, descrizione e visibilità.
+`collection_posts` collega i post esistenti e `collection_actors` collega
+profili esistenti. Il modello `Collection` resta indipendente dal tipo di
+contenuto. Una futura relazione `collection_events` potrà collegare gli eventi.
+
+Il menu dei tre puntini dei profili apre lo stesso selettore usato per i
+post. La spunta indica presenza nella singola raccolta e consente di annullare
+il salvataggio. Il segnalibro evidenzia la presenza in almeno una raccolta.
+Nel dettaglio i profili appaiono sopra i post, con le schede di Mondo e lo
+stato del follow del visitatore. “Segui” avvia il follow abituale. “Segui già”
+e “Richiesta inviata” mostrano lo stato esistente.
+
+Sono ammessi profili attivi locali e remoti, compresi feed e community
+pubbliche. Le community private e i profili sospesi sono esclusi anche se
+un collegamento rimane salvato. La visibilità dell’istanza continua ad
+applicarsi ai visitatori anonimi. L’elenco carica in gruppo i dati dei
+profili e i follow del visitatore, ordinando per data di salvataggio.
 
 `CollectionManager` centralizza creazione, salvataggio e rimozione. I
 controller dei profili condividono l’ordinamento e le regole di visibilità. Le card e lo
@@ -210,25 +222,63 @@ di lunghezza, rendering Markdown, filtraggio HTML e aggiornamenti indipendenti
 della visibilità.
 Le preferenze follower sono riferite al curatore, con follow accettato.
 
-La migrazione crea direttamente lo schema finale. In entrambe le tabelle
-`created_at` e `updated_at` sono in fondo. EXPLAIN, con 500 post salvati e
+Le migrazioni definiscono `collections` e le due relazioni. I timestamp sono
+in fondo alle tabelle. EXPLAIN, con 500 post salvati e
 collezioni di più proprietari, usa l’indice `collections_actor_id_name_id_index`
 per elenco e menu e `collection_posts_order` per i post del proprietario e
 del visitatore connesso. Per il visitatore anonimo MySQL legge gli elementi tramite la
 chiave della collezione e ordina dopo i filtri di visibilità e consenso.
 Il segnalibro usa l’indice per post sugli elementi e la chiave primaria
 per verificare il proprietario. I dati di EXPLAIN vengono creati in
-transazione e annullati.
+transazione e annullati. Per i profili la timeline usa l’indice
+`collection_actors_order`, mentre menu e indicatore usano la chiave primaria
+della relazione e l’indice delle raccolte per proprietario.
 
-ActivityPub e pubblicazione federata non fanno parte
-del primo sprint; le considerazioni precedenti sull’interoperabilità restano
-materiale per un’eventuale evoluzione.
+## 7. Importazione delle raccolte di profili Mastodon
+
+Il tab Collezioni dei profili remoti legge l’indice `featuredCollections`
+dichiarato dall’actor. È distinto da `featured`, l’elenco dei post fissati.
+`OrderedCollection` è il contenitore ordinato generico di ActivityStreams.
+`FeaturedCollection` è il tipo specializzato del FEP-7aa9 che Mastodon usa
+per le raccomandazioni. I profili sono gli URI `featuredObject` delle voci
+`FeaturedItem`. Per esempio, l’indice di Filippo su mastodon.uno espone
+«Voci di Donne» con 25 voci e la descrizione in `summaryMap.it`.
+[Indice di Filippo][masto-live-collections], [FEP-7aa9][fep-7aa9].
+
+Decisione di perimetro deliberata. OpenBook riproduce le raccolte elencate
+pubblicamente dal curatore. La responsabilità di decidere chi pubblicare
+resta a chi pubblica la raccolta. L’importatore legge i profili dichiarati,
+senza inviare richieste di consenso né interrogare `featureAuthorization`
+o `canFeature`. Il FEP-7aa9 prescrive invece di verificare le autorizzazioni
+anche in lettura, quindi questo import non ne implementa integralmente la
+semantica. Restano le regole di visibilità e moderazione di OpenBook.
+
+Il tab Collezioni aggiorna l’indice pubblico a richiesta con cache di 24 ore
+per actor, anche quando è vuoto. Timeline, follower e post fissati si
+aggiornano dalle altre pagine del profilo. Aprire una raccolta aggiorna i membri con una
+propria cache di 24 ore. Si riusano `collections`, `collection_actors` e il
+resolver degli actor. Quando il documento contiene già l’URI canonico,
+si risolve quello direttamente, anche per gli URI numerici che non
+contengono uno username. I profili già noti compaiono subito e la coda di
+federazione risolve quelli mancanti. Il dettaglio conserva l’ordine del
+curatore e riusa le schede profilo e lo stato del follow del visitatore.
+Si importano fino a 25 membri per raccolta, il limite delle raccolte
+create in Mastodon. L’indice si legge fino a 10 pagine e 50 collezioni.
+
+La pubblicazione delle collezioni OpenBook resta un passo successivo.
+La rappresentazione pubblica OpenBook esporrà i riferimenti ai profili
+salvati dal curatore e visibili secondo le regole dell’istanza. I server
+destinatari applicano i loro controlli. Pubblicare una `OrderedCollection`
+generica e farla apparire come `FeaturedCollection` nativa di Mastodon
+sono due obiettivi distinti.
 
 [as-collection]: https://www.w3.org/TR/activitystreams-vocabulary/#dfn-collection
 [ap-streams]: https://www.w3.org/TR/activitypub/#actor-objects
 [ap-add]: https://www.w3.org/TR/activitypub/#add-activity-inbox
 [ap-delete]: https://www.w3.org/TR/activitypub/#delete-activity-inbox
 [masto-guide]: https://docs.joinmastodon.org/client/collections/
+[masto-live-collections]: https://mastodon.uno/ap/users/1/featured_collections?page=1
+[fep-7aa9]: https://fediverse.codeberg.page/fep/fep/7aa9/
 [masto-model]: https://github.com/mastodon/mastodon/blob/v4.6.0/app/models/collection.rb
 [masto-item]: https://github.com/mastodon/mastodon/blob/v4.6.0/app/serializers/activitypub/featured_item_serializer.rb
 [masto-pins]: https://docs.joinmastodon.org/spec/activitypub/#featured

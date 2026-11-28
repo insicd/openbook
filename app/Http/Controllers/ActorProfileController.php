@@ -10,6 +10,7 @@ use App\Application\Queries\FeedCursor;
 use App\Application\Queries\FeedPage;
 use App\Application\Queries\FeedQuery;
 use App\Application\Queries\FollowListQuery;
+use App\Application\Services\CollectionManager;
 use App\Application\Services\FollowManager;
 use App\Application\Services\QuotedActorResolver;
 use App\Domain\Collections\Collection;
@@ -18,6 +19,7 @@ use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
+use App\Federation\Collections\RemoteProfileCollections;
 use App\Federation\Outbox\RemoteFeaturedPostsFetcher;
 use App\Federation\Outbox\RemoteOutboxFetcher;
 use App\Federation\SocialGraph\RemoteFollowCollectionsFetcher;
@@ -50,6 +52,8 @@ class ActorProfileController extends Controller
         private readonly RemoteActorResolver $actorResolver,
         private readonly RemoteFeaturedPostsFetcher $featuredFetcher,
         private readonly ActorFeaturedPostsQuery $featuredQuery,
+        private readonly RemoteProfileCollections $profileCollections,
+        private readonly CollectionManager $collectionManager,
     ) {}
 
     public function show(Actor $actor, Request $request): View|RedirectResponse
@@ -75,6 +79,14 @@ class ActorProfileController extends Controller
     public function collections(Actor $actor, Request $request): View|RedirectResponse
     {
         return $this->renderRemoteProfile($actor, 'collections', $request);
+    }
+
+    public function collection(Actor $actor, Collection $collection, Request $request): View|RedirectResponse
+    {
+        abort_unless(! $actor->isLocal() && $actor->isActive() && ! $actor->isRemotelySuspended()
+            && $collection->actor_id === $actor->id && $collection->remote_uri !== null && $collection->visibility === 'public', 404);
+
+        return $this->renderRemoteProfile($actor, 'collections', $request, $collection);
     }
 
     public function events(Actor $actor, Request $request): View|RedirectResponse
@@ -120,7 +132,7 @@ class ActorProfileController extends Controller
         return redirect()->route('messages.index', ['share' => $actor->id]);
     }
 
-    private function renderRemoteProfile(Actor $actor, string $activeTab, Request $request): View|RedirectResponse
+    private function renderRemoteProfile(Actor $actor, string $activeTab, Request $request, ?Collection $collection = null): View|RedirectResponse
     {
         if ($actor->isLocal()) {
             $route = match ($activeTab) {
@@ -138,6 +150,92 @@ class ActorProfileController extends Controller
             return redirect()->route('actors.show', $actor);
         }
 
+        if ($activeTab === 'collections') {
+            $this->profileCollections->refreshIndex($actor);
+        } else {
+            $actor = $this->refreshProfile($actor, $activeTab);
+        }
+
+        $actor = $actor->fresh() ?? $actor;
+        $actor->loadMissing('feedSource');
+
+        $viewerActor = auth()->user()?->actor;
+
+        $followersCount = $actor->followers_count
+            ?? Follow::query()->where('following_id', $actor->id)->where('status', Follow::STATUS_ACCEPTED)->count();
+        $followingCount = $actor->following_count
+            ?? Follow::query()->where('follower_id', $actor->id)->where('status', Follow::STATUS_ACCEPTED)->count();
+
+        $isFollowing = false;
+        $hasPendingRequest = false;
+        $autoAnnounce = false;
+        $notify = false;
+
+        if ($viewerActor !== null) {
+            $isFollowing = $this->followManager->isFollowing($viewerActor, $actor);
+            $hasPendingRequest = $this->followManager->hasPendingRequest($viewerActor, $actor);
+            $autoAnnounce = $isFollowing && $this->followManager->autoAnnounces($viewerActor, $actor);
+            $notify = $isFollowing && $actor->isGroup() && $this->followManager->notifies($viewerActor, $actor);
+        }
+
+        $posts = null;
+        $media = null;
+        $activity = null;
+        $events = null;
+        $collections = null;
+        $collectedActors = null;
+        $eventsArchive = $request->boolean('archivio');
+        $featuredPosts = $activeTab === 'featured' ? $this->featuredQuery->forActor($actor, $viewerActor) : null;
+        $hasFeaturedPosts = $featuredPosts?->isNotEmpty() ?? $this->featuredQuery->hasVisiblePosts($actor, $viewerActor);
+
+        if ($featuredPosts !== null) {
+            $posts = new FeedPage($featuredPosts, null);
+        } elseif ($activeTab === 'collections') {
+            if ($collection === null) {
+                $collections = Collection::query()->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);
+            } else {
+                $collection = $collection->fresh();
+                abort_if($collection === null || ! $actor->isActive() || $actor->isRemotelySuspended(), 404);
+                $this->profileCollections->refreshMembers($collection, $actor);
+                $collection = $collection->fresh();
+                abort_if($collection === null, 404);
+                $collectedActors = $this->collectionManager->actorsFor($collection, $viewerActor, localOnly: false);
+            }
+        } elseif ($activeTab === 'photos') {
+            $media = $this->mediaQuery->forActor($actor, $viewerActor);
+        } elseif ($activeTab === 'activity') {
+            $activity = $this->activityQuery->forActor($actor, $viewerActor, $request);
+        } elseif ($activeTab === 'events') {
+            $events = $this->eventsQuery->forActor($actor, $viewerActor, $eventsArchive);
+        } else {
+            $posts = $this->feedQuery->forProfile($actor, $viewerActor, FeedCursor::fromRequest($request));
+            Post::annotateViewerState($posts->getCollection(), $viewerActor);
+        }
+
+        return view('actors.show', [
+            'profileActor' => $actor,
+            'activeTab' => $activeTab,
+            'posts' => $posts,
+            'hasFeaturedPosts' => $hasFeaturedPosts,
+            'media' => $media,
+            'activity' => $activity,
+            'events' => $events,
+            'collections' => $collections,
+            'collection' => $collection,
+            'collectedActors' => $collectedActors,
+            'eventsArchive' => $eventsArchive,
+            'followersCount' => $followersCount,
+            'followingCount' => $followingCount,
+            'isFollowing' => $isFollowing,
+            'hasPendingRequest' => $hasPendingRequest,
+            'autoAnnounce' => $autoAnnounce,
+            'notify' => $notify,
+            'emptyPostsMessage' => $activeTab === 'featured' ? __('openbook.profile.no_featured_posts') : $this->emptyPostsMessage($actor, $isFollowing, $hasPendingRequest),
+        ]);
+    }
+
+    private function refreshProfile(Actor $actor, string $activeTab): Actor
+    {
         if (! $actor->isFeed() && $actor->isActive()) {
             try {
                 $actor = $this->actorResolver->resolveByUri($actor->uri) ?? $actor;
@@ -172,70 +270,7 @@ class ActorProfileController extends Controller
             report($exception);
         }
 
-        $actor = $actor->fresh() ?? $actor;
-        $actor->loadMissing('feedSource');
-
-        $viewerActor = auth()->user()?->actor;
-
-        $localFollowersCount = Follow::query()->where('following_id', $actor->id)->where('status', 'accepted')->count();
-        $localFollowingCount = Follow::query()->where('follower_id', $actor->id)->where('status', 'accepted')->count();
-        $followersCount = $actor->followers_count ?? $localFollowersCount;
-        $followingCount = $actor->following_count ?? $localFollowingCount;
-
-        $isFollowing = false;
-        $hasPendingRequest = false;
-        $autoAnnounce = false;
-        $notify = false;
-
-        if ($viewerActor !== null) {
-            $isFollowing = $this->followManager->isFollowing($viewerActor, $actor);
-            $hasPendingRequest = $this->followManager->hasPendingRequest($viewerActor, $actor);
-            $autoAnnounce = $isFollowing && $this->followManager->autoAnnounces($viewerActor, $actor);
-            $notify = $isFollowing && $actor->isGroup() && $this->followManager->notifies($viewerActor, $actor);
-        }
-
-        $featuredPosts = $this->featuredQuery->forActor($actor, $viewerActor);
-        $posts = null;
-        $media = null;
-        $activity = null;
-        $events = null;
-        $collections = null;
-        $eventsArchive = $request->boolean('archivio');
-
-        if ($activeTab === 'featured') {
-            $posts = new FeedPage($featuredPosts, null);
-        } elseif ($activeTab === 'collections') {
-            $collections = Collection::query()
-                ->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);
-        } elseif ($activeTab === 'photos') {
-            $media = $this->mediaQuery->forActor($actor, $viewerActor);
-        } elseif ($activeTab === 'activity') {
-            $activity = $this->activityQuery->forActor($actor, $viewerActor, $request);
-        } elseif ($activeTab === 'events') {
-            $events = $this->eventsQuery->forActor($actor, $viewerActor, $eventsArchive);
-        } else {
-            $posts = $this->feedQuery->forProfile($actor, $viewerActor, FeedCursor::fromRequest($request));
-            Post::annotateViewerState($posts->getCollection(), $viewerActor);
-        }
-
-        return view('actors.show', [
-            'profileActor' => $actor,
-            'activeTab' => $activeTab,
-            'posts' => $posts,
-            'hasFeaturedPosts' => $featuredPosts->isNotEmpty(),
-            'media' => $media,
-            'activity' => $activity,
-            'events' => $events,
-            'collections' => $collections,
-            'eventsArchive' => $eventsArchive,
-            'followersCount' => $followersCount,
-            'followingCount' => $followingCount,
-            'isFollowing' => $isFollowing,
-            'hasPendingRequest' => $hasPendingRequest,
-            'autoAnnounce' => $autoAnnounce,
-            'notify' => $notify,
-            'emptyPostsMessage' => $activeTab === 'featured' ? __('openbook.profile.no_featured_posts') : $this->emptyPostsMessage($actor, $isFollowing, $hasPendingRequest),
-        ]);
+        return $actor;
     }
 
     private function emptyPostsMessage(Actor $actor, bool $isFollowing, bool $hasPendingRequest): string

@@ -186,6 +186,7 @@ Rappresentazione di lettura comune a feed, dettaglio e ownership. postAnnounce �
 | `postMyInteractions.postLiked` | boolean | Sì | No | Mi piace dell'utente corrente. Calcolato con il flusso Web esistente; false se non presente. |
 | `postMyInteractions.postAnnounced` | boolean | Sì | No | Presenza di una condivisione attribuita all'utente corrente, anche automatica. |
 | `postMyInteractions.postDirectAnnounced` | boolean | Sì | No | Condivisione manuale tramite Condividi, distinta da quelle automatiche collegate per esempio alle citazioni. Non indica una condivisione privata. |
+| `postMyInteractions.postBookmarked` | boolean | Sì | No | Il post è salvato in almeno una collezione dell’utente autenticato. Riusa lo stato del segnalibro calcolato per il sito. |
 | `postTimelineAt` | string; date-time | No | No | Data di ordinamento: rilancio selezionato oppure pubblicazione originale; nei Group sempre pubblicazione. Assente in Mondo e nei dettagli. |
 | `postAnnounce` | object | No | No | Contesto del rilancio selezionato dal feed, facoltativo per entrambi gli engine; omesso se il contesto non esiste. Nella timeline è l’ultimo rilancio pertinente. |
 | `postAnnounce.announceAuthor` | PersonReference | Sì | No | Autore del rilancio, anche gruppo o autore originale del post. |

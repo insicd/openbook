@@ -62,9 +62,15 @@ collezione. Le nuove collezioni sono private. Il tab **Collezioni** sul profilo 
 trova tra Foto e video ed Eventi. Il proprietario vede tutte le collezioni;
 gli altri visitatori vedono solo quelle pubbliche.
 
-Ogni collezione può avere una descrizione facoltativa fino a 2.000 caratteri,
-visibile sotto il nome. Come la bio, supporta Markdown, link, hashtag e
-menzioni. Il proprietario può modificarla o cancellarla dal dettaglio.
+Puoi salvare anche profili dal menu con i tre puntini, scegliendo **Aggiungi a
+collezione**. La stessa tendina permette di rimuoverli. Nel dettaglio i profili
+sono sopra i post e puoi seguirli direttamente dalla raccolta. Se li segui
+già o hai una richiesta in attesa, lo vedi accanto al nome.
+
+Nel menu di salvataggio un occhio barrato indica le collezioni private.
+Ogni collezione può avere una descrizione facoltativa fino a 2.000 caratteri.
+Compare sotto il nome nell’elenco e nel dettaglio e supporta Markdown, link,
+hashtag e menzioni. Il proprietario può modificarla o cancellarla dal dettaglio.
 
 Apri una collezione per leggerne i post nella pagina del profilo, sotto
 l’intestazione e i tab. La bio e i campi aggiuntivi del profilo compaiono solo
@@ -73,8 +79,13 @@ con la tendina in alto a destra. La scelta viene salvata al cambio. Per lui
 restano validi i normali filtri di visibilità dei post. Gli altri vedono solo post pubblici i cui
 autori consentono la raccolta; una preferenza assente la permette in mancanza
 di divieti. Il salvataggio non copia né ripubblica il post. Questa prima
-versione è disponibile sul sito e non espone collezioni tramite ActivityPub
-o REST.
+versione è disponibile sul sito.
+
+Nel tab **Collezioni** di un profilo remoto possono comparire le raccolte di
+profili pubbliche ed elencate su Mastodon. OpenBook tiene per 24 ore l’indice e
+il dettaglio delle raccolte. Aprendo una raccolta, i profili già noti compaiono
+nell’ordine del curatore. I nuovi profili diventano visibili man mano che la
+coda di federazione li risolve.
 
 ## Modificare i commenti
 

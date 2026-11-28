@@ -15,7 +15,9 @@ class Collection extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['actor_id', 'visibility', 'name', 'description'];
+    protected $fillable = ['actor_id', 'visibility', 'name', 'description', 'remote_uri'];
+
+    protected $casts = ['refreshed_at' => 'datetime'];
 
     public function actor(): BelongsTo
     {
@@ -25,6 +27,11 @@ class Collection extends Model
     public function posts(): BelongsToMany
     {
         return $this->belongsToMany(Post::class, 'collection_posts', 'collection_id', 'post_id')->withTimestamps();
+    }
+
+    public function actors(): BelongsToMany
+    {
+        return $this->belongsToMany(Actor::class, 'collection_actors')->withTimestamps();
     }
 
     public function scopeOrderedForOwner(Builder $query, Actor $owner): Builder

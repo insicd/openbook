@@ -46,6 +46,7 @@ class PostResource extends JsonResource
                 'postLiked' => (bool) $post->liked_by_viewer,
                 'postAnnounced' => (bool) $post->announced_by_viewer,
                 'postDirectAnnounced' => (bool) $post->direct_announced_by_viewer,
+                'postBookmarked' => (bool) $post->collected_by_viewer,
             ],
         ];
         foreach (['postName' => $post->title, 'postSourceUri' => $post->source_uri,

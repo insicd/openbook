@@ -4,7 +4,7 @@
 @endphp
 
 <article class="ob-card">
-    <a href="{{ route('profile.collections', $collection->actor->preferred_username) }}" class="ob-collection-back">
+    <a href="{{ $collectionsUrl ?? route('profile.collections', $collection->actor->preferred_username) }}" class="ob-collection-back">
         <x-icon name="arrow-left" />
         {{ __('openbook.collections.all') }}
     </a>
@@ -12,11 +12,7 @@
     <div class="ob-collection-header">
         <h2>{{ $collection->name }}</h2>
         <div class="ob-collection-about">
-            @if ($hasDescription)
-                <div class="ob-profile-bio ob-collection-description">
-                    {{ \App\Domain\Posts\PostBodyRenderer::render($collection->description) }}
-                </div>
-            @endif
+            @include('collections._description')
             @if ($isOwner)
                 @php $descriptionDraft = old('description', $collection->description); @endphp
                 <details class="ob-collection-description-editor" @if ($errors->has('description')) open @endif>
@@ -65,4 +61,19 @@
         @endif
     </div>
 </article>
-@include('posts._feed', ['posts' => $posts, 'emptyMessage' => __('openbook.collections.no_posts')])
+@if ($collectedActors->isNotEmpty())
+    <section class="ob-card ob-collection-actors" aria-labelledby="collection-actors-title">
+        <h2 id="collection-actors-title" class="ob-side-widget__title">{{ __('openbook.collections.actors') }}</h2>
+        @foreach ($collectedActors as $rowActor)
+            @include('profile._suggestion', [
+                'rowActor' => $rowActor,
+                'followStatus' => $rowActor->relationLoaded('followerRelations') ? $rowActor->followerRelations->first()?->status : null,
+            ])
+        @endforeach
+    </section>
+@endif
+@if ($collection->remote_uri === null)
+    @include('posts._feed', ['posts' => $posts, 'emptyMessage' => __('openbook.collections.no_posts')])
+@elseif ($collectedActors->isEmpty())
+    <div class="ob-card"><p>{{ __('openbook.collections.no_actors') }}</p></div>
+@endif

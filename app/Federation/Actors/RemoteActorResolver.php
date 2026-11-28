@@ -3,6 +3,7 @@
 namespace App\Federation\Actors;
 
 use App\Application\Services\DomainBlockManager;
+use App\Domain\Collections\Collection;
 use App\Federation\Fetch\FederationFetchSigner;
 use App\Federation\Inbox\RemoteCustomEmoji;
 use App\Federation\Inbox\RemoteProfileFields;
@@ -725,6 +726,15 @@ final class RemoteActorResolver
             if ($actor->endpoints?->featured !== $featured) {
                 $actor->forceFill(['featured_post_ids' => null, 'featured_fetched_at' => null])->saveQuietly();
             }
+            $featuredCollections = $this->actorCollectionUrl($document, 'featuredCollections');
+            if ($actor->endpoints?->featured_collections !== $featuredCollections) {
+                $actor->forceFill(['featured_collections_fetched_at' => $featuredCollections === null ? now() : null])->saveQuietly();
+                if ($featuredCollections === null) {
+                    Collection::query()->where('actor_id', $actor->id)->whereNotNull('remote_uri')->delete();
+                }
+            } elseif ($featuredCollections === null && $actor->featured_collections_fetched_at === null) {
+                $actor->forceFill(['featured_collections_fetched_at' => now()])->saveQuietly();
+            }
 
             ActorEndpoint::query()->updateOrCreate(
                 ['actor_id' => $actor->id],
@@ -733,6 +743,7 @@ final class RemoteActorResolver
                     'outbox' => isset($document['outbox']) ? (string) $document['outbox'] : null,
                     'events' => $this->actorCollectionUrl($document, 'events'),
                     'featured' => $featured,
+                    'featured_collections' => $featuredCollections,
                     'followers' => isset($document['followers']) ? (string) $document['followers'] : null,
                     'following' => isset($document['following']) ? (string) $document['following'] : null,
                     'shared_inbox' => isset($document['endpoints']['sharedInbox']) ? (string) $document['endpoints']['sharedInbox'] : null,

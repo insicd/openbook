@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Application\Services\CollectionManager;
 use App\Domain\Collections\Collection;
 use App\Domain\Posts\Post;
+use App\Federation\Actors\Actor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,12 +15,20 @@ final class CollectionController extends Controller
 {
     public function picker(Request $request, Post $post, CollectionManager $manager): View
     {
-        $actor = $request->user()->actor;
-        $manager->ensureReadablePost($actor, $post);
-        $collections = Collection::query()->orderedForOwner($actor)
-            ->withExists(['posts as contains_post' => fn ($query) => $query->where('posts.id', $post->id)])->get();
+        return $this->renderPicker($request, $manager, $post);
+    }
 
-        return view($request->ajax() ? 'collections._picker' : 'collections.picker', compact('post', 'collections'));
+    public function actorPicker(Request $request, Actor $actor, CollectionManager $manager): View
+    {
+        return $this->renderPicker($request, $manager, $actor);
+    }
+
+    private function renderPicker(Request $request, CollectionManager $manager, Post|Actor $item): View
+    {
+        $collections = $manager->pickerCollections($request->user()->actor, $item);
+        $isActor = $item instanceof Actor;
+
+        return view($request->ajax() ? 'collections._picker' : 'collections.picker', compact('item', 'collections', 'isActor'));
     }
 
     public function store(Request $request, CollectionManager $manager): RedirectResponse
@@ -27,11 +36,16 @@ final class CollectionController extends Controller
         $attributes = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'visibility' => ['required', Rule::in(['public', 'private'])],
-            'post_id' => ['nullable', 'uuid'],
+            'post_id' => ['nullable', 'uuid', 'prohibits:actor_id'],
+            'actor_id' => ['nullable', 'uuid'],
         ]);
-        $post = isset($attributes['post_id']) ? Post::findOrFail($attributes['post_id']) : null;
-        unset($attributes['post_id']);
-        $collection = $manager->create($request->user()->actor, $attributes, $post);
+        $item = match (true) {
+            isset($attributes['actor_id']) => Actor::findOrFail($attributes['actor_id']),
+            isset($attributes['post_id']) => Post::findOrFail($attributes['post_id']),
+            default => null,
+        };
+        unset($attributes['post_id'], $attributes['actor_id']);
+        $collection = $manager->create($request->user()->actor, $attributes, $item);
 
         return redirect()->route('collections.show', $collection);
     }
@@ -59,5 +73,19 @@ final class CollectionController extends Controller
         $manager->remove($request->user()->actor, $collection, $post);
 
         return back()->with('status', __('openbook.collections.removed'));
+    }
+
+    public function saveActor(Request $request, Collection $collection, Actor $actor, CollectionManager $manager): RedirectResponse
+    {
+        $manager->save($request->user()->actor, $collection, $actor);
+
+        return back()->with('status', __('openbook.collections.actor_saved'));
+    }
+
+    public function removeActor(Request $request, Collection $collection, Actor $actor, CollectionManager $manager): RedirectResponse
+    {
+        $manager->remove($request->user()->actor, $collection, $actor);
+
+        return back()->with('status', __('openbook.collections.actor_removed'));
     }
 }

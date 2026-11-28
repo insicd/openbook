@@ -58,10 +58,14 @@ New collections are private. The **Collections** tab on a profile appears
 between Photos and videos and Events. The owner sees all collections; other
 visitors see public collections only.
 
-Collections can have an optional description of up to 2,000 characters,
-displayed below the name. Like the profile biography, it supports Markdown,
-links, hashtags and mentions. The owner can edit or clear it from the
-collection detail.
+You can also save profiles from the three-dot menu by choosing **Add to a
+collection**. Use the same picker to remove them. Profiles appear above the
+saved posts, where you can follow them or see an existing or pending follow.
+
+A crossed-out eye marks private collections in the save menu. Collections can
+have an optional description of up to 2,000 characters. It appears below the
+name in the list and detail and supports Markdown, links, hashtags and mentions.
+The owner can edit or clear it from the collection detail.
 
 Open a collection to read its saved posts within the profile page, below
 the profile header and tabs. The biography and additional profile fields
@@ -69,8 +73,13 @@ are shown only on the Posts tab. The owner can change the collection’s
 visibility using the selector at the top right. Changes are saved
 automatically. Existing post visibility rules still apply to the owner. Other visitors only see public posts whose authors permit
 collection; a missing preference permits collection unless prohibited.
-Saving does not copy or republish the post. This first version is available
-on the website; it does not publish collections through ActivityPub or REST.
+Saving does not copy or republish the post. OpenBook collections are available
+on the website.
+
+The **Collections** tab on a remote profile can display public, listed Mastodon
+profile collections. OpenBook caches the index and collection details for 24
+hours. Opening a collection shows known profiles in the curator's order. Newly
+discovered profiles become available as the federation queue resolves them.
 
 ## Editing comments
 

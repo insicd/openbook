@@ -9,7 +9,7 @@
 @section('title', (isset($collection) ? $collection->name.' - ' : '').$displayName.' ('.$handle.') - '.config('app.name'))
 
 @section('content')
-    <article class="ob-card" style="padding:0;overflow:hidden">
+    <article class="ob-card ob-profile-card">
         <div class="ob-profile-cover" @if ($profileUser->profile?->coverUrl()) style="background-image:url('{{ $profileUser->profile->coverUrl() }}');background-size:cover;background-position:center" @endif></div>
         <div class="ob-profile-header">
             <x-profile-avatar :src="$profileUser->profile?->avatarUrl()" :name="$displayName" />

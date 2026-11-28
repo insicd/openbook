@@ -42,11 +42,13 @@ class PostCollectionsTest extends TestCase
         $this->assertSame(1, $collection->posts()->count());
         $this->post(route('collections.save', [$collection, $post]))->assertRedirect()->assertSessionHas('status', __('openbook.collections.saved'));
         $this->assertSame(1, $collection->posts()->count());
-        $this->get(route('collections.picker', $post))->assertOk()->assertSee('aria-pressed="true"', false);
+        $this->get(route('collections.picker', $post))->assertOk()->assertSee('aria-pressed="true"', false)
+            ->assertSee('title="'.__('openbook.collections.private_help').'"', false);
         $this->get(route('collections.show', $collection))->assertOk()->assertSee('Saved example')
             ->assertSee(__('openbook.collections.private_help'))->assertDontSee(__('openbook.collections.public_help'));
         $this->patch(route('collections.update', $collection), ['visibility' => 'public'])->assertRedirect();
         $this->assertSame('public', $collection->fresh()->visibility);
+        $this->get(route('collections.picker', $post))->assertOk()->assertDontSee('ob-collection-option__privacy', false);
         $this->get(route('collections.show', $collection))->assertOk()
             ->assertSee(__('openbook.collections.public_help'))->assertDontSee(__('openbook.collections.private_help'));
         $this->get(route('profile.collections', $owner->username))->assertOk()->assertSee('My collection');
@@ -68,6 +70,10 @@ class PostCollectionsTest extends TestCase
             ->assertSee('href="'.e(route('hashtags.show', 'books')).'"', false)
             ->assertSee('>@descriptionowner</a>', false)
             ->assertDontSee('<strong>Raw HTML</strong>', false);
+        $this->get(route('profile.collections', $owner->username))->assertOk()
+            ->assertSeeInOrder(['Described collection', '<strong>Reading list</strong>'], false)
+            ->assertSee('href="'.e(route('hashtags.show', 'books')).'"', false)
+            ->assertDontSee('<strong>Raw HTML</strong>', false);
         $this->patch(route('collections.update', $collection), ['visibility' => 'private'])->assertRedirect();
         $this->assertSame($description, $collection->fresh()->description);
         $this->patch(route('collections.update', $collection), ['description' => ''])->assertRedirect();
@@ -86,9 +92,12 @@ class PostCollectionsTest extends TestCase
         $this->get(route('collections.show', $collection))->assertOk()
             ->assertSee('Visible collection description')->assertDontSee('name="description"', false);
         $this->actingAs($other)->patch(route('collections.update', $collection), ['description' => 'Not allowed'])->assertForbidden();
+        $this->get(route('profile.collections', $owner->username))->assertOk()
+            ->assertSeeInOrder(['Visible collection description', '<p>'.__('openbook.collections.public').'</p>'], false);
         $this->assertSame('Visible collection description', $collection->fresh()->description);
         $collection->update(['visibility' => 'private']);
         $this->get(route('collections.show', $collection))->assertNotFound()->assertDontSee('Visible collection description');
+        $this->get(route('profile.collections', $owner->username))->assertOk()->assertDontSee('Visible collection description');
         auth()->forgetGuards();
         $this->patch(route('collections.update', $collection), ['description' => 'Guest'])->assertRedirect(route('login'));
     }

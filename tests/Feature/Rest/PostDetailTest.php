@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rest;
 
 use App\Domain\Accounts\User;
+use App\Domain\Collections\Collection;
 use App\Domain\Messaging\Conversation;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
@@ -71,6 +72,24 @@ class PostDetailTest extends TestCase
         $this->withHeader('If-None-Match', $first->headers->get('ETag'))->get($this->url($post))->assertStatus(304);
         Http::assertSentCount(1);
         $this->assertNotNull($post->fresh()->replies_fetched_at);
+    }
+
+    public function test_post_bookmark_reflects_only_the_viewers_collections_and_revalidates_the_response(): void
+    {
+        $author = $this->createFullAccount('bookmarkauthor')->actor;
+        $post = $this->published($author);
+        Collection::create(['actor_id' => $author->id, 'name' => 'Author collection', 'visibility' => 'public'])
+            ->posts()->attach($post);
+        $initial = $this->get($this->url($post))->assertOk()->assertJsonPath('postMyInteractions.postBookmarked', false);
+
+        $collection = Collection::create(['actor_id' => $this->viewer->actor->id, 'name' => 'Private collection', 'visibility' => 'private']);
+        $collection->posts()->attach($post);
+        $saved = $this->withHeader('If-None-Match', $initial->headers->get('ETag'))->get($this->url($post))
+            ->assertOk()->assertJsonPath('postMyInteractions.postBookmarked', true);
+
+        $collection->posts()->detach($post);
+        $this->withHeader('If-None-Match', $saved->headers->get('ETag'))->get($this->url($post))
+            ->assertOk()->assertJsonPath('postMyInteractions.postBookmarked', false);
     }
 
     public function test_remote_failure_falls_back_to_cached_post(): void

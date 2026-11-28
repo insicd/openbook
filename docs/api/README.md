@@ -125,6 +125,8 @@ follows the personal home feed. Optional `postAnnounce` is the context selected
 by the feed, not an arbitrary announce. Details, World and /me/posts do not
 invent it. `postMyInteractions.postDirectAnnounced` is the viewer's manual
 announce state; `postAnnounced` also includes implicit quote shares.
+`postMyInteractions.postBookmarked` is true when the authenticated user has
+saved the post in at least one of their collections.
 
 Person detail refreshes remote metadata/counts using existing cache policy;
 the person's post collection imports content when its TTL expires. Post detail

@@ -1815,6 +1815,10 @@ body.ob-css-preview #ob-compose-modal {
 
 /* Profile */
 
+.ob-profile-card {
+  padding: 0;
+}
+
 .ob-profile-cover {
   height: 180px;
   border-radius: var(--ob-radius) var(--ob-radius) 0 0;
@@ -2001,7 +2005,23 @@ body.ob-css-preview #ob-compose-modal {
   bottom: auto;
   left: auto;
   right: 0;
-  min-width: 18rem;
+  width: min(18rem, calc(100vw - 4.5rem));
+  min-width: 0;
+}
+
+.ob-profile-collection-icon {
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.25rem var(--ob-color-primary-soft);
+}
+
+[data-profile-collection-picker] {
+  max-height: min(24rem, 60vh);
+  overflow-y: auto;
+}
+
+.ob-profile-toolbar__menu [data-profile-collection-picker] .ob-collection-option:hover,
+.ob-profile-toolbar__menu [data-profile-collection-picker] .ob-collection-option:focus-visible {
+  color: var(--ob-color-text);
 }
 
 html.ob-confirm-modal-open {
@@ -2876,6 +2896,25 @@ a.ob-post__menu-item {
   flex-shrink: 0;
 }
 
+.ob-collection-actors {
+  margin-bottom: 1rem;
+}
+
+.ob-collection-list-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ob-collection-list-item > :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ob-collection-list-item > p {
+  color: var(--ob-color-text-muted);
+  font-size: 0.85rem;
+}
+
 .ob-collection-header {
   display: grid;
   gap: 0.5rem 1rem;
@@ -3011,14 +3050,28 @@ a.ob-post__menu-item {
   width: 100%;
 }
 
-.ob-post__share-menu[data-collection-picker] .ob-collection-option[aria-pressed="true"] {
+.ob-post__menu-item.ob-collection-option[aria-pressed="true"] {
   background: var(--ob-color-primary-soft);
   color: var(--ob-color-text);
 }
 
-.ob-collection-option > span {
+.ob-collection-option__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.ob-collection-option__privacy {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ob-color-text-muted);
+}
+
+.ob-collection-option__privacy > .ob-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .ob-collection-option > .ob-icon {

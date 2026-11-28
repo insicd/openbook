@@ -415,6 +415,7 @@ return [
     ],
     'follow' => [
         'follow' => 'Seuraa',
+        'already_following' => 'Seurataan',
         'unfollow' => 'Lopeta seuraaminen',
         'cancel_request' => 'Peru pyyntö',
         'pending_requests' => 'Odottavat seuraamispyynnöt',
@@ -1326,6 +1327,12 @@ return [
         'sign_in' => 'Kirjaudu aktiiviselle tilille osallistuaksesi.',
     ],
     'collections' => [
+        'actors' => 'Profiilit',
+        'add_actor' => 'Lisää kokoelmaan',
+        'actor_bookmarked' => 'Profiili on jo tallennettu kokoelmaan',
+        'actor_saved' => 'Profiili tallennettiin kokoelmaan.',
+        'actor_removed' => 'Profiili poistettiin kokoelmasta.',
+        'back_to_actions' => 'Takaisin profiilin toimintoihin',
         'description' => 'Kuvaus (valinnainen)',
         'add_description' => 'Lisää kuvaus',
         'edit_description' => 'Muokkaa kuvausta',
@@ -1347,6 +1354,7 @@ return [
         'apply' => 'Käytä',
         'empty' => 'Ei näytettäviä kokoelmia.',
         'no_posts' => 'Ei näytettäviä tallennettuja julkaisuja.',
+        'no_actors' => 'Ei näytettäviä profiileja.',
     ],
 
     'footer' => [

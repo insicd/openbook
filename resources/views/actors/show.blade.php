@@ -21,7 +21,7 @@
         </div>
     @endif
 
-    <article class="ob-card" style="padding:0;overflow:hidden">
+    <article class="ob-card ob-profile-card">
             <div class="ob-profile-cover" @if ($profileActor->coverUrl()) style="background-image:url('{{ $profileActor->coverUrl() }}');background-size:cover;background-position:center" @endif></div>
         <div class="ob-profile-header">
             <x-profile-avatar :src="$profileActor->avatarUrl()" :name="$displayName" />
@@ -193,7 +193,11 @@
     @if (($activeTab ?? 'posts') === 'photos')
         @include('profile._photo_grid', ['media' => $media])
     @elseif (($activeTab ?? 'posts') === 'collections')
-        @include('collections._list')
+        @if ($collection !== null)
+            @include('collections._detail', ['collectionsUrl' => route('actors.collections', $profileActor)])
+        @else
+            @include('collections._list')
+        @endif
     @elseif (($activeTab ?? 'posts') === 'events')
         @include('profile._events', [
             'events' => $events,
