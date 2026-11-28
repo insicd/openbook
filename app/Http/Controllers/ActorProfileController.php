@@ -12,6 +12,7 @@ use App\Application\Queries\FeedQuery;
 use App\Application\Queries\FollowListQuery;
 use App\Application\Services\FollowManager;
 use App\Application\Services\QuotedActorResolver;
+use App\Domain\Collections\Collection;
 use App\Domain\Feeds\FeedImporter;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
@@ -71,6 +72,11 @@ class ActorProfileController extends Controller
         return $this->renderRemoteProfile($actor, 'activity', $request);
     }
 
+    public function collections(Actor $actor, Request $request): View|RedirectResponse
+    {
+        return $this->renderRemoteProfile($actor, 'collections', $request);
+    }
+
     public function events(Actor $actor, Request $request): View|RedirectResponse
     {
         return $this->renderRemoteProfile($actor, 'events', $request);
@@ -119,6 +125,7 @@ class ActorProfileController extends Controller
         if ($actor->isLocal()) {
             $route = match ($activeTab) {
                 'photos' => 'profile.photos',
+                'collections' => 'profile.collections',
                 'events' => 'profile.events',
                 'activity' => 'profile.activity',
                 default => 'profile.show',
@@ -192,10 +199,14 @@ class ActorProfileController extends Controller
         $media = null;
         $activity = null;
         $events = null;
+        $collections = null;
         $eventsArchive = $request->boolean('archivio');
 
         if ($activeTab === 'featured') {
             $posts = new FeedPage($featuredPosts, null);
+        } elseif ($activeTab === 'collections') {
+            $collections = Collection::query()
+                ->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);
         } elseif ($activeTab === 'photos') {
             $media = $this->mediaQuery->forActor($actor, $viewerActor);
         } elseif ($activeTab === 'activity') {
@@ -215,6 +226,7 @@ class ActorProfileController extends Controller
             'media' => $media,
             'activity' => $activity,
             'events' => $events,
+            'collections' => $collections,
             'eventsArchive' => $eventsArchive,
             'followersCount' => $followersCount,
             'followingCount' => $followingCount,

@@ -22,6 +22,7 @@ use App\Http\Controllers\AssetFileController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\ConnectedApplicationController;
@@ -96,6 +97,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/stats/provenienza', [StatsController::class, 'acquisition'])->middleware('throttle:30,1,stats:')->name('stats.acquisition');
 
     Route::post('/esci', [SessionController::class, 'destroy'])->name('logout');
+
+    Route::get('/posts/{post}/collezioni', [CollectionController::class, 'picker'])->name('collections.picker');
+    Route::post('/collezioni', [CollectionController::class, 'store'])->name('collections.store');
+    Route::patch('/collezioni/{collection}', [CollectionController::class, 'update'])->name('collections.update');
+    Route::post('/collezioni/{collection}/posts/{post}', [CollectionController::class, 'save'])->name('collections.save');
+    Route::delete('/collezioni/{collection}/posts/{post}', [CollectionController::class, 'remove'])->name('collections.remove');
 
     Route::get('/home', [FeedController::class, 'index'])->name('feed.index');
     Route::get('/tendenze/sidebar', [HashtagController::class, 'sidebar'])->name('hashtags.sidebar');
@@ -343,6 +350,7 @@ Route::middleware('auth')->group(function () {
     });
 });
 
+Route::get('/collezioni/{collection}', [ProfileController::class, 'collection'])->name('collections.show');
 // Identificatore canonico di un post: HTML oppure, tramite content
 // negotiation, l'oggetto ActivityStreams "Note"/"Tombstone".
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
@@ -384,6 +392,8 @@ Route::get('/@{username}', [ProfileController::class, 'show'])
 // Elenchi follower/seguiti e rullino fotografico di un profilo locale Person.
 Route::get('/@{user:username}/follower', [ProfileController::class, 'followers'])->name('profile.followers');
 Route::get('/@{user:username}/seguiti', [ProfileController::class, 'following'])->name('profile.following');
+Route::get('/@{username}/collezioni', [ProfileController::class, 'collections'])
+    ->where('username', '[A-Za-z0-9_]+')->name('profile.collections');
 Route::get('/@{username}/foto', [ProfileController::class, 'photos'])
     ->where('username', '[A-Za-z0-9_]+')
     ->name('profile.photos');
@@ -402,6 +412,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/attori/{actor}/follower', [ActorProfileController::class, 'followers'])->name('actors.followers');
     Route::get('/attori/{actor}/seguiti', [ActorProfileController::class, 'following'])->name('actors.following');
     Route::get('/attori/{actor}/fissati', [ActorProfileController::class, 'featured'])->name('actors.featured');
+    Route::get('/attori/{actor}/collezioni', [ActorProfileController::class, 'collections'])->name('actors.collections');
     Route::get('/attori/{actor}/foto', [ActorProfileController::class, 'photos'])->name('actors.photos');
     Route::get('/attori/{actor}/eventi', [ActorProfileController::class, 'events'])->name('actors.events');
     Route::get('/attori/{actor}/attivita', [ActorProfileController::class, 'activity'])->name('actors.activity');

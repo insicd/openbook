@@ -102,6 +102,7 @@ class Actor extends Model
         'icon_url',
         'image_url',
         'manually_approves_followers',
+        'can_collect',
         'discoverable',
         'indexable',
         'memorial',

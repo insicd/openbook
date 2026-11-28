@@ -19,6 +19,11 @@ la [roadmap](docs/roadmap.md).
 ## [26.48] - Happy Nacho
 
 ### Added
+- **Collezioni personali di post**: salvataggio e rimozione dal menu sotto i
+  post, tab sul profilo e raccolte pubbliche o private con descrizione
+  facoltativa che supporta Markdown, hashtag e menzioni. Gli altri vedono solo
+  i post pubblici consentiti dall’autore; il proprietario mantiene i normali
+  filtri di lettura.
 - **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
   paginazione cronologica e i normali controlli di visibilità dei post.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e
@@ -370,6 +375,9 @@ la [roadmap](docs/roadmap.md).
   delle tendenze insieme a quelli dei post.
 
 ### Changed
+- **Intestazione dei profili più compatta**: bio e campi aggiuntivi sono mostrati
+  solo nel tab Post; data d’iscrizione accanto allo username e pulsante Modifica profilo
+  accanto al menu delle azioni.
 - **Immagine Docker predefinita**: `compose.yaml` usa `skeyby/openbook:latest`,
   aggiornato a ogni release stabile. Per fissare una versione si può impostare
   `OPENBOOK_IMAGE`.

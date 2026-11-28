@@ -16,6 +16,21 @@ class ProfileTest extends TestCase
 {
     use CreatesAccounts, RefreshDatabase;
 
+    public function test_bio_is_only_shown_on_posts_and_edit_profile_shares_the_toolbar(): void
+    {
+        $user = $this->createFullAccount('compactprofile');
+        $user->profile->update(['bio' => 'Biography on the default tab', 'links' => [['label' => 'Local extra field', 'value' => 'Local extra value']]]);
+        $html = $this->actingAs($user)->get(route('profile.show', $user->username))->assertOk()
+            ->assertSee('Biography on the default tab')->assertSee('Local extra field')->assertSee('Local extra value')->getContent();
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//div[@class="ob-profile-toolbar__actions"]/a[@href="'.route('settings.edit').'"]')->length);
+        foreach (['profile.photos', 'profile.collections', 'profile.events'] as $route) {
+            $this->get(route($route, $user->username))->assertOk()->assertDontSee('Biography on the default tab')->assertDontSee('Local extra field')->assertDontSee('Local extra value');
+        }
+    }
+
     public function test_the_canonical_profile_page_is_reachable(): void
     {
         $user = $this->createFullAccount('profilotest');

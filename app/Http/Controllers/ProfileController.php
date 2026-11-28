@@ -12,6 +12,7 @@ use App\Application\Services\FollowManager;
 use App\Application\Services\PublicWebVisibility;
 use App\Application\Services\QuotedActorResolver;
 use App\Domain\Accounts\User;
+use App\Domain\Collections\Collection;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
@@ -69,6 +70,21 @@ class ProfileController extends Controller
         return $this->renderPersonProfile($request, $username, 'activity');
     }
 
+    public function collection(Request $request, string $collection): View|JsonResponse|RedirectResponse
+    {
+        $viewer = $request->user()?->actor;
+        $selected = Collection::query()->visibleTo($viewer)->findOrFail($collection);
+        $owner = $selected->actor;
+        abort_unless($owner->isActive() && app(PublicWebVisibility::class)->allowsActor($owner), 404);
+
+        return $this->renderPersonProfile($request, $owner->preferred_username, 'collections', $selected);
+    }
+
+    public function collections(Request $request, string $username): View|RedirectResponse
+    {
+        return $this->renderPersonProfile($request, $username, 'collections');
+    }
+
     public function events(Request $request, string $username): View|RedirectResponse
     {
         return $this->renderPersonProfile($request, $username, 'events');
@@ -121,9 +137,9 @@ class ProfileController extends Controller
         return redirect()->route('profile.show', $actor->preferred_username, 301);
     }
 
-    private function renderPersonProfile(Request $request, string $username, string $activeTab): View|JsonResponse|RedirectResponse
+    private function renderPersonProfile(Request $request, string $username, string $activeTab, ?Collection $collection = null): View|JsonResponse|RedirectResponse
     {
-        $actor = $this->localActors->findByUsernameForPublicProfile($username);
+        $actor = $collection?->actor ?? $this->localActors->findByUsernameForPublicProfile($username);
 
         abort_if($actor === null, 404);
 
@@ -181,10 +197,22 @@ class ProfileController extends Controller
         $media = null;
         $activity = null;
         $events = null;
+        $collections = null;
         $eventsArchive = $request->boolean('archivio');
 
         if ($profileSuspended) {
             // Nessun contenuto sotto le tab: il profilo resta solo l'avviso.
+        } elseif ($activeTab === 'collections') {
+            if ($collection !== null) {
+                $query = $collection->postsFor($viewerActor);
+                if (app(PublicWebVisibility::class)->localOnly($viewerActor)) {
+                    app(PublicWebVisibility::class)->constrainContent($query->getQuery());
+                }
+                $posts = $query->orderByPivot('created_at', 'desc')->orderByPivot('post_id', 'desc')->simplePaginate(20);
+            } else {
+                $collections = Collection::query()
+                    ->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);
+            }
         } elseif ($activeTab === 'photos') {
             $media = $this->mediaQuery->forActor($user->actor, $viewerActor);
         } elseif ($activeTab === 'activity') {
@@ -198,6 +226,9 @@ class ProfileController extends Controller
                 FeedCursor::fromRequest($request),
                 localOnly: app(PublicWebVisibility::class)->localOnly($viewerActor),
             );
+        }
+
+        if ($posts !== null) {
             Post::annotateViewerState($posts->getCollection(), $viewerActor);
         }
 
@@ -209,6 +240,8 @@ class ProfileController extends Controller
             'media' => $media,
             'activity' => $activity,
             'events' => $events,
+            'collections' => $collections,
+            'collection' => $collection,
             'eventsArchive' => $eventsArchive,
             'followersCount' => $followersCount,
             'followingCount' => $followingCount,

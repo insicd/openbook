@@ -35,6 +35,29 @@ class RemoteActorResolverTest extends TestCase
         ], $overrides);
     }
 
+    public function test_collect_policy_is_updated_with_the_remote_profile(): void
+    {
+        $resolver = app(RemoteActorResolver::class);
+        foreach ([
+            [null, null],
+            [false, 'nobody'],
+            [true, 'everyone'],
+            [['automaticApproval' => ['https://www.w3.org/ns/activitystreams#Public']], 'everyone'],
+            [['automaticApproval' => [self::ACTOR_URI.'/followers']], 'followers'],
+            [['automaticApproval' => [self::ACTOR_URI]], 'nobody'],
+            [['automaticApproval' => []], 'nobody'],
+            [null, null],
+        ] as [$policy, $expected]) {
+            $document = $this->fakeActorDocument();
+            if ($policy !== null) {
+                $document['interactionPolicy'] = ['canCollect' => $policy];
+            }
+            $actor = $resolver->applyRemoteDocument($document, self::ACTOR_URI);
+            $this->assertNotNull($actor);
+            $this->assertSame($expected, $actor->fresh()->can_collect);
+        }
+    }
+
     public function test_it_fetches_and_caches_a_remote_actor(): void
     {
         Http::fake([self::ACTOR_URI => Http::response($this->fakeActorDocument(), 200, ['Content-Type' => 'application/activity+json'])]);

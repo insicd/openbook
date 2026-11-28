@@ -39,7 +39,14 @@
                     </details>
                 @endunless
             </div>
-            <p class="ob-profile-handle">{{ $isGroup ? '!'.$profileActor->handle() : $handle }}</p>
+            <div class="ob-profile-meta">
+                <p class="ob-profile-handle">{{ $isGroup ? '!'.$profileActor->handle() : $handle }}</p>
+                @if ($profileActor->published_at)
+                    <p class="ob-field__help ob-profile-joined">
+                        {{ __('openbook.profile.joined_on', ['date' => app(\App\Support\UserDate::class)->format($profileActor->published_at, 'd F Y')]) }}
+                    </p>
+                @endif
+            </div>
 
             @if ($profileActor->movedTo !== null)
                 <div class="ob-alert ob-alert--info ob-profile-moved" role="note">
@@ -64,11 +71,11 @@
                 <span class="ob-badge">{{ __('openbook.profile.protected') }}</span>
             @endif
 
-            @if ($profileActor->summary)
+            @if (($activeTab ?? 'posts') === 'posts' && $profileActor->summary)
                 <div class="ob-profile-bio">{{ \App\Domain\Posts\PostBodyRenderer::render(\App\Federation\Inbox\RemoteContentSanitizer::toPlainText($profileActor->summary), $profileActor->custom_emojis) }}</div>
             @endif
 
-            @if (! empty($profileActor->links))
+            @if (($activeTab ?? 'posts') === 'posts' && ! empty($profileActor->links))
                 <dl class="ob-profile-fields" aria-label="{{ __('openbook.profile.additional_fields') }}">
                     @foreach ($profileActor->links as $field)
                         <div class="ob-profile-fields__row">
@@ -161,12 +168,6 @@
                 </div>
             </div>
 
-            @if ($profileActor->published_at)
-                <p class="ob-field__help" style="margin-top:1rem">
-                    {{ __('openbook.profile.joined_on', ['date' => app(\App\Support\UserDate::class)->format($profileActor->published_at, 'd F Y')]) }}
-                </p>
-            @endif
-
             @include('profile._tabs', [
                 'activeTab' => $activeTab ?? 'posts',
                 'showActivityTab' => ! $isGroup && ! $isFeed,
@@ -174,6 +175,7 @@
                 'activityUrl' => route('actors.activity', $profileActor),
                 'hasFeaturedPosts' => $hasFeaturedPosts ?? false,
                 'featuredUrl' => route('actors.featured', $profileActor),
+                'collectionsUrl' => route('actors.collections', $profileActor),
                 'photosUrl' => route('actors.photos', $profileActor),
                 'eventsUrl' => route('actors.events', $profileActor),
             ])
@@ -190,6 +192,8 @@
 
     @if (($activeTab ?? 'posts') === 'photos')
         @include('profile._photo_grid', ['media' => $media])
+    @elseif (($activeTab ?? 'posts') === 'collections')
+        @include('collections._list')
     @elseif (($activeTab ?? 'posts') === 'events')
         @include('profile._events', [
             'events' => $events,

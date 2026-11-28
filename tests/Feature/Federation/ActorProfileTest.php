@@ -25,6 +25,17 @@ class ActorProfileTest extends TestCase
 {
     use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
 
+    public function test_remote_bio_is_only_shown_on_the_posts_tab(): void
+    {
+        Http::fake(['*' => Http::response('', 404)]);
+        $viewer = $this->createFullAccount('compactremote');
+        $remote = $this->createRemoteActor('compactbio', overrides: ['summary' => '<p>Remote default biography</p>', 'links' => [['label' => 'Remote extra field', 'value' => 'Remote extra value']]]);
+        $this->actingAs($viewer)->get(route('actors.show', $remote))->assertOk()->assertSee('Remote default biography')->assertSee('Remote extra field')->assertSee('Remote extra value');
+        foreach (['actors.photos', 'actors.collections', 'actors.events'] as $route) {
+            $this->get(route($route, $remote))->assertOk()->assertDontSee('Remote default biography')->assertDontSee('Remote extra field')->assertDontSee('Remote extra value');
+        }
+    }
+
     public function test_a_guest_cannot_view_a_remote_actor_profile(): void
     {
         $remote = $this->createRemoteActor('ophelia');

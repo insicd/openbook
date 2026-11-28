@@ -677,6 +677,7 @@ final class RemoteActorResolver
                 'name' => isset($document['name']) ? (string) $document['name'] : null,
                 'summary' => isset($document['summary']) ? (string) $document['summary'] : null,
                 'links' => RemoteProfileFields::extract($document),
+                'can_collect' => $this->collectPolicy($document),
                 'also_known_as' => $this->documentAliases($document),
                 'custom_emojis' => RemoteCustomEmoji::extract($document) ?: null,
                 'icon_url' => $this->extractImageUrl($document['icon'] ?? null),
@@ -793,6 +794,28 @@ final class RemoteActorResolver
     }
 
     /** @param array<string, mixed> $document */
+    private function collectPolicy(array $document): ?string
+    {
+        $policy = $document['interactionPolicy']['canCollect'] ?? null;
+        if ($policy === null) {
+            return null;
+        }
+        if (is_bool($policy)) {
+            return $policy ? 'everyone' : 'nobody';
+        }
+        $approved = is_array($policy) ? ($policy['automaticApproval'] ?? []) : [];
+        $approved = is_array($approved) && array_is_list($approved) ? $approved : [$approved];
+        $approvedUris = array_map(fn ($value) => is_array($value) ? ($value['id'] ?? null) : $value, $approved);
+        foreach ($approvedUris as $uri) {
+            if (in_array($uri, ['https://www.w3.org/ns/activitystreams#Public', 'as:Public', 'Public'], true)) {
+                return 'everyone';
+            }
+        }
+        $followers = $this->actorCollectionUrl($document, 'followers');
+
+        return $followers !== null && in_array($followers, $approvedUris, true) ? 'followers' : 'nobody';
+    }
+
     private function actorCollectionUrl(array $document, string $name): ?string
     {
         $value = $document[$name] ?? $document['http://joinmastodon.org/ns#'.$name] ?? ($document['endpoints'][$name] ?? null);

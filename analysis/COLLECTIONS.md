@@ -6,25 +6,32 @@ Analisi di prodotto e interoperabilità · 28 novembre 2026 · OpenBook `main` (
 
 - Sotto ogni post leggibile da un utente autenticato compare un'icona
   Salva. Il menu elenca le sue collezioni e permette di crearne una e
-  salvarvi subito il post.
-- Una collezione ha nome, proprietario e visibilità pubblica o privata.
+  salvarvi subito il post. Una voce con spunta è cliccabile per rimuoverlo
+  dalla singola collezione; il segnalibro si spegne quando non è più salvato
+  in nessuna collezione propria.
+- Una collezione ha nome, proprietario, descrizione facoltativa con supporto
+  Markdown (massimo 2.000 caratteri) e visibilità pubblica o privata.
   La creazione parte da privata. Lo stesso post può stare in più
   collezioni e il salvataggio ripetuto è idempotente.
 - Il tab Collezioni del profilo si trova dopo Foto e video e prima
   di Eventi. Il proprietario vede tutte le proprie collezioni, gli
   altri solo le pubbliche. Aprire direttamente una privata richiede
   di esserne il proprietario.
-- Il dettaglio contiene il nome, la tendina Pubblica/Privata in alto
-  a destra per il proprietario e le card dei post salvati. La lista
-  riusa la paginazione e le card esistenti.
+- Il dettaglio resta dentro la pagina del profilo, con intestazione e
+  tab Collezioni attivo; la bio e i campi aggiuntivi compaiono solo nel
+  tab Post. Contiene il nome, la descrizione facoltativa, la tendina
+  Pubblica/Privata in alto a destra per il proprietario, con salvataggio
+  al cambio, e le card dei post salvati. La lista riusa la paginazione
+  e le card esistenti.
 - Il proprietario legge tutti i post salvati con i normali filtri
   OpenBook di visibilità, indipendentemente da canCollect.
 - Gli altri leggono solo i post pubblici consentiti dall'autore.
   La decisione concordata per canCollect assente è consentire la
   visualizzazione se il post è pubblico e manca un divieto.
-  Si rispettano anche i blocchi e la visibilità delle community.
+  Si riusano i filtri esistenti, inclusa la visibilità delle community.
 - Si possono salvare post propri e altrui, locali e federati.
-  Si riusano gli oggetti Post già presenti e i permessi esistenti.
+  Si riusano gli oggetti Post già presenti e i permessi esistenti. I messaggi
+  delle conversazioni restano fuori dalle collezioni, come dalle timeline.
 - Il primo sprint riguarda la funzionalità Web. La pubblicazione
   ActivityPub delle collezioni, REST e il supporto agli starter pack
   restano evoluzioni successive.
@@ -36,10 +43,18 @@ un divieto la esclude dalle viste degli altri. La preferenza assente
 permette la visualizzazione pubblica. Un cambio di preferenza si
 applica ai post già salvati alla successiva lettura.
 
-Il dettaglio si ordina per ultimo salvataggio. Nome e cambio visibilità
-sono le sole configurazioni dello sprint. Il menu permette di
-riconoscere i post già salvati. Non servono nuovi percorsi di fetch
-durante la lettura delle collezioni.
+Il dettaglio si ordina per ultimo salvataggio. Nome, descrizione e visibilità
+sono i dati della raccolta. La descrizione
+si mostra sotto il nome. Solo il proprietario può sostituire il testo
+con il campo di modifica nella stessa posizione, poi salvare o annullare.
+Usa lo stesso renderer della bio per Markdown, citazioni a blocco, hashtag e
+menzioni. Il renderer rimuove l’HTML grezzo. La descrizione si può svuotare e
+segue la visibilità della raccolta. Una futura rappresentazione
+ActivityStreams potrà esporla come `summary` (proprietà standard di Object,
+ereditata da Collection e OrderedCollection). Il menu permette di
+riconoscere i post già salvati. Il segnalibro si accende se il post compare
+in almeno una propria collezione; il calcolo è in batch per pagina. Non
+servono nuovi percorsi di fetch durante la lettura delle collezioni.
 
 ## 2. Cosa contengono le collezioni degli altri software
 
@@ -165,25 +180,49 @@ di `main` non è emersa una funzione di segnalibri esistente da
 estendere. [Outbox][ob-outbox], [fallback Pixelfed][ob-atom].
 
 Il modello minimo ha una collezione con proprietario, nome, visibilità
-e URI stabile e una relazione verso ciascun post salvato, univoca
+e una relazione verso ciascun post salvato, univoca
 all'interno della collezione. Lo stesso post può stare in più collezioni.
 Il comando di salvataggio verifica che l'utente possa leggere l'originale;
 la modifica della collezione verifica l'ownership del curatore. I file
 multimediali e i contenuti del post si riusano tramite la relazione
 esistente. L'ordinamento iniziale può seguire l'ultimo salvataggio.
 
-Da provare quando si passa all'implementazione: proprietario, follower
-accettato, follow pendente, estraneo e anonimo sulle due visibilità
-e anche sugli URL diretti; post altrui locale e remoto, post riservato,
-community privata, cancellazione e cambio di audience; rimozione dalla
-raccolta e salvataggio ripetuto; coerenza fra indice, dettaglio, conteggi
-e anteprime; risposta ActivityPub pubblica e prova empirica di cosa
-Mastodon e Pixelfed fanno quando ricevono il link.
+## 6. Implementazione del primo sprint
 
-La ricognizione precedente sullo stesso `main` ha ottenuto **39 test
-mirati e 162 asserzioni** su collection esistenti, pin, follower e
-outbox. Le nuove scelte sono analisi e restano da verificare con test
-del comportamento descritto sopra.
+`collections` contiene proprietario, nome, descrizione e visibilità. La
+relazione `collection_posts` collega i post esistenti alla raccolta. Una futura
+relazione `collection_actors` potrà collegare i profili alla stessa raccolta,
+con i controlli di visibilità degli actor, e `collection_events` potrà fare lo
+stesso per gli eventi. Il modello `Collection` resta indipendente dal tipo di
+contenuto.
+
+`CollectionManager` centralizza creazione, salvataggio e rimozione. I
+controller dei profili condividono l’ordinamento e le regole di visibilità. Le card e lo
+scorrimento sono quelli già presenti. Il menu viene caricato all’apertura,
+così il feed non esegue query aggiuntive per ogni icona Salva.
+
+I test mirati coprono creazione, salvataggio ripetuto, ownership, accesso
+anonimo, collezioni private e pubbliche, post non pubblici, community private,
+messaggi delle conversazioni, cambi di audience, cancellazione, paginazione
+e aggiornamento di canCollect.
+La descrizione ha test per autorizzazione, cancellazione del testo, limite
+di lunghezza, rendering Markdown, filtraggio HTML e aggiornamenti indipendenti
+della visibilità.
+Le preferenze follower sono riferite al curatore, con follow accettato.
+
+La migrazione crea direttamente lo schema finale. In entrambe le tabelle
+`created_at` e `updated_at` sono in fondo. EXPLAIN, con 500 post salvati e
+collezioni di più proprietari, usa l’indice `collections_actor_id_name_id_index`
+per elenco e menu e `collection_posts_order` per i post del proprietario e
+del visitatore connesso. Per il visitatore anonimo MySQL legge gli elementi tramite la
+chiave della collezione e ordina dopo i filtri di visibilità e consenso.
+Il segnalibro usa l’indice per post sugli elementi e la chiave primaria
+per verificare il proprietario. I dati di EXPLAIN vengono creati in
+transazione e annullati.
+
+ActivityPub e pubblicazione federata non fanno parte
+del primo sprint; le considerazioni precedenti sull’interoperabilità restano
+materiale per un’eventuale evoluzione.
 
 [as-collection]: https://www.w3.org/TR/activitystreams-vocabulary/#dfn-collection
 [ap-streams]: https://www.w3.org/TR/activitypub/#actor-objects

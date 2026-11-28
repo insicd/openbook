@@ -9,7 +9,23 @@
     var MENU_SELECTOR = '.ob-post__menu, .ob-post__share-menu, .ob-reaction-list, .ob-post__source';
     var OPEN_MENU_SELECTOR = ':is(' + MENU_SELECTOR + ')[open]';
 
+    document.addEventListener('change', function (event) {
+        if (event.target.matches('.ob-collection-visibility select')) {
+            event.target.form.requestSubmit();
+        }
+    });
+
     document.addEventListener('click', function (event) {
+        var cancelDescription = event.target.closest('[data-collection-description-cancel]');
+        if (cancelDescription) {
+            event.preventDefault();
+            var editor = cancelDescription.closest('details');
+            cancelDescription.closest('form').reset();
+            editor.open = false;
+            editor.querySelector('summary').focus({ preventScroll: true });
+            return;
+        }
+
         var shareMenu = event.target.closest('.ob-post__share-menu');
 
         if (shareMenu && typeof navigator.share === 'function') {
@@ -50,8 +66,28 @@
     document.addEventListener('toggle', function (event) {
         var target = event.target;
 
+        if (target.open && target.matches && target.matches('.ob-collection-description-editor')) {
+            target.querySelector('textarea').focus({ preventScroll: true });
+            return;
+        }
+
         if (!target.matches || !target.matches(MENU_SELECTOR) || !target.open) {
             return;
+        }
+
+        if (target.hasAttribute('data-collection-picker')) {
+            var panel = target.querySelector('[data-collection-options]');
+            fetch(target.getAttribute('data-collection-picker'), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            }).then(function (response) {
+                if (!response.ok) throw new Error('Collection picker unavailable');
+                return response.text();
+            }).then(function (html) {
+                panel.innerHTML = html;
+            }).catch(function () {
+                // Keep the ordinary page link available if the request fails.
+            });
         }
 
         document.querySelectorAll(OPEN_MENU_SELECTOR).forEach(function (menu) {

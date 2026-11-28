@@ -3,6 +3,7 @@
 namespace App\Domain\Posts;
 
 use App\Application\Queries\FeedQuery;
+use App\Domain\Collections\Collection;
 use App\Domain\Communities\Community;
 use App\Domain\Events\Event;
 use App\Domain\Locations\PostLocation;
@@ -391,12 +392,11 @@ class Post extends Model
     }
 
     /**
-     * Annota una collezione di post con lo stato "mi piace/condiviso da chi
-     * sta guardando", con due sole query aggiuntive indipendentemente dal
+     * Annota una collezione di post con lo stato "mi piace/condiviso/salvato da chi
+     * sta guardando", con query aggiuntive indipendenti dal
      * numero di post (evita l'N+1 nel rendering del feed). Gli attributi
      * "liked_by_viewer" e "announced_by_viewer" / "direct_announced_by_viewer"
-     * non corrispondono a colonne reali: vivono solo in memoria per la
-     * durata della richiesta.
+     * e "collected_by_viewer" sono calcolati per la durata della richiesta.
      *
      * @param  iterable<int, Post>  $posts
      */
@@ -415,6 +415,7 @@ class Post extends Model
 
         if ($viewer === null || $posts->isEmpty()) {
             foreach ($posts as $post) {
+                $post->setAttribute('collected_by_viewer', false);
                 $post->setAttribute('liked_by_viewer', false);
                 $post->setAttribute('announced_by_viewer', false);
                 $post->setAttribute('direct_announced_by_viewer', false);
@@ -445,7 +446,14 @@ class Post extends Model
             ->pluck('post_id')
             ->all();
 
+        $collectedIds = Collection::query()
+            ->join('collection_posts', 'collection_posts.collection_id', '=', 'collections.id')
+            ->where('collections.actor_id', $viewer->id)
+            ->whereIn('collection_posts.post_id', $postIds)
+            ->distinct()->pluck('collection_posts.post_id')->all();
+
         foreach ($posts as $post) {
+            $post->setAttribute('collected_by_viewer', in_array($post->id, $collectedIds, true));
             $post->setAttribute('liked_by_viewer', in_array($post->id, $likedIds, true));
             $post->setAttribute('announced_by_viewer', in_array($post->id, $announcedIds, true));
             $post->setAttribute('direct_announced_by_viewer', in_array($post->id, $directAnnouncedIds, true));

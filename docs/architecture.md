@@ -49,6 +49,29 @@ to read its description in the same type of information panel used by the
 editor’s Markdown hint. Sources are identified by host and path; URL credentials and parameters are omitted. The icon is absent
 when no source was recorded and in embedded quoted posts.
 
+## Post collections
+
+Use the bookmark icon below a post to save it in a collection or create one.
+Select a checked collection again to remove the post from it. The bookmark
+stays highlighted while the post belongs to at least one of your collections.
+New collections are private. The **Collections** tab on a profile appears
+between Photos and videos and Events. The owner sees all collections; other
+visitors see public collections only.
+
+Collections can have an optional description of up to 2,000 characters,
+displayed below the name. Like the profile biography, it supports Markdown,
+links, hashtags and mentions. The owner can edit or clear it from the
+collection detail.
+
+Open a collection to read its saved posts within the profile page, below
+the profile header and tabs. The biography and additional profile fields
+are shown only on the Posts tab. The owner can change the collection’s
+visibility using the selector at the top right. Changes are saved
+automatically. Existing post visibility rules still apply to the owner. Other visitors only see public posts whose authors permit
+collection; a missing preference permits collection unless prohibited.
+Saving does not copy or republish the post. This first version is available
+on the website; it does not publish collections through ActivityPub or REST.
+
 ## Editing comments
 
 On a comment you published, open the three-dot menu and choose **Edit**, above

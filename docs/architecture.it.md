@@ -53,6 +53,29 @@ Le sorgenti sono identificate da dominio e percorso; credenziali e parametri
 degli URL non vengono mostrati. L’icona non compare sui post senza provenienza
 registrata o nei post incorporati come citazioni.
 
+## Collezioni di post
+
+Usa l’icona segnalibro sotto un post per salvarlo in una collezione o crearne
+una. Premi di nuovo una voce con la spunta per rimuovere il post da quella
+collezione. Il segnalibro resta acceso finché il post è in almeno una tua
+collezione. Le nuove collezioni sono private. Il tab **Collezioni** sul profilo si
+trova tra Foto e video ed Eventi. Il proprietario vede tutte le collezioni;
+gli altri visitatori vedono solo quelle pubbliche.
+
+Ogni collezione può avere una descrizione facoltativa fino a 2.000 caratteri,
+visibile sotto il nome. Come la bio, supporta Markdown, link, hashtag e
+menzioni. Il proprietario può modificarla o cancellarla dal dettaglio.
+
+Apri una collezione per leggerne i post nella pagina del profilo, sotto
+l’intestazione e i tab. La bio e i campi aggiuntivi del profilo compaiono solo
+nel tab Post. Il proprietario può cambiare la visibilità della collezione
+con la tendina in alto a destra. La scelta viene salvata al cambio. Per lui
+restano validi i normali filtri di visibilità dei post. Gli altri vedono solo post pubblici i cui
+autori consentono la raccolta; una preferenza assente la permette in mancanza
+di divieti. Il salvataggio non copia né ripubblica il post. Questa prima
+versione è disponibile sul sito e non espone collezioni tramite ActivityPub
+o REST.
+
 ## Modificare i commenti
 
 Su un commento che hai pubblicato, apri il menu con i tre puntini e scegli
