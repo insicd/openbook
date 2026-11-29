@@ -6,10 +6,10 @@ use App\Application\Services\CollectionManager;
 use App\Domain\Collections\Collection;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
+use App\Http\Requests\Collections\CollectionRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 final class CollectionController extends Controller
 {
@@ -34,8 +34,7 @@ final class CollectionController extends Controller
     public function store(Request $request, CollectionManager $manager): RedirectResponse
     {
         $attributes = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'visibility' => ['required', Rule::in(['public', 'private'])],
+            ...CollectionRules::create(),
             'post_id' => ['nullable', 'uuid', 'prohibits:actor_id'],
             'actor_id' => ['nullable', 'uuid'],
         ]);
@@ -52,11 +51,8 @@ final class CollectionController extends Controller
 
     public function update(Request $request, Collection $collection, CollectionManager $manager): RedirectResponse
     {
-        abort_unless($collection->isOwnedBy($request->user()->actor), 403);
-        $manager->update($request->user()->actor, $collection, $request->validate([
-            'visibility' => ['sometimes', 'required', Rule::in(['public', 'private'])],
-            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
-        ]));
+        abort_unless($collection->isEditableBy($request->user()->actor), 403);
+        $manager->update($request->user()->actor, $collection, $request->validate(CollectionRules::update()));
 
         return back();
     }

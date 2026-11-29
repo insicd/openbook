@@ -84,7 +84,7 @@ class ProfileController extends Controller
         $viewer = $request->user()?->actor;
         $selected = Collection::query()->visibleTo($viewer)->findOrFail($collection);
         $owner = $selected->actor;
-        abort_unless($owner->isLocal() && $owner->isActive() && app(PublicWebVisibility::class)->allowsActor($owner), 404);
+        abort_unless($selected->isAvailable() && $owner->isLocal() && app(PublicWebVisibility::class)->allowsActor($owner), 404);
 
         return $this->renderPersonProfile($request, $owner->preferred_username, 'collections', $selected);
     }
@@ -213,6 +213,7 @@ class ProfileController extends Controller
         if ($profileSuspended) {
             // Nessun contenuto sotto le tab: il profilo resta solo l'avviso.
         } elseif ($activeTab === 'collections') {
+            abort_unless(Collection::supportsOwner($actor), 404);
             if ($collection !== null) {
                 $visibility = app(PublicWebVisibility::class);
                 $localOnly = $visibility->localOnly($viewerActor);

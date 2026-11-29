@@ -185,29 +185,12 @@ final class PostCommentController extends Controller
 
     private function input(Request $request, bool $partial = false): array
     {
-        abort_unless($request->isJson(), 415);
-        try {
-            $payload = json_decode($request->getContent(), flags: JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            abort(400);
-        }
-        if (! $payload instanceof \stdClass) {
-            $this->invalid(['body' => ['The request body must be a JSON object.']]);
-        }
         $rules = ['commentContent' => ['required', 'string', 'regex:/\S/u',
             'max:'.(int) config('openbook.comments.max_length', 2000)]];
         if (! $partial) {
             $rules['commentParentId'] = ['sometimes', 'nullable', 'uuid'];
         }
-        $validator = Validator::make($request->json()->all(), $rules);
-        $errors = $validator->errors()->toArray();
-        foreach (array_diff(array_keys((array) $payload), array_keys($rules)) as $field) {
-            $errors[$field] = ['This field is not supported.'];
-        }
-        if ($errors !== []) {
-            $this->invalid($errors);
-        }
 
-        return $validator->validated();
+        return $this->validatedJson($request, $rules);
     }
 }

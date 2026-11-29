@@ -92,7 +92,28 @@ final class RemoteProfileCollections
         });
     }
 
-    public function refreshMembers(Collection $collection, Actor $owner): void
+    public function refreshDetail(Collection $collection): ?Collection
+    {
+        $this->refreshIndex($collection->actor);
+        $current = $this->availableDetail($collection);
+        if ($current === null) {
+            return null;
+        }
+
+        $this->refreshMembers($current, $current->actor);
+
+        return $this->availableDetail($current);
+    }
+
+    private function availableDetail(Collection $collection): ?Collection
+    {
+        $current = $collection->fresh('actor');
+
+        return $current !== null && $current->actor_id === $collection->actor_id
+            && $current->remote_uri !== null && $current->isAvailable() ? $current : null;
+    }
+
+    private function refreshMembers(Collection $collection, Actor $owner): void
     {
         $url = $collection->remote_uri;
         if ($this->url($url, $owner->uri) === null || ! $this->claimRefresh($collection, 'refreshed_at')) {

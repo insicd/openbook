@@ -83,8 +83,9 @@ class ActorProfileController extends Controller
 
     public function collection(Actor $actor, Collection $collection, Request $request): View|RedirectResponse
     {
-        abort_unless(! $actor->isLocal() && $actor->isActive() && ! $actor->isRemotelySuspended()
-            && $collection->actor_id === $actor->id && $collection->remote_uri !== null && $collection->visibility === 'public', 404);
+        abort_unless(! $actor->isLocal() && $collection->actor_id === $actor->id, 404);
+        $collection->setRelation('actor', $actor);
+        abort_unless($collection->isAvailable(), 404);
 
         return $this->renderRemoteProfile($actor, 'collections', $request, $collection);
     }
@@ -150,13 +151,16 @@ class ActorProfileController extends Controller
             return redirect()->route('actors.show', $actor);
         }
 
-        if ($activeTab === 'collections') {
+        if ($collection !== null) {
+            $collection = $this->profileCollections->refreshDetail($collection);
+            abort_if($collection === null, 404);
+        } elseif ($activeTab === 'collections') {
             $this->profileCollections->refreshIndex($actor);
         } else {
             $actor = $this->refreshProfile($actor, $activeTab);
         }
 
-        $actor = $actor->fresh() ?? $actor;
+        $actor = $collection?->actor ?? $actor->fresh() ?? $actor;
         $actor->loadMissing('feedSource');
 
         $viewerActor = auth()->user()?->actor;
@@ -191,16 +195,12 @@ class ActorProfileController extends Controller
         if ($featuredPosts !== null) {
             $posts = new FeedPage($featuredPosts, null);
         } elseif ($activeTab === 'collections') {
+            abort_unless(Collection::supportsOwner($actor), 404);
             if ($collection === null) {
                 $collections = Collection::query()->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);
             } else {
-                $collection = $collection->fresh();
-                abort_if($collection === null || ! $actor->isActive() || $actor->isRemotelySuspended(), 404);
-                $this->profileCollections->refreshMembers($collection, $actor);
-                $collection = $collection->fresh();
-                abort_if($collection === null, 404);
                 $collectedActors = $this->collectionManager->actorsFor($collection, $viewerActor, localOnly: false);
-                $posts = $collection->postsFor(null)->with(Post::CARD_RELATIONS)->simplePaginate(20);
+                $posts = $collection->postsFor($viewerActor)->with(Post::CARD_RELATIONS)->simplePaginate(20);
                 Post::annotateViewerState($posts->getCollection(), $viewerActor);
             }
         } elseif ($activeTab === 'photos') {

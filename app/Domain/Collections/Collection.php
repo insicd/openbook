@@ -64,6 +64,25 @@ class Collection extends Model
         return $actor !== null && $this->actor_id === $actor->id;
     }
 
+    public function isEditableBy(Actor $actor): bool
+    {
+        return $this->remote_uri === null && $actor->isLocal() && $this->isOwnedBy($actor);
+    }
+
+    public static function supportsOwner(Actor $actor): bool
+    {
+        return $actor->isActive() && ! $actor->isRemotelySuspended()
+            && (! $actor->isLocal() || ($actor->isPerson() && $actor->user?->isActive() === true));
+    }
+
+    public function isAvailable(): bool
+    {
+        $actor = $this->actor;
+
+        return $actor !== null && self::supportsOwner($actor)
+            && ($actor->isLocal() ? $this->remote_uri === null : $this->remote_uri !== null && $this->visibility === 'public');
+    }
+
     public function scopeVisibleTo(Builder $query, ?Actor $viewer): Builder
     {
         return $query->where(function (Builder $visible) use ($viewer): void {
@@ -85,7 +104,7 @@ class Collection extends Model
 
     public function postsFor(?Actor $viewer): BelongsToMany
     {
-        $posts = $this->orderedPosts()->availableInCollections($viewer);
+        $posts = $this->orderedPosts()->availableInCollections($this->remote_uri === null ? $viewer : null);
 
         if (! $this->isOwnedBy($viewer)) {
             $origin = $this->remote_uri === null ? null : parse_url($this->remote_uri, PHP_URL_HOST);

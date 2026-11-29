@@ -7,6 +7,7 @@ use App\Domain\Collections\CollectionFeature;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Collections\CollectionFeatureFederation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as Models;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ final class CollectionManager
     }
 
     /** @return Models<int, Actor> */
-    public function actorsFor(Collection $collection, ?Actor $viewer, bool $localOnly): Models
+    public function actorsFor(Collection $collection, ?Actor $viewer, bool $localOnly, int $offset = 0, ?int $limit = null): Models
     {
         $actors = $collection->orderedActors()->with(['user.profile', 'user.settings', 'community'])
             ->when($localOnly, fn ($query) => $query->where('actors.is_local', true));
@@ -49,19 +50,30 @@ final class CollectionManager
             $actors->with(['followerRelations' => fn ($query) => $query->where('follower_id', $viewer->id)]);
         }
 
-        return $actors->get()->filter(fn (Actor $actor): bool => $this->canCollectActor($actor)
+        $visible = fn (Actor $actor): bool => $this->canCollectActor($actor)
             && (! $actor->isLocal() || ! $actor->isPerson() || $collection->isOwnedBy($viewer)
-                || $actor->id === $collection->actor_id || CollectionFeature::allowsInclusion($actor)));
+                || $actor->id === $collection->actor_id || CollectionFeature::allowsInclusion($actor));
+
+        if ($limit === null) {
+            return $actors->get()->filter($visible);
+        }
+
+        return new Models($actors->lazy(100)->filter($visible)->skip($offset)->take($limit)->all());
     }
 
     /** @return Models<int, Collection> */
     public function pickerCollections(Actor $owner, Post|Actor $item): Models
     {
+        return $this->pickerQuery($owner, $item)->get();
+    }
+
+    /** @return Builder<Collection> */
+    public function pickerQuery(Actor $owner, Post|Actor $item): Builder
+    {
         $this->ensureReadableItem($owner, $item);
 
         return Collection::query()->orderedForOwner($owner)
-            ->withExists([$this->relationName($item).' as contains_item' => fn ($query) => $query->whereKey($item->id)])
-            ->get();
+            ->withExists([$this->relationName($item).' as contains_item' => fn ($query) => $query->whereKey($item->id)]);
     }
 
     public function create(Actor $owner, array $attributes, Post|Actor|null $item = null): Collection
@@ -85,7 +97,7 @@ final class CollectionManager
 
     public function update(Actor $owner, Collection $collection, array $attributes): void
     {
-        abort_unless($collection->isOwnedBy($owner), 403);
+        abort_unless($collection->isEditableBy($owner), 403);
         DB::transaction(function () use ($collection, $attributes): void {
             $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
             $wasFederated = $this->isFederated($collection);
@@ -104,7 +116,7 @@ final class CollectionManager
 
     public function save(Actor $owner, Collection $collection, Post|Actor $item): void
     {
-        abort_unless($collection->isOwnedBy($owner), 403);
+        abort_unless($collection->isEditableBy($owner), 403);
         $this->ensureReadableItem($owner, $item);
         DB::transaction(function () use ($collection, $item): void {
             $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
@@ -140,7 +152,7 @@ final class CollectionManager
 
     public function remove(Actor $owner, Collection $collection, Post|Actor $item): void
     {
-        abort_unless($collection->isOwnedBy($owner), 403);
+        abort_unless($collection->isEditableBy($owner), 403);
         DB::transaction(function () use ($collection, $item): void {
             $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
             $wasFederated = $this->isFederated($collection);

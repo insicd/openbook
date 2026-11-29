@@ -47,6 +47,10 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Person | `GET /rest/v1/persons/{personId}/followers` | Follower del profilo |
 | Person | `GET /rest/v1/persons/{personId}/following` | Persone seguite |
 | Person | `GET /rest/v1/persons/{personId}/posts` | Post e rilanci del profilo |
+| Collection | `GET /rest/v1/persons/{personId}/collections`, `GET /rest/v1/me/collections` | Collezioni del profilo e selettore personale |
+| Collection | `GET /rest/v1/collections/{collectionId}`, `GET …/posts`, `GET …/persons` | Dettaglio e contenuti |
+| Collection | `POST /rest/v1/collections`, `PATCH /rest/v1/collections/{collectionId}` | Creazione e modifica di visibilità e descrizione |
+| Collection | `PUT` / `DELETE …/posts/{postId}` e `…/persons/{personId}` | Salvataggio e rimozione delle voci |
 | Follow | `GET /rest/v1/me/follow-requests` | Richiedenti in attesa |
 | Follow | `PATCH /rest/v1/me/follow-requests/{personId}` | Accettazione della richiesta |
 | Follow | `DELETE /rest/v1/me/follow-requests/{personId}` | Rifiuto della richiesta |
@@ -567,3 +571,32 @@ della relazione per verificare l'ancora. L'ordinamento usa `filesort` nei
 piani osservati. Le due pagine dei due tag non hanno restituito duplicati.
 Le raccolte REST caricano le relazioni usate da `PostResource`, incluse quelle
 necessarie per gli avvisi sui contenuti e le anteprime degli allegati.
+
+## 13. Collezioni
+
+La risorsa `Collection` espone nome, descrizione, visibilità e proprietario.
+L'elenco sul profilo include solo le raccolte visibili al viewer, mentre
+`/me/collections` serve anche al selettore di salvataggio. Con `postId` o
+`personId` ogni riga indica se l'elemento è già presente, mantenendo
+nell'elenco anche le collezioni che non lo contengono.
+
+I contenuti hanno due liste indipendenti, `posts` con la rappresentazione
+`Post` e `persons` con `PersonReference` e lo stato del follow. Si mantiene
+l'ordine Web, alfabetico per le collezioni, di salvataggio per i contenuti
+locali e del curatore per quelli remoti. Le liste usano il limite e la
+paginazione per pagina con `Link`, come la paginazione Web delle collezioni.
+
+L'API riusa `CollectionManager`, gli scope del modello e il refresh remoto.
+La creazione può includere un primo elemento nella stessa transazione.
+`PUT` e `DELETE` agiscono sulla presenza della singola voce. Il servizio
+condiviso applica ownership, visibilità e aggiornamenti federati. Le letture
+ricontrollano l'accesso dopo il refresh remoto e prima di rispondere `304`.
+Web e REST condividono la validazione dei metadati e la rilettura del
+dettaglio remoto. Le pagine REST dei profili salvati applicano i filtri Web
+in lotti e si fermano dopo aver trovato le voci necessarie.
+
+L'EXPLAIN delle letture REST su MySQL locale usa l'indice per proprietario
+e nome per gli elenchi, la chiave primaria delle relazioni per le spunte
+e gli indici di ordinamento già presenti per i post locali e i profili.
+Per i post remoti il piano osservato seleziona le voci con la chiave
+primaria e applica l'ordinamento dopo i filtri, come nella lettura Web.
