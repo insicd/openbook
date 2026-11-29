@@ -72,7 +72,7 @@
         @endforeach
     </section>
 @endif
-@if ($collection->remote_uri === null)
+@if ($collection->remote_uri === null || $posts?->isNotEmpty())
     @include('posts._feed', ['posts' => $posts, 'emptyMessage' => __('openbook.collections.no_posts')])
 @elseif ($collectedActors->isEmpty())
     <div class="ob-card"><p>{{ __('openbook.collections.no_actors') }}</p></div>

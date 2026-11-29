@@ -32,7 +32,7 @@ final class ProfileCollectionSerializer
     public static function serialize(Collection $collection, bool $includeItems = true): array
     {
         $url = route('collections.show', $collection);
-        $items = $includeItems ? self::approvedItems($collection) : [];
+        $items = $includeItems ? [...self::approvedItems($collection), ...self::postItems($collection, $url)] : [];
 
         $document = [
             '@context' => self::context(),
@@ -54,6 +54,15 @@ final class ProfileCollectionSerializer
         }
 
         return $document;
+    }
+
+    private static function postItems(Collection $collection, string $url): array
+    {
+        return $collection->postsFor(null)->get(['posts.id', 'posts.uri'])->map(fn ($post): array => [
+            'id' => $url.'#post-'.$post->id,
+            'type' => 'FeaturedItem',
+            'featuredObject' => NoteSerializer::postUri($post),
+        ])->all();
     }
 
     private static function approvedItems(Collection $collection): array

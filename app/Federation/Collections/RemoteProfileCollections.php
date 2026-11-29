@@ -4,6 +4,7 @@ namespace App\Federation\Collections;
 
 use App\Application\Services\DomainBlockManager;
 use App\Domain\Collections\Collection;
+use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Fetch\FederationFetchSigner;
@@ -11,7 +12,7 @@ use App\Federation\Inbox\RemoteContentSanitizer;
 use App\Federation\Support\ActivityPubUri;
 use App\Infrastructure\Security\Http\SafeHttpClient;
 use App\Infrastructure\Security\Http\SsrfViolationException;
-use App\Jobs\Federation\ResolveCollectionActorJob;
+use App\Jobs\Federation\ResolveCollectionItemJob;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +22,6 @@ final class RemoteProfileCollections
     private const MAX_INDEX_PAGES = 10;
 
     private const MAX_INDEX_ITEMS = 50;
-
-    private const MAX_MEMBERS = 25;
 
     public function __construct(
         private readonly SafeHttpClient $http,
@@ -115,7 +114,7 @@ final class RemoteProfileCollections
         }
 
         $uris = [];
-        foreach (array_slice($entries, 0, self::MAX_MEMBERS) as $position => $entry) {
+        foreach ($entries as $position => $entry) {
             if (! is_array($entry) || ($entry['type'] ?? null) !== 'FeaturedItem') {
                 continue;
             }
@@ -126,32 +125,44 @@ final class RemoteProfileCollections
             }
         }
 
-        $known = Actor::query()->whereIn('uri', array_keys($uris))->pluck('id', 'uri');
+        $knownActors = [];
+        $knownPosts = [];
+        foreach (array_chunk(array_keys($uris), 500) as $batch) {
+            $actors = Actor::query()->whereIn('uri', $batch)->pluck('id', 'uri')->all();
+            $knownActors += $actors;
+            $unresolved = array_diff($batch, array_keys($actors));
+            if ($unresolved !== []) {
+                $knownPosts += Post::query()->whereIn('uri', $unresolved)->pluck('id', 'uri')->all();
+            }
+        }
         $refreshedAt = $collection->refreshed_at->toDateTimeString();
-        $missing = DB::transaction(function () use ($collection, $document, $known, $uris, $refreshedAt): array {
+        $missing = DB::transaction(function () use ($collection, $document, $knownActors, $knownPosts, $uris, $refreshedAt): array {
             $current = Collection::query()->lockForUpdate()->find($collection->id);
             if ($current?->refreshed_at?->toDateTimeString() !== $refreshedAt) {
                 return [];
             }
 
-            $members = [];
+            $actors = [];
+            $posts = [];
             $missing = [];
             foreach ($uris as $uri => $position) {
-                $actorId = $known->get($uri);
-                if ($actorId === null) {
-                    $missing[$uri] = $position;
+                if (isset($knownActors[$uri])) {
+                    $actors[$knownActors[$uri]] = ['position' => $position];
+                } elseif (isset($knownPosts[$uri])) {
+                    $posts[$knownPosts[$uri]] = ['position' => $position];
                 } else {
-                    $members[$actorId] = ['position' => $position];
+                    $missing[$uri] = $position;
                 }
             }
             $current->update($this->metadata($document));
-            $current->actors()->sync($members);
+            $current->actors()->sync($actors);
+            $current->posts()->sync($posts);
 
             return $missing;
         });
 
         foreach ($missing as $uri => $position) {
-            ResolveCollectionActorJob::dispatch($collection->id, $refreshedAt, $uri, $position)->afterCommit();
+            ResolveCollectionItemJob::dispatch($collection->id, $refreshedAt, $uri, $position)->afterCommit();
         }
     }
 

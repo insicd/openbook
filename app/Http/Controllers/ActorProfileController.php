@@ -200,6 +200,8 @@ class ActorProfileController extends Controller
                 $collection = $collection->fresh();
                 abort_if($collection === null, 404);
                 $collectedActors = $this->collectionManager->actorsFor($collection, $viewerActor, localOnly: false);
+                $posts = $collection->postsFor(null)->with(Post::CARD_RELATIONS)->simplePaginate(20);
+                Post::annotateViewerState($posts->getCollection(), $viewerActor);
             }
         } elseif ($activeTab === 'photos') {
             $media = $this->mediaQuery->forActor($actor, $viewerActor);

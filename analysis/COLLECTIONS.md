@@ -262,17 +262,20 @@ si risolve quello direttamente, anche per gli URI numerici che non
 contengono uno username. I profili già noti compaiono subito e la coda di
 federazione risolve quelli mancanti. Il dettaglio conserva l’ordine del
 curatore e riusa le schede profilo e lo stato del follow del visitatore.
-Si importano fino a 25 membri per raccolta, il limite delle raccolte
-create in Mastodon. L’indice si legge fino a 10 pagine e 50 collezioni.
+L’indice si legge fino a 10 pagine e 50 collezioni. Il documento di
+dettaglio segue il limite generale di dimensione delle risposte remote.
 
 ## 8. Esposizione ActivityPub delle raccolte OpenBook
 
 Per provare il percorso inverso, gli actor Person locali pubblicano
 `featuredCollections`, un indice paginato delle proprie raccolte pubbliche
-che contengono profili. L’URL del dettaglio serve sia la pagina Web sia il
-documento `FeaturedCollection`, tramite l’header `Accept`. Nelle raccolte
-miste, ActivityPub espone soltanto i profili. Le voci seguono l’ordine
-della pagina Web e rimandano agli URI ActivityPub originali.
+che contengono profili o post pubblicabili. L’URL del dettaglio serve sia
+la pagina Web sia il documento `FeaturedCollection`, tramite l’header
+`Accept`. Le voci seguono l’ordine di ciascun gruppo nella pagina Web e
+rimandano agli URI ActivityPub originali. I riferimenti ai post sono
+`FeaturedItem` con `featuredObject` uguale all’URI canonico del post.
+Si riusano le regole del visitatore anonimo per visibilità e `canCollect`.
+Una raccolta composta soltanto da post pubblicabili compare nell’indice.
 
 La prima prova in lettura usava le regole OpenBook di visibilità dei profili.
 Le voci erano `FeaturedItem` privi di `FeatureAuthorization`. Il sorgente
@@ -330,6 +333,16 @@ di raccolte remote note usano la stessa invalidazione. Nome, descrizione
 e membri della copia locale vengono aggiornati solo da una lettura HTTP
 del documento canonico. Una rilettura in corso scarta il risultato
 se nel frattempo l’inbox ha invalidato la cache.
+
+Il primo post pubblicabile annuncia la raccolta con un `Add` all’indice.
+Le modifiche successive alle voci dei post inviano un `Update`. Rimuovere
+l’ultima voce pubblicabile toglie la raccolta dall’indice. In lettura, il
+destinatario risolve gli URI mancanti tramite la coda e distingue i profili
+dai post usando i documenti recuperati all’origine. Riutilizza `collection_posts`
+per mantenere l’ordine dei riferimenti e il normale renderer dei post.
+Per i post riservati alle raccolte dei follower, il destinatario può usare
+la decisione del server autore quando quest’ultimo pubblica anche la
+raccolta. Negli altri casi verifica il follow nella propria cache.
 
 [as-collection]: https://www.w3.org/TR/activitystreams-vocabulary/#dfn-collection
 [ap-streams]: https://www.w3.org/TR/activitypub/#actor-objects

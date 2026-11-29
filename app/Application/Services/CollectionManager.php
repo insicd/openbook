@@ -75,7 +75,7 @@ final class CollectionManager
             if ($item !== null) {
                 $this->items($collection, $item)->attach($item->id);
             }
-            if ($item instanceof Actor && $collection->visibility === 'public') {
+            if ($item !== null && $this->isFederated($collection)) {
                 $this->federation->publish($collection, announce: true);
             }
 
@@ -88,15 +88,15 @@ final class CollectionManager
         abort_unless($collection->isOwnedBy($owner), 403);
         DB::transaction(function () use ($collection, $attributes): void {
             $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
-            $wasPublic = $collection->visibility === 'public';
+            $wasFederated = $this->isFederated($collection);
             $collection->update($attributes);
             $metadataChanged = $collection->wasChanged(['name', 'description']);
-            if ($collection->visibility === 'public') {
-                $this->federation->publish($collection, announce: ! $wasPublic);
-                if ($wasPublic && $metadataChanged) {
-                    $this->federation->updateMetadata($collection);
+            if ($this->isFederated($collection)) {
+                $this->federation->publish($collection, announce: ! $wasFederated);
+                if ($wasFederated && $metadataChanged) {
+                    $this->federation->updateCollection($collection);
                 }
-            } elseif ($wasPublic) {
+            } elseif ($wasFederated) {
                 $this->federation->unpublish($collection);
             }
         });
@@ -106,48 +106,62 @@ final class CollectionManager
     {
         abort_unless($collection->isOwnedBy($owner), 403);
         $this->ensureReadableItem($owner, $item);
-        if ($item instanceof Actor) {
-            DB::transaction(function () use ($collection, $item): void {
-                $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
-                $firstProfile = ! $collection->actors()->exists();
-                $this->attach($collection, $item);
-                $this->federation->publish($collection, announce: $firstProfile);
-            });
-
-            return;
-        }
-        $this->attach($collection, $item);
+        DB::transaction(function () use ($collection, $item): void {
+            $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
+            $wasFederated = $this->isFederated($collection);
+            if (! $this->attach($collection, $item) || $collection->visibility !== 'public') {
+                return;
+            }
+            if ($item instanceof Actor) {
+                $this->federation->publish($collection, announce: ! $wasFederated);
+            } elseif ($collection->postsFor(null)->whereKey($item->id)->exists()) {
+                if ($wasFederated) {
+                    $this->federation->updateCollection($collection);
+                } else {
+                    $this->federation->publish($collection, announce: true);
+                }
+            }
+        });
     }
 
-    private function attach(Collection $collection, Post|Actor $item): void
+    private function attach(Collection $collection, Post|Actor $item): bool
     {
         $relation = $this->items($collection, $item);
         // The composite primary key keeps retries from creating duplicate entries.
         $now = now();
-        $relation->newPivotStatement()->insertOrIgnore([
+
+        return $relation->newPivotStatement()->insertOrIgnore([
             $relation->getForeignPivotKeyName() => $collection->id,
             $relation->getRelatedPivotKeyName() => $item->id,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ]) === 1;
     }
 
     public function remove(Actor $owner, Collection $collection, Post|Actor $item): void
     {
         abort_unless($collection->isOwnedBy($owner), 403);
-        if ($item instanceof Actor) {
-            DB::transaction(function () use ($collection, $item): void {
-                $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
+        DB::transaction(function () use ($collection, $item): void {
+            $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
+            $wasFederated = $this->isFederated($collection);
+            if ($item instanceof Actor) {
                 $this->federation->remove($collection, $item);
-                $collection->actors()->detach($item->id);
-                if ($collection->visibility === 'public' && ! $collection->actors()->exists()) {
-                    $this->federation->unpublish($collection);
-                }
-            });
+            }
+            if ($this->items($collection, $item)->detach($item->id) === 0 || ! $wasFederated) {
+                return;
+            }
+            if (! $this->isFederated($collection)) {
+                $this->federation->unpublish($collection);
+            } elseif ($item instanceof Post) {
+                $this->federation->updateCollection($collection);
+            }
+        });
+    }
 
-            return;
-        }
-        $this->items($collection, $item)->detach($item->id);
+    private function isFederated(Collection $collection): bool
+    {
+        return $collection->visibility === 'public' && $collection->remote_uri === null
+            && Collection::query()->publicFederated()->whereKey($collection->id)->exists();
     }
 
     private function ensureReadableItem(Actor $viewer, Post|Actor $item): void
@@ -158,8 +172,7 @@ final class CollectionManager
             return;
         }
 
-        abort_unless(Post::query()->whereKey($item->id)
-            ->where('status', Post::STATUS_PUBLISHED)->excludingPrivateMessages()->visibleTo($viewer)->exists(), 404);
+        abort_unless(Post::query()->whereKey($item->id)->availableInCollections($viewer)->exists(), 404);
     }
 
     private function items(Collection $collection, Post|Actor $item): BelongsToMany

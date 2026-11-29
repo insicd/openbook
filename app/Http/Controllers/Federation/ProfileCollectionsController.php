@@ -31,7 +31,7 @@ final class ProfileCollectionsController extends Controller
         abort_unless(ProfileCollectionSerializer::supportsOwner($actor), 404);
 
         $id = route('profile-collections.index', $actor->preferred_username);
-        $collections = Collection::query()->orderedForOwner($actor)->publicProfileCollections();
+        $collections = Collection::query()->orderedForOwner($actor)->publicFederated();
         if (! $request->has('page')) {
             return ActivityPubNegotiation::response(CollectionSerializer::collection($id, $collections->count(), $id.'?page=1'));
         }

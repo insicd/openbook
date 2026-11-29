@@ -75,7 +75,7 @@ class ProfileController extends Controller
     public function collection(Request $request, string $collection): View|JsonResponse|RedirectResponse
     {
         if (ActivityPubNegotiation::wantsActivityPub($request)) {
-            $selected = Collection::query()->publicProfileCollections()->with('actor.user')->findOrFail($collection);
+            $selected = Collection::query()->publicFederated()->with('actor.user')->findOrFail($collection);
             abort_unless(ProfileCollectionSerializer::supportsOwner($selected->actor), 404);
 
             return ActivityPubNegotiation::response(ProfileCollectionSerializer::serialize($selected));
@@ -217,11 +217,11 @@ class ProfileController extends Controller
                 $visibility = app(PublicWebVisibility::class);
                 $localOnly = $visibility->localOnly($viewerActor);
                 $collectedActors = app(CollectionManager::class)->actorsFor($collection, $viewerActor, $localOnly);
-                $query = $collection->postsFor($viewerActor);
+                $query = $collection->postsFor($viewerActor)->with(Post::CARD_RELATIONS);
                 if ($localOnly) {
                     $visibility->constrainContent($query->getQuery());
                 }
-                $posts = $query->orderByPivot('created_at', 'desc')->orderByPivot('post_id', 'desc')->simplePaginate(20);
+                $posts = $query->simplePaginate(20);
             } else {
                 $collections = Collection::query()
                     ->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);

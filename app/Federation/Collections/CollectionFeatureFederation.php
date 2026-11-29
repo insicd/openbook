@@ -38,14 +38,13 @@ final class CollectionFeatureFederation
         $targets = $collection->actors()->with(['user.settings', 'endpoints'])->get()
             ->filter(fn (Actor $actor): bool => $actor->isActive() && ! $actor->isRemotelySuspended() && ! $actor->isFeed()
                 && (! $actor->isLocal() || ProfileCollectionSerializer::supportsOwner($actor)));
-        if ($targets->isEmpty()) {
-            return;
-        }
-
-        if ($announce) {
+        if ($announce && ($targets->isNotEmpty() || $collection->postsFor(null)->exists())) {
             $this->delivery->deliverToFollowers($owner, Activities::change($owner, 'Add',
                 route('profile-collections.index', $owner->preferred_username),
                 ProfileCollectionSerializer::serialize($collection, includeItems: false)));
+        }
+        if ($targets->isEmpty()) {
+            return;
         }
 
         $existing = $collection->features()->whereIn('target_id', $targets->modelKeys())->get()->keyBy('target_id');
@@ -77,7 +76,7 @@ final class CollectionFeatureFederation
 
     public function unpublish(Collection $collection): void
     {
-        if (! $collection->features()->exists()) {
+        if ($collection->remote_uri !== null || ! ProfileCollectionSerializer::supportsOwner($collection->actor)) {
             return;
         }
 
@@ -89,10 +88,10 @@ final class CollectionFeatureFederation
             ->update(['state' => CollectionFeature::REMOVED, 'authorization_uri' => null]);
     }
 
-    public function updateMetadata(Collection $collection): void
+    public function updateCollection(Collection $collection): void
     {
         if ($collection->visibility !== 'public' || $collection->remote_uri !== null
-            || ! ProfileCollectionSerializer::supportsOwner($collection->actor) || ! $collection->actors()->exists()) {
+            || ! ProfileCollectionSerializer::supportsOwner($collection->actor)) {
             return;
         }
         $this->delivery->deliverToFollowers($collection->actor, Activities::change($collection->actor, 'Update',
@@ -250,7 +249,7 @@ final class CollectionFeatureFederation
         }
 
         $uri = is_array($item) ? $item['id'] : $item;
-        $collection = Collection::query()->where('actor_id', $curator->id)->publicProfileCollections()->find(basename($uri));
+        $collection = Collection::query()->where('actor_id', $curator->id)->publicFederated()->find(basename($uri));
         if ($type === 'Remove') {
             return $collection === null ? $activity : null;
         }

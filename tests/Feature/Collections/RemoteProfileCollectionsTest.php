@@ -5,8 +5,7 @@ namespace Tests\Feature\Collections;
 use App\Domain\Collections\Collection;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
-use App\Federation\Resolution\ObjectResolver;
-use App\Jobs\Federation\ResolveCollectionActorJob;
+use App\Jobs\Federation\ResolveCollectionItemJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -24,7 +23,7 @@ class RemoteProfileCollectionsTest extends TestCase
 
     public function test_public_remote_collection_uses_cached_actors_and_resolves_unknown_uris_without_checking_consent(): void
     {
-        Queue::fake([ResolveCollectionActorJob::class]);
+        Queue::fake([ResolveCollectionItemJob::class]);
         $curator = $this->createRemoteActor('filippo');
         $known = $this->createRemoteActor('known');
         $viewer = $this->createFullAccount('viewer');
@@ -65,9 +64,9 @@ class RemoteProfileCollectionsTest extends TestCase
             ->assertSee('href="'.$tab.'"', false)->assertSee('@known@remoto.example')
             ->assertSee('>'.__('openbook.follow.already_following').'</button>', false)
             ->assertDontSee(__('openbook.collections.edit_description'));
-        Queue::assertPushed(ResolveCollectionActorJob::class, 1);
-        $job = Queue::pushed(ResolveCollectionActorJob::class)->sole();
-        $job->handle(app(ObjectResolver::class));
+        Queue::assertPushed(ResolveCollectionItemJob::class, 1);
+        $job = Queue::pushed(ResolveCollectionItemJob::class)->sole();
+        app()->call([$job, 'handle']);
 
         $this->get($detail)->assertOk()->assertSeeInOrder(['@newmember@other.example', '@known@remoto.example']);
         $this->assertSame([0, 1], $collection->actors()->orderByPivot('position')->pluck('collection_actors.position')->map(fn ($position): int => (int) $position)->all());

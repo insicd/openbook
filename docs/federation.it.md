@@ -131,22 +131,24 @@ loro autore originale. I profili dichiarati commemorativi dall’origine vengono
 segnalati come tali. La gestione locale di profili commemorativi e post fissati
 resta fuori dalle funzioni attuali.
 
-## Collezioni pubbliche di profili
+## Collezioni pubbliche
 
-Un actor Openbook annuncia le proprie collezioni pubbliche di profili tramite
+Un actor Openbook annuncia le proprie collezioni pubbliche tramite
 `featuredCollections`. Il link apre la pagina Web nel browser e restituisce
 una `FeaturedCollection` quando il client richiede ActivityPub. Le raccolte
-miste espongono via ActivityPub i riferimenti ai profili e mostrano anche i
-post nella pagina Web. Rendere privata una raccolta chiude il suo endpoint
-ActivityPub.
+possono includere riferimenti a profili autorizzati e a post pubblici che
+l’autore originale consente al curatore di raccogliere. Openbook mostra
+entrambi quando legge la raccolta di un’altra istanza. Rendere privata
+una raccolta chiude il suo endpoint ActivityPub.
 
 I peer scoprono le raccolte leggendo l’indice sull’actor. Quando una raccolta
 pubblica include un profilo remoto, Openbook gli invia una `FeatureRequest`.
 Dopo l’approvazione, la raccolta federata espone il profilo con la sua
 autorizzazione. Le attività `Add` e `Remove` comunicano le modifiche ai
 follower e al profilo coinvolto.
-Le modifiche alla descrizione inviano un `Update`. Le modifiche ricevute
-invalidano la copia in cache, così aprire la raccolta la rilegge subito.
+Le modifiche all’elenco dei post salvati o alla descrizione inviano un
+`Update`. Le modifiche ricevute invalidano la copia in cache, così aprire
+la raccolta la rilegge subito.
 La rilettura alla scadenza della cache recupera anche gli aggiornamenti
 persi durante la consegna.
 

@@ -11,6 +11,7 @@ use App\Domain\Messaging\Conversation;
 use App\Domain\Polls\Poll;
 use App\Domain\Reactions\Announce;
 use App\Domain\Reactions\Like;
+use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\Media;
 use Illuminate\Database\Eloquent\Builder;
@@ -321,6 +322,33 @@ class Post extends Model
     public function scopeVisibleTo(Builder $query, ?Actor $viewer): Builder
     {
         return $this->scopeVisibleToActorId($query, $viewer?->id);
+    }
+
+    /** @param Builder<Post> $query */
+    public function scopeAvailableInCollections(Builder $query, ?Actor $viewer): Builder
+    {
+        return $query->where('posts.status', self::STATUS_PUBLISHED)->excludingPrivateMessages()->visibleTo($viewer);
+    }
+
+    /** @param Builder<Post> $query */
+    public function scopePubliclyCollectableBy(Builder $query, string|Expression $curatorId, ?string $remoteAuthority = null): Builder
+    {
+        return $query->where('posts.visibility', self::VISIBILITY_PUBLIC)
+            ->whereHas('actor', function (Builder $author) use ($curatorId, $remoteAuthority): void {
+                $author->where(function (Builder $policy) use ($curatorId, $remoteAuthority): void {
+                    $policy->whereNull('can_collect')->orWhere('can_collect', 'everyone')
+                        ->orWhere(function (Builder $followers) use ($curatorId, $remoteAuthority): void {
+                            $followers->where('can_collect', 'followers')->where(function (Builder $eligible) use ($curatorId, $remoteAuthority): void {
+                                $eligible->whereIn('actors.id', Follow::query()->select('following_id')
+                                    ->where('follower_id', $curatorId)->where('status', Follow::STATUS_ACCEPTED));
+                                if ($remoteAuthority !== null) {
+                                    // The author's own server can apply this policy even when its follow graph isn't cached here.
+                                    $eligible->orWhere(fn (Builder $remote) => $remote->where('actors.is_local', false)->where('actors.domain', $remoteAuthority));
+                                }
+                            });
+                        });
+                });
+            });
     }
 
     /**
