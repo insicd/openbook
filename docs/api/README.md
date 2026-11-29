@@ -149,8 +149,9 @@ The separate profile list uses `PersonReference` with `followStatus`.
 To fill a save menu, call `GET /rest/v1/me/collections?postId=…` or use
 `personId` when saving a profile. Each of your collections has a
 `collectionContainsItem` flag for the selected item. Follow the `Link` header
-for the next page. Collection lists accept `page` (default 1) and `limit`
-(default 20, maximum 100).
+for the next page. Collection lists accept `limit` (default 20, maximum 100)
+and `after`, the ID of the last returned entry. Omit `after` on the first
+request. If the reference entry is unavailable in the list, the response is `422`.
 
 `POST /rest/v1/collections` accepts an optional `postId` or `personId` to save
 the first item together with the new collection. The resulting `201` includes

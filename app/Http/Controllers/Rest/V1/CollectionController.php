@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Rest\V1;
 
+use App\Application\Queries\CollectionPage;
+use App\Application\Queries\CollectionPagination;
 use App\Application\Queries\PersonQuery;
 use App\Application\Services\CollectionManager;
 use App\Domain\Collections\Collection;
@@ -17,7 +19,6 @@ use App\Http\Resources\Rest\V1\CollectionResource;
 use App\Http\Resources\Rest\V1\PersonReferenceResource;
 use App\Http\Resources\Rest\V1\PostResource;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,6 +37,7 @@ final class CollectionController extends Controller
         private readonly CollectionManager $collections,
         private readonly RemoteProfileCollections $remote,
         private readonly PersonQuery $people,
+        private readonly CollectionPagination $pagination,
     ) {}
 
     public function index(Request $request, string $personId): Response
@@ -50,8 +52,8 @@ final class CollectionController extends Controller
             abort_unless($owner !== null && Collection::supportsOwner($owner), 404);
         }
 
-        $page = Collection::query()->orderedForOwner($owner)->visibleTo($request->user()->actor)
-            ->simplePaginate($parameters['limit'], page: $parameters['page']);
+        $query = Collection::query()->orderedForOwner($owner)->visibleTo($request->user()->actor);
+        $page = $this->pagination->collections($query, $parameters['after'] ?? null, $parameters['limit']);
 
         return $this->collectionPage($request, $page, $parameters, $owner);
     }
@@ -62,7 +64,7 @@ final class CollectionController extends Controller
         $owner = $request->user()->actor;
         $item = $this->item($parameters['postId'] ?? null, $parameters['personId'] ?? null);
         $query = $item === null ? Collection::query()->orderedForOwner($owner) : $this->collections->pickerQuery($owner, $item);
-        $page = $query->simplePaginate($parameters['limit'], page: $parameters['page']);
+        $page = $this->pagination->collections($query, $parameters['after'] ?? null, $parameters['limit']);
 
         return $this->collectionPage($request, $page, $parameters, $owner);
     }
@@ -79,9 +81,11 @@ final class CollectionController extends Controller
         $parameters = $this->pageParameters($request);
         $collection = $this->visibleCollection($request, $collectionId);
         $viewer = $request->user()->actor;
-        $page = $collection->postsFor($viewer)
-            ->with(PostResource::RELATIONS)->simplePaginate($parameters['limit'], page: $parameters['page']);
-        Post::annotateViewerState($page->getCollection(), $viewer);
+        $query = $collection->postsFor($viewer)->with(PostResource::RELATIONS);
+        $page = $this->pagination->members($collection, $query, $parameters['after'] ?? null, $parameters['limit']);
+        if ($page !== null) {
+            Post::annotateViewerState($page->items, $viewer);
+        }
 
         return $this->pageResponse($request, $page, $parameters, fn (Post $post): array => (new PostResource($post))->resolve($request));
     }
@@ -90,10 +94,8 @@ final class CollectionController extends Controller
     {
         $parameters = $this->pageParameters($request);
         $collection = $this->visibleCollection($request, $collectionId);
-        $offset = ($parameters['page'] - 1) * $parameters['limit'];
-        $actors = $this->collections->actorsFor($collection, $request->user()->actor,
-            localOnly: false, offset: $offset, limit: $parameters['limit'] + 1);
-        $page = new Paginator($actors, $parameters['limit'], $parameters['page']);
+        $page = $this->collections->actorsPage($collection, $request->user()->actor,
+            $parameters['after'] ?? null, $parameters['limit']);
 
         return $this->pageResponse($request, $page, $parameters, function (Actor $actor) use ($request): array {
             $status = $actor->followerRelations->first()?->status;
@@ -208,21 +210,23 @@ final class CollectionController extends Controller
     private function pageParameters(Request $request, array $rules = []): array
     {
         $validator = Validator::make($request->query(), [
-            'page' => ['sometimes', 'integer', 'min:1', 'max:2147483647'],
+            'after' => ['sometimes', 'required', 'uuid'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['prohibited'],
+            'cursor' => ['prohibited'],
+            'afterAt' => ['prohibited'],
             ...$rules,
         ]);
         if ($validator->fails()) {
             $this->invalid($validator->errors()->toArray());
         }
         $values = $validator->validated();
-        $values['page'] = (int) ($values['page'] ?? 1);
         $values['limit'] = (int) ($values['limit'] ?? 20);
 
         return $values;
     }
 
-    private function collectionPage(Request $request, Paginator $page, array $parameters, Actor $owner): Response
+    private function collectionPage(Request $request, ?CollectionPage $page, array $parameters, Actor $owner): Response
     {
         return $this->pageResponse($request, $page, $parameters, function (Collection $collection) use ($request, $owner): array {
             $collection->setRelation('actor', $owner);
@@ -231,10 +235,14 @@ final class CollectionController extends Controller
         });
     }
 
-    private function pageResponse(Request $request, Paginator $page, array $parameters, callable $serialize): Response
+    private function pageResponse(Request $request, ?CollectionPage $page, array $parameters, callable $serialize): Response
     {
-        $response = response()->json($page->getCollection()->map($serialize)->values());
-        $next = $page->withPath($request->url())->appends($parameters)->nextPageUrl();
+        if ($page === null) {
+            $this->invalid(['after' => ['The reference item is unavailable in this list.']]);
+        }
+
+        $response = response()->json($page->items->map($serialize));
+        $next = $page->nextUrl($request->url(), $parameters);
         if ($next !== null) {
             $response->headers->set('Link', '<'.$next.'>; rel="next"');
         }

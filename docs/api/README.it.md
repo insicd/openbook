@@ -151,8 +151,10 @@ raccolta dell’autore. L’elenco dei profili usa `PersonReference` con
 Per popolare il menu di salvataggio, usa `GET /rest/v1/me/collections?postId=…`
 oppure `personId` per un profilo. Ogni collezione dell’utente ha il campo
 `collectionContainsItem` per indicare se contiene già l’elemento. Segui
-l’header `Link` per la pagina successiva. Le liste accettano `page`
-(predefinito 1) e `limit` (predefinito 20, massimo 100).
+l’header `Link` per la pagina successiva. Le liste accettano `limit`
+(predefinito 20, massimo 100) e `after`, l’ID dell’ultima voce ricevuta.
+Ometti `after` alla prima richiesta. Se la voce indicata non è più
+disponibile nella lista, la risposta è `422`.
 
 `POST /rest/v1/collections` accetta `postId` oppure `personId` per salvare
 il primo elemento insieme alla nuova collezione. La risposta `201`

@@ -28,6 +28,7 @@ la [roadmap](docs/roadmap.md).
   Le risposte REST dei post indicano se l’utente li ha salvati in una collezione.
 - **Collezioni via REST** per consultare le raccolte dei profili, gestire le
   proprie e salvare o rimuovere post e profili anche dall’app Mobile.
+  Le liste delle collezioni avanzano con `after` sia nelle API sia sul Web.
 - **Collezioni di profili Mastodon** nel tab Collezioni dei profili remoti.
   Le raccolte pubbliche elencate mantengono l’ordine scelto dal curatore e
   vengono aggiornate a richiesta con una cache di 24 ore.

@@ -32,9 +32,7 @@ class Collection extends Model
 
     public function orderedPosts(): BelongsToMany
     {
-        return $this->remote_uri === null
-            ? $this->posts()->orderByPivot('created_at', 'desc')->orderByPivot('post_id', 'desc')
-            : $this->posts()->orderByPivot('position')->orderByPivot('post_id');
+        return $this->orderMembers($this->posts());
     }
 
     public function actors(): BelongsToMany
@@ -44,9 +42,23 @@ class Collection extends Model
 
     public function orderedActors(): BelongsToMany
     {
-        return $this->remote_uri === null
-            ? $this->actors()->orderByPivot('created_at', 'desc')->orderByPivot('actor_id', 'desc')
-            : $this->actors()->orderByPivot('position')->orderByPivot('actor_id');
+        return $this->orderMembers($this->actors());
+    }
+
+    /** @return array{string, 'asc'|'desc'} */
+    public function memberOrder(): array
+    {
+        return $this->remote_uri === null ? ['created_at', 'desc'] : ['position', 'asc'];
+    }
+
+    private function orderMembers(BelongsToMany $members): BelongsToMany
+    {
+        [$column, $direction] = $this->memberOrder();
+        if ($column === 'position') {
+            $members->withPivot($column);
+        }
+
+        return $members->orderByPivot($column, $direction)->orderByPivot($members->getRelatedPivotKeyName(), $direction);
     }
 
     public function features(): HasMany

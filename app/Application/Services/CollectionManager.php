@@ -2,6 +2,8 @@
 
 namespace App\Application\Services;
 
+use App\Application\Queries\CollectionPage;
+use App\Application\Queries\CollectionPagination;
 use App\Domain\Collections\Collection;
 use App\Domain\Collections\CollectionFeature;
 use App\Domain\Posts\Post;
@@ -14,7 +16,10 @@ use Illuminate\Support\Facades\DB;
 
 final class CollectionManager
 {
-    public function __construct(private readonly CollectionFeatureFederation $federation) {}
+    public function __construct(
+        private readonly CollectionFeatureFederation $federation,
+        private readonly CollectionPagination $pagination,
+    ) {}
 
     public function canCollectActor(Actor $actor): bool
     {
@@ -41,7 +46,19 @@ final class CollectionManager
     }
 
     /** @return Models<int, Actor> */
-    public function actorsFor(Collection $collection, ?Actor $viewer, bool $localOnly, int $offset = 0, ?int $limit = null): Models
+    public function actorsFor(Collection $collection, ?Actor $viewer, bool $localOnly): Models
+    {
+        return $this->actorsQuery($collection, $viewer, $localOnly)->get()
+            ->filter(fn (Actor $actor): bool => $this->showsActor($collection, $viewer, $actor));
+    }
+
+    public function actorsPage(Collection $collection, Actor $viewer, ?string $after, int $limit): ?CollectionPage
+    {
+        return $this->pagination->members($collection, $this->actorsQuery($collection, $viewer, false), $after, $limit,
+            fn (Actor $actor): bool => $this->showsActor($collection, $viewer, $actor));
+    }
+
+    private function actorsQuery(Collection $collection, ?Actor $viewer, bool $localOnly): BelongsToMany
     {
         $actors = $collection->orderedActors()->with(['user.profile', 'user.settings', 'community'])
             ->when($localOnly, fn ($query) => $query->where('actors.is_local', true));
@@ -50,15 +67,14 @@ final class CollectionManager
             $actors->with(['followerRelations' => fn ($query) => $query->where('follower_id', $viewer->id)]);
         }
 
-        $visible = fn (Actor $actor): bool => $this->canCollectActor($actor)
+        return $actors;
+    }
+
+    private function showsActor(Collection $collection, ?Actor $viewer, Actor $actor): bool
+    {
+        return $this->canCollectActor($actor)
             && (! $actor->isLocal() || ! $actor->isPerson() || $collection->isOwnedBy($viewer)
                 || $actor->id === $collection->actor_id || CollectionFeature::allowsInclusion($actor));
-
-        if ($limit === null) {
-            return $actors->get()->filter($visible);
-        }
-
-        return new Models($actors->lazy(100)->filter($visible)->skip($offset)->take($limit)->all());
     }
 
     /** @return Models<int, Collection> */

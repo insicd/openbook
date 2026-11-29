@@ -6,6 +6,7 @@ use App\Application\Queries\ActorActivityQuery;
 use App\Application\Queries\ActorEventsQuery;
 use App\Application\Queries\ActorFeaturedPostsQuery;
 use App\Application\Queries\ActorMediaQuery;
+use App\Application\Queries\CollectionPagination;
 use App\Application\Queries\FeedCursor;
 use App\Application\Queries\FeedPage;
 use App\Application\Queries\FeedQuery;
@@ -54,6 +55,7 @@ class ActorProfileController extends Controller
         private readonly ActorFeaturedPostsQuery $featuredQuery,
         private readonly RemoteProfileCollections $profileCollections,
         private readonly CollectionManager $collectionManager,
+        private readonly CollectionPagination $collectionPagination,
     ) {}
 
     public function show(Actor $actor, Request $request): View|RedirectResponse
@@ -197,10 +199,15 @@ class ActorProfileController extends Controller
         } elseif ($activeTab === 'collections') {
             abort_unless(Collection::supportsOwner($actor), 404);
             if ($collection === null) {
-                $collections = Collection::query()->orderedForOwner($actor)->visibleTo($viewerActor)->simplePaginate(20);
+                $query = Collection::query()->orderedForOwner($actor)->visibleTo($viewerActor);
+                $collections = $this->collectionPagination->collections($query, $request->query('after'), 20);
+                abort_if($collections === null, 422);
             } else {
                 $collectedActors = $this->collectionManager->actorsFor($collection, $viewerActor, localOnly: false);
-                $posts = $collection->postsFor($viewerActor)->with(Post::CARD_RELATIONS)->simplePaginate(20);
+                $query = $collection->postsFor($viewerActor)->with(Post::CARD_RELATIONS);
+                $page = $this->collectionPagination->members($collection, $query, $request->query('after'), 20);
+                abort_if($page === null, 422);
+                $posts = new FeedPage($page->items, $page->nextUrl($request->url()));
                 Post::annotateViewerState($posts->getCollection(), $viewerActor);
             }
         } elseif ($activeTab === 'photos') {

@@ -488,6 +488,16 @@ scelte e roadmap è in [REST_SERVICE](../analysis/REST_SERVICE.md). Nuove entit�
 o scritture vanno prima confrontate con i flussi Web, includendo i controlli
 oggi presenti nei controller oltre a quelli dei servizi.
 
+### Paginazione di Web e REST
+
+Le nuove liste paginate usano `after` per ripartire dopo l'ultima voce
+restituita. Web e REST condividono l'ordinamento e la query di lettura, con
+l'ID come spareggio. Il server costruisce il prossimo URL e lo espone nel
+link di navigazione Web o nell'header REST `Link` con `rel="next"`. I client
+seguono il link anche quando contiene valori aggiuntivi, come `afterAt` nelle
+timeline. Le liste già pubblicate mantengono il proprio contratto durante
+le migrazioni verso questa convenzione.
+
 ## Verifica email e contenuti creati dagli utenti
 
 `ContentCreationGuard` controlla l'autore esplicito all'ingresso dei servizi

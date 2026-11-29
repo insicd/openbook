@@ -583,8 +583,19 @@ nell'elenco anche le collezioni che non lo contengono.
 I contenuti hanno due liste indipendenti, `posts` con la rappresentazione
 `Post` e `persons` con `PersonReference` e lo stato del follow. Si mantiene
 l'ordine Web, alfabetico per le collezioni, di salvataggio per i contenuti
-locali e del curatore per quelli remoti. Le liste usano il limite e la
-paginazione per pagina con `Link`, come la paginazione Web delle collezioni.
+locali e del curatore per quelli remoti. Le liste REST accettano `after`
+con l'ID dell'ultima voce e mantengono `Link` per la pagina successiva.
+Il server cerca l'ancora nella lista visibile e risponde `422` se manca.
+Anche le liste Web paginate delle collezioni generano il link con `after`
+e condividono la stessa query.
+
+Per nuove liste e migrazioni di liste esistenti, Web e REST avanzano a
+partire dall'ultima voce, con ordinamento deterministico e ID come
+spareggio. La prima richiesta omette `after`. Il server costruisce sempre
+l'URL successivo, in `Link` via REST e nel link di navigazione sul Web.
+Se l'ordinamento richiede valori aggiuntivi, li fornisce il server nel link,
+come `afterAt` nelle timeline REST. Le migrazioni delle altre liste
+seguono questo criterio mantenendo i contratti dei client già in uso.
 
 L'API riusa `CollectionManager`, gli scope del modello e il refresh remoto.
 La creazione può includere un primo elemento nella stessa transazione.
@@ -595,8 +606,9 @@ Web e REST condividono la validazione dei metadati e la rilettura del
 dettaglio remoto. Le pagine REST dei profili salvati applicano i filtri Web
 in lotti e si fermano dopo aver trovato le voci necessarie.
 
-L'EXPLAIN delle letture REST su MySQL locale usa l'indice per proprietario
-e nome per gli elenchi, la chiave primaria delle relazioni per le spunte
-e gli indici di ordinamento già presenti per i post locali e i profili.
-Per i post remoti il piano osservato seleziona le voci con la chiave
-primaria e applica l'ordinamento dopo i filtri, come nella lettura Web.
+L'EXPLAIN della seconda pagina REST su MySQL locale usa l'indice per
+proprietario e nome per gli elenchi, la chiave primaria delle relazioni
+per le spunte e gli indici di ordinamento esistenti per post e profili.
+Questi ultimi partono dalla data di salvataggio per le collezioni locali
+e dalla posizione per quelle remote. La lettura dell'ancora usa le chiavi
+primarie e applica gli stessi filtri della pagina.

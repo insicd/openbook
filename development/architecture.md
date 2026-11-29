@@ -469,6 +469,15 @@ are in [REST_SERVICE](../analysis/REST_SERVICE.md). Compare new entities and wri
 with existing website flows first, including checks in controllers as well as
 services.
 
+### Web and REST pagination
+
+New paginated lists use `after` to resume after the last returned entry.
+Web and REST share the read query and ordering, with the ID as a tiebreaker.
+The server builds the next URL and exposes it in a Web navigation link or the
+REST `Link` header with `rel="next"`. Clients follow that link even when it
+carries additional values such as `afterAt` in timelines. Already published
+lists retain their contracts while migrating to this convention.
+
 ## Verified email and user-authored content
 
 `ContentCreationGuard` checks the explicit author at the application-service

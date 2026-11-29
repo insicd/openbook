@@ -1,10 +1,8 @@
 @php
     /**
      * Elenco di post con scorrimento infinito: la pagina successiva e'
-     * indicata da "data-next-url" con cursore (?cursor=...) ancorato
-     * all'ultimo post mostrato, cosi' i nuovi post in cima non duplicano
-     * voci gia' caricate. Le pagine complete degli altri elenchi mantengono
-     * un link "Post successivi" senza JavaScript.
+     * indicata da "data-next-url". Il browser segue l'URL fornito dal server.
+     * Le pagine complete mantengono un link "Post successivi" senza JavaScript.
      *
      * @var \App\Application\Queries\FeedPage|null $posts
      * @var string $emptyMessage

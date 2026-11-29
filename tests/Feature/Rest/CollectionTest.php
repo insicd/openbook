@@ -52,7 +52,10 @@ class CollectionTest extends TestCase
         $picker = '/rest/v1/me/collections?postId='.$post->id;
         $page = $this->getJson($picker.'&limit=1')->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.collectionName', 'Archive')->assertJsonPath('0.collectionContainsItem', true);
-        $this->getJson($this->nextUrl($page->headers->get('Link')))->assertOk()
+        $next = $this->nextUrl($page->headers->get('Link'));
+        $this->assertStringContainsString('after='.$id, $next);
+        $this->assertStringContainsString('postId='.$post->id, $next);
+        $this->getJson($next)->assertOk()
             ->assertJsonPath('0.collectionName', 'Later')->assertJsonPath('0.collectionContainsItem', true);
         $this->getJson($picker)->assertOk()->assertJsonPath('2.collectionContainsItem', false);
         $this->getJson('/rest/v1/me/collections')->assertOk()->assertJsonMissingPath('0.collectionContainsItem');
@@ -100,6 +103,8 @@ class CollectionTest extends TestCase
 
         $this->getJson($profile)->assertOk()->assertJsonCount(1)->assertJsonPath('0.collectionId', $public->id);
         $this->getJson($url.'/posts')->assertOk()->assertJsonCount(1)->assertJsonPath('0.postId', $allowed->id);
+        $this->getJson($profile.'?after='.$secret->id)->assertUnprocessable()->assertJsonValidationErrors('after');
+        $this->getJson($url.'/posts?after='.$disallowed->id)->assertUnprocessable()->assertJsonValidationErrors('after');
         foreach ([$secretUrl, $secretUrl.'/posts', $secretUrl.'/persons'] as $path) {
             $this->getJson($path)->assertNotFound()->assertHeader('Content-Type', 'application/problem+json');
         }
@@ -128,10 +133,15 @@ class CollectionTest extends TestCase
         $collection = $this->collection($this->viewer->actor, 'Reading list');
         $first = $this->makePost($this->viewer->actor);
         $second = $this->makePost($this->viewer->actor);
+        $undated = $this->makePost($this->viewer->actor);
         $older = $this->createRemoteActor('older');
         $newer = $this->createRemoteActor('newer');
         $hidden = $this->createRemoteActor('hidden', overrides: ['remote_suspended' => true]);
-        $collection->posts()->attach([$first->id => ['created_at' => now()], $second->id => ['created_at' => now()->subDay()]]);
+        $collection->posts()->attach([
+            $first->id => ['created_at' => now()],
+            $second->id => ['created_at' => now()->subDay()],
+            $undated->id => ['created_at' => null],
+        ]);
         $collection->actors()->attach([
             $older->id => ['created_at' => now()->subDay()],
             $newer->id => ['created_at' => now()->subHour()],
@@ -145,12 +155,80 @@ class CollectionTest extends TestCase
         $url = '/rest/v1/collections/'.$collection->id;
         $response = $this->getJson($url.'/persons?limit=1')->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.personId', $newer->id)->assertJsonPath('0.followStatus', 'pending');
+        $collection->actors()->attach($this->createRemoteActor('inserted')->id, ['created_at' => now()]);
         $this->getJson($this->nextUrl($response->headers->get('Link')))->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.personId', $older->id)->assertJsonPath('0.followStatus', 'none')->assertHeaderMissing('Link');
+        $this->getJson($url.'/persons?after='.$hidden->id)->assertUnprocessable()->assertJsonValidationErrors('after');
+
         $response = $this->getJson($url.'/posts?limit=1')->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.postId', $first->id)->assertJsonPath('0.postMyInteractions.postBookmarked', true);
-        $this->getJson($this->nextUrl($response->headers->get('Link')))->assertOk()->assertJsonCount(1)
-            ->assertJsonPath('0.postId', $second->id)->assertHeaderMissing('Link');
+        $collection->posts()->attach($this->makePost($this->viewer->actor)->id, ['created_at' => now()->addSecond()]);
+        $next = $this->nextUrl($response->headers->get('Link'));
+        $secondPage = $this->getJson($next)->assertOk()->assertJsonCount(1)->assertJsonPath('0.postId', $second->id);
+        $this->getJson($this->nextUrl($secondPage->headers->get('Link')))->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.postId', $undated->id)->assertHeaderMissing('Link');
+        $collection->posts()->detach($first->id);
+        $this->getJson($next)->assertUnprocessable()->assertJsonValidationErrors('after');
+    }
+
+    public function test_collection_lists_share_their_after_anchor_between_rest_and_web(): void
+    {
+        for ($i = 0; $i < 21; $i++) {
+            $this->collection($this->viewer->actor, 'Reading list');
+        }
+        $profile = '/rest/v1/persons/'.$this->viewer->actor->id.'/collections';
+        $web = route('profile.collections', $this->viewer->actor->preferred_username);
+        $firstPage = $this->getJson($profile)->assertOk()->assertJsonCount(20);
+        $after = $firstPage->json('19.collectionId');
+        $this->actingAs($this->viewer, 'web')->get($web)->assertOk()
+            ->assertSee('href="'.$web.'?after='.$after.'" rel="next"', false);
+
+        $this->collection($this->viewer->actor, 'Earlier list');
+        $last = $this->getJson($this->nextUrl($firstPage->headers->get('Link')))->assertOk()
+            ->assertJsonCount(1)->assertHeaderMissing('Link')->json('0.collectionId');
+        $this->assertNotContains($last, $firstPage->json('*.collectionId'));
+        $this->get($web.'?after='.$after)->assertOk()
+            ->assertViewHas('collections', fn ($page) => $page->items->modelKeys() === [$last]);
+    }
+
+    public function test_web_collection_posts_continue_with_after(): void
+    {
+        $owner = $this->viewer->actor;
+        $collection = $this->collection($owner, 'Posts');
+        $savedAt = now()->subMinute();
+        for ($i = 0; $i < 21; $i++) {
+            $collection->posts()->attach($this->makePost($owner)->id, ['created_at' => $savedAt]);
+        }
+        $posts = $collection->orderedPosts()->get();
+        $web = route('collections.show', $collection);
+        $next = $web.'?after='.$posts[19]->id;
+        $this->actingAs($this->viewer, 'web')->get($web)->assertOk()->assertSee('data-next-url="'.$next.'"', false);
+        $this->get($next)->assertOk()
+            ->assertViewHas('posts', fn ($page) => $page->getCollection()->modelKeys() === [$posts[20]->id]);
+    }
+
+    public function test_remote_member_pages_use_the_publishers_order_with_nullable_positions(): void
+    {
+        $owner = $this->createRemoteActor('remoteorder', overrides: ['featured_collections_fetched_at' => now()]);
+        $collection = Collection::create([
+            'actor_id' => $owner->id, 'name' => 'Remote order', 'visibility' => 'public',
+            'remote_uri' => $owner->uri.'/collections/1',
+        ]);
+        $collection->forceFill(['refreshed_at' => now()])->save();
+        $unknownPosition = $this->makePost($owner);
+        $later = $this->makePost($owner);
+        $earlier = $this->makePost($owner);
+        $collection->posts()->attach([
+            $unknownPosition->id => ['position' => null],
+            $later->id => ['position' => 20],
+            $earlier->id => ['position' => 10],
+        ]);
+        $url = '/rest/v1/collections/'.$collection->id.'/posts?limit=1';
+        $first = $this->getJson($url)->assertOk()->assertJsonPath('0.postId', $unknownPosition->id);
+        $second = $this->getJson($this->nextUrl($first->headers->get('Link')))->assertOk()
+            ->assertJsonPath('0.postId', $earlier->id);
+        $this->getJson($this->nextUrl($second->headers->get('Link')))->assertOk()
+            ->assertJsonPath('0.postId', $later->id)->assertHeaderMissing('Link');
     }
 
     public function test_the_profile_tab_and_detail_use_the_remote_cache_and_remove_withdrawn_collections(): void
@@ -215,6 +293,7 @@ class CollectionTest extends TestCase
         $this->getJson('/rest/v1/me/collections?postId='.$uuid)->assertNotFound();
         $this->getJson('/rest/v1/me/collections?limit=101&page=0')->assertUnprocessable()
             ->assertJsonStructure(['errors' => ['limit', 'page']]);
+        $this->getJson('/rest/v1/me/collections?after=bad')->assertUnprocessable()->assertJsonValidationErrors('after');
         $this->postJson('/rest/v1/collections', ['collectionName' => 'Reading', 'collectionVisibility' => 'followers'])
             ->assertUnprocessable()->assertJsonStructure(['errors' => ['collectionVisibility']]);
         $this->postJson('/rest/v1/collections', ['collectionName' => 'Reading', 'collectionVisibility' => 'private', 'personId' => $uuid])
