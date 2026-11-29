@@ -132,11 +132,36 @@ class RemoteProfileCollectionsTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_an_invalidation_during_index_refresh_keeps_the_previous_snapshot_until_the_next_view(): void
+    {
+        $viewer = $this->createFullAccount('viewer');
+        $curator = $this->createRemoteActor('filippo');
+        $curator->endpoints()->update(['featured_collections' => self::ROOT]);
+        $collection = Collection::create([
+            'actor_id' => $curator->id, 'remote_uri' => self::URI, 'name' => 'Previous snapshot', 'visibility' => 'public',
+        ]);
+        Http::fake(function () use ($curator) {
+            if (Http::recorded()->isEmpty()) {
+                Actor::query()->whereKey($curator->id)->update(['featured_collections_fetched_at' => null]);
+
+                return Http::response(['type' => 'Collection', 'totalItems' => 0]);
+            }
+
+            return Http::response(['type' => 'Collection', 'items' => [$this->document($curator)]]);
+        });
+
+        $tab = route('actors.collections', $curator);
+        $this->actingAs($viewer)->get($tab)->assertOk()->assertSee('Previous snapshot');
+        $this->get($tab)->assertOk()->assertSee('Voci di Donne');
+        $this->assertSame('Voci di Donne', $collection->fresh()->name);
+        Http::assertSentCount(2);
+    }
+
     private function document(Actor $owner): array
     {
         return [
             'id' => self::URI, 'type' => 'FeaturedCollection', 'attributedTo' => $owner->uri,
-            'discoverable' => true, 'name' => 'Voci di Donne', 'summaryMap' => ['it' => 'Descrizione della raccolta'],
+            'discoverable' => true, 'name' => 'Voci di Donne', 'summaryMap' => ['it' => '<p>Descrizione della raccolta</p>'],
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Domain\Collections\Collection;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Fetch\FederationFetchSigner;
+use App\Federation\Inbox\RemoteContentSanitizer;
 use App\Federation\Support\ActivityPubUri;
 use App\Infrastructure\Security\Http\SafeHttpClient;
 use App\Infrastructure\Security\Http\SsrfViolationException;
@@ -36,6 +37,7 @@ final class RemoteProfileCollections
             || ! $this->claimRefresh($actor, 'featured_collections_fetched_at')) {
             return;
         }
+        $claimedAt = $actor->featured_collections_fetched_at->toDateTimeString();
         $actor->loadMissing('endpoints');
         $previousUrl = $actor->endpoints?->featured_collections;
         $actor = $this->actors->resolveByUri($actor->uri, forceRefresh: $previousUrl === null) ?? $actor;
@@ -44,6 +46,9 @@ final class RemoteProfileCollections
         if ($url === null || $actor->isRemotelySuspended() || ! $actor->isActive()
             || ($url !== $previousUrl && ! $this->claimRefresh($actor, 'featured_collections_fetched_at'))) {
             return;
+        }
+        if ($url !== $previousUrl) {
+            $claimedAt = $actor->featured_collections_fetched_at->toDateTimeString();
         }
 
         $items = $this->indexItems($url);
@@ -66,9 +71,10 @@ final class RemoteProfileCollections
             }
         }
 
-        DB::transaction(function () use ($actor, $url, $listed): void {
+        DB::transaction(function () use ($actor, $url, $listed, $claimedAt): void {
             $owner = Actor::query()->lockForUpdate()->find($actor->id);
             if ($owner === null || ! $owner->isActive() || $owner->isRemotelySuspended()
+                || $owner->featured_collections_fetched_at?->toDateTimeString() !== $claimedAt
                 || $owner->endpoints()->value('featured_collections') !== $url) {
                 return;
             }
@@ -99,7 +105,7 @@ final class RemoteProfileCollections
             return;
         }
         if (($document['discoverable'] ?? null) === false && $this->isCollection($document, $owner, $url)) {
-            $collection->delete();
+            Collection::query()->whereKey($collection->id)->where('refreshed_at', $collection->refreshed_at)->delete();
 
             return;
         }
@@ -218,7 +224,7 @@ final class RemoteProfileCollections
 
         return [
             'name' => mb_substr(trim($document['name']), 0, 100),
-            'description' => is_string($summary) ? mb_substr(trim($summary), 0, 2000) : null,
+            'description' => is_string($summary) ? mb_substr(RemoteContentSanitizer::toPlainText($summary), 0, 2000) : null,
         ];
     }
 

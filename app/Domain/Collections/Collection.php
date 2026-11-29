@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Collection extends Model
 {
@@ -34,6 +35,18 @@ class Collection extends Model
         return $this->belongsToMany(Actor::class, 'collection_actors')->withTimestamps();
     }
 
+    public function orderedActors(): BelongsToMany
+    {
+        return $this->remote_uri === null
+            ? $this->actors()->orderByPivot('created_at', 'desc')->orderByPivot('actor_id', 'desc')
+            : $this->actors()->orderByPivot('position')->orderByPivot('actor_id');
+    }
+
+    public function features(): HasMany
+    {
+        return $this->hasMany(CollectionFeature::class);
+    }
+
     public function scopeOrderedForOwner(Builder $query, Actor $owner): Builder
     {
         return $query->where('actor_id', $owner->id)->orderBy('name')->orderBy('id');
@@ -52,6 +65,11 @@ class Collection extends Model
                 $visible->orWhere('actor_id', $viewer->id);
             }
         });
+    }
+
+    public function scopePublicProfileCollections(Builder $query): Builder
+    {
+        return $query->visibleTo(null)->whereNull('remote_uri')->whereHas('actors');
     }
 
     public function postsFor(?Actor $viewer): BelongsToMany

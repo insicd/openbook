@@ -20,7 +20,7 @@ final class RestrictPublicWebVisibility
         'communities.index', 'communities.show', 'communities.members', 'hashtags.index', 'hashtags.show',
     ];
 
-    private const ACTIVITYPUB = ['posts.show', 'comments.show', 'events.show', 'event-comments.show', 'profile.show', 'profile.redirect', 'communities.show'];
+    private const ACTIVITYPUB = ['posts.show', 'comments.show', 'events.show', 'event-comments.show', 'profile.show', 'profile.redirect', 'communities.show', 'collections.show'];
 
     public function __construct(private readonly PublicWebVisibility $visibility) {}
 

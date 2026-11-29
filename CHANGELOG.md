@@ -29,6 +29,12 @@ la [roadmap](docs/roadmap.md).
 - **Collezioni di profili Mastodon** nel tab Collezioni dei profili remoti.
   Le raccolte pubbliche elencate mantengono l’ordine scelto dal curatore e
   vengono aggiornate a richiesta con una cache di 24 ore.
+- **Collezioni pubbliche di profili via ActivityPub**. I peer scoprono le raccolte
+  dal profilo del curatore e ricevono gli aggiornamenti delle voci autorizzate.
+  La preferenza sui suggerimenti e sulle ricerche decide l’esito delle richieste
+  di inclusione sugli account OpenBook, che ricevono una notifica in entrambi i casi.
+  Gli aggiornamenti federati invalidano la cache delle raccolte e le modifiche
+  alla descrizione vengono inviate ai peer.
 - **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
   paginazione cronologica e i normali controlli di visibilità dei post.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e

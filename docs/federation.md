@@ -125,6 +125,28 @@ Profiles marked as memorial accounts by the source are identified as such.
 Local management of memorial profiles and pinned posts remains outside the
 current feature set.
 
+## Public profile collections
+
+An Openbook actor advertises its public profile collections through
+`featuredCollections`. A collection link serves the Web page in a browser
+and an ActivityPub `FeaturedCollection` when requested as ActivityPub. Mixed
+collections expose their profile references through ActivityPub and show both
+profiles and posts on the Web page. Changing a collection to private closes
+its ActivityPub endpoint.
+
+Peers discover collections by reading the index on the actor. When a public
+collection includes a remote profile, Openbook sends a `FeatureRequest` to
+that profile. The federated collection includes the profile after approval,
+together with its authorization. `Add` and `Remove` notify followers and the
+affected profile as entries change.
+Description edits send an `Update`. Incoming collection changes invalidate the
+cached copy, so opening the collection fetches it again immediately. Periodic
+refresh after the cache expires also recovers changes missed during delivery.
+
+For Openbook accounts, **Include my account in suggestions and searches** also
+controls automatic approval of collection requests. The account receives a
+notification in either case. Turning off the setting revokes existing grants.
+
 ## Moving to Openbook from another server
 
 In **Settings → Account migration → Moving from another instance**, add your previous

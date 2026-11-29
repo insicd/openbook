@@ -4,6 +4,7 @@ namespace App\Application\Services;
 
 use App\Domain\Accounts\User;
 use App\Domain\Accounts\UserSetting;
+use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Serialization\ActivitySerializer;
 
@@ -18,6 +19,7 @@ final class AccountPreferencesUpdater
 {
     public function __construct(
         private readonly ActivityDelivery $delivery,
+        private readonly CollectionFeatureFederation $collectionFeatures,
     ) {}
 
     public function updateLocale(User $user, string $locale): void
@@ -33,6 +35,7 @@ final class AccountPreferencesUpdater
         $manuallyApprovesFollowers = (bool) ($data['manually_approves_followers'] ?? false);
         $discoverable = (bool) ($data['discoverable'] ?? false);
         $indexable = (bool) ($data['indexable'] ?? false);
+        $wasDiscoverable = (bool) $user->settings->discoverable;
 
         $user->settings->update([
             'locale' => $data['locale'],
@@ -61,6 +64,10 @@ final class AccountPreferencesUpdater
             'discoverable' => $discoverable,
             'indexable' => $indexable,
         ]);
+
+        if (! $discoverable && $wasDiscoverable) {
+            $this->collectionFeatures->revokeLocalGrants($actor);
+        }
 
         if ($actorChanged) {
             $actor = $actor->fresh(['key', 'endpoints', 'user.profile', 'user.settings']) ?? $actor;

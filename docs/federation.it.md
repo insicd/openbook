@@ -131,6 +131,30 @@ loro autore originale. I profili dichiarati commemorativi dall’origine vengono
 segnalati come tali. La gestione locale di profili commemorativi e post fissati
 resta fuori dalle funzioni attuali.
 
+## Collezioni pubbliche di profili
+
+Un actor Openbook annuncia le proprie collezioni pubbliche di profili tramite
+`featuredCollections`. Il link apre la pagina Web nel browser e restituisce
+una `FeaturedCollection` quando il client richiede ActivityPub. Le raccolte
+miste espongono via ActivityPub i riferimenti ai profili e mostrano anche i
+post nella pagina Web. Rendere privata una raccolta chiude il suo endpoint
+ActivityPub.
+
+I peer scoprono le raccolte leggendo l’indice sull’actor. Quando una raccolta
+pubblica include un profilo remoto, Openbook gli invia una `FeatureRequest`.
+Dopo l’approvazione, la raccolta federata espone il profilo con la sua
+autorizzazione. Le attività `Add` e `Remove` comunicano le modifiche ai
+follower e al profilo coinvolto.
+Le modifiche alla descrizione inviano un `Update`. Le modifiche ricevute
+invalidano la copia in cache, così aprire la raccolta la rilegge subito.
+La rilettura alla scadenza della cache recupera anche gli aggiornamenti
+persi durante la consegna.
+
+Per gli account Openbook, **Includi il mio account nei suggerimenti e nelle
+ricerche** controlla anche l’approvazione automatica delle richieste di
+inclusione. L’account riceve una notifica in entrambi i casi. Disattivare
+l’impostazione revoca le autorizzazioni già rilasciate.
+
 ## Arrivare su Openbook da un altro server
 
 In **Impostazioni → Trasferimento account → Arrivo da un’altra istanza**, aggiungi il

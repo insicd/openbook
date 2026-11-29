@@ -50,10 +50,10 @@ final class CollectionController extends Controller
         return redirect()->route('collections.show', $collection);
     }
 
-    public function update(Request $request, Collection $collection): RedirectResponse
+    public function update(Request $request, Collection $collection, CollectionManager $manager): RedirectResponse
     {
         abort_unless($collection->isOwnedBy($request->user()->actor), 403);
-        $collection->update($request->validate([
+        $manager->update($request->user()->actor, $collection, $request->validate([
             'visibility' => ['sometimes', 'required', Rule::in(['public', 'private'])],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]));

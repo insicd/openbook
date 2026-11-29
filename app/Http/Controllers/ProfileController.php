@@ -20,6 +20,7 @@ use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorResolver;
 use App\Federation\Actors\LocalActorUrls;
 use App\Federation\Serialization\ActorSerializer;
+use App\Federation\Serialization\ProfileCollectionSerializer;
 use App\Http\Controllers\Concerns\RendersFollowLists;
 use App\Http\Support\ActivityPubNegotiation;
 use Illuminate\Contracts\View\View;
@@ -73,6 +74,13 @@ class ProfileController extends Controller
 
     public function collection(Request $request, string $collection): View|JsonResponse|RedirectResponse
     {
+        if (ActivityPubNegotiation::wantsActivityPub($request)) {
+            $selected = Collection::query()->publicProfileCollections()->with('actor.user')->findOrFail($collection);
+            abort_unless(ProfileCollectionSerializer::supportsOwner($selected->actor), 404);
+
+            return ActivityPubNegotiation::response(ProfileCollectionSerializer::serialize($selected));
+        }
+
         $viewer = $request->user()?->actor;
         $selected = Collection::query()->visibleTo($viewer)->findOrFail($collection);
         $owner = $selected->actor;

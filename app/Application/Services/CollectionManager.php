@@ -3,14 +3,18 @@
 namespace App\Application\Services;
 
 use App\Domain\Collections\Collection;
+use App\Domain\Collections\CollectionFeature;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
+use App\Federation\Collections\CollectionFeatureFederation;
 use Illuminate\Database\Eloquent\Collection as Models;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 
 final class CollectionManager
 {
+    public function __construct(private readonly CollectionFeatureFederation $federation) {}
+
     public function canCollectActor(Actor $actor): bool
     {
         if (! $actor->isActive() || $actor->isRemotelySuspended()) {
@@ -38,20 +42,16 @@ final class CollectionManager
     /** @return Models<int, Actor> */
     public function actorsFor(Collection $collection, ?Actor $viewer, bool $localOnly): Models
     {
-        $actors = $collection->actors()->with(['user.profile', 'community'])
+        $actors = $collection->orderedActors()->with(['user.profile', 'user.settings', 'community'])
             ->when($localOnly, fn ($query) => $query->where('actors.is_local', true));
-
-        if ($collection->remote_uri !== null) {
-            $actors->orderByPivot('position')->orderByPivot('actor_id');
-        } else {
-            $actors->orderByPivot('created_at', 'desc')->orderByPivot('actor_id', 'desc');
-        }
 
         if ($viewer !== null) {
             $actors->with(['followerRelations' => fn ($query) => $query->where('follower_id', $viewer->id)]);
         }
 
-        return $actors->get()->filter($this->canCollectActor(...));
+        return $actors->get()->filter(fn (Actor $actor): bool => $this->canCollectActor($actor)
+            && (! $actor->isLocal() || ! $actor->isPerson() || $collection->isOwnedBy($viewer)
+                || $actor->id === $collection->actor_id || CollectionFeature::allowsInclusion($actor)));
     }
 
     /** @return Models<int, Collection> */
@@ -75,8 +75,30 @@ final class CollectionManager
             if ($item !== null) {
                 $this->items($collection, $item)->attach($item->id);
             }
+            if ($item instanceof Actor && $collection->visibility === 'public') {
+                $this->federation->publish($collection, announce: true);
+            }
 
             return $collection;
+        });
+    }
+
+    public function update(Actor $owner, Collection $collection, array $attributes): void
+    {
+        abort_unless($collection->isOwnedBy($owner), 403);
+        DB::transaction(function () use ($collection, $attributes): void {
+            $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
+            $wasPublic = $collection->visibility === 'public';
+            $collection->update($attributes);
+            $metadataChanged = $collection->wasChanged(['name', 'description']);
+            if ($collection->visibility === 'public') {
+                $this->federation->publish($collection, announce: ! $wasPublic);
+                if ($wasPublic && $metadataChanged) {
+                    $this->federation->updateMetadata($collection);
+                }
+            } elseif ($wasPublic) {
+                $this->federation->unpublish($collection);
+            }
         });
     }
 
@@ -84,6 +106,21 @@ final class CollectionManager
     {
         abort_unless($collection->isOwnedBy($owner), 403);
         $this->ensureReadableItem($owner, $item);
+        if ($item instanceof Actor) {
+            DB::transaction(function () use ($collection, $item): void {
+                $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
+                $firstProfile = ! $collection->actors()->exists();
+                $this->attach($collection, $item);
+                $this->federation->publish($collection, announce: $firstProfile);
+            });
+
+            return;
+        }
+        $this->attach($collection, $item);
+    }
+
+    private function attach(Collection $collection, Post|Actor $item): void
+    {
         $relation = $this->items($collection, $item);
         // The composite primary key keeps retries from creating duplicate entries.
         $now = now();
@@ -98,6 +135,18 @@ final class CollectionManager
     public function remove(Actor $owner, Collection $collection, Post|Actor $item): void
     {
         abort_unless($collection->isOwnedBy($owner), 403);
+        if ($item instanceof Actor) {
+            DB::transaction(function () use ($collection, $item): void {
+                $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
+                $this->federation->remove($collection, $item);
+                $collection->actors()->detach($item->id);
+                if ($collection->visibility === 'public' && ! $collection->actors()->exists()) {
+                    $this->federation->unpublish($collection);
+                }
+            });
+
+            return;
+        }
         $this->items($collection, $item)->detach($item->id);
     }
 

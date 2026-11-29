@@ -265,12 +265,71 @@ curatore e riusa le schede profilo e lo stato del follow del visitatore.
 Si importano fino a 25 membri per raccolta, il limite delle raccolte
 create in Mastodon. L’indice si legge fino a 10 pagine e 50 collezioni.
 
-La pubblicazione delle collezioni OpenBook resta un passo successivo.
-La rappresentazione pubblica OpenBook esporrà i riferimenti ai profili
-salvati dal curatore e visibili secondo le regole dell’istanza. I server
-destinatari applicano i loro controlli. Pubblicare una `OrderedCollection`
-generica e farla apparire come `FeaturedCollection` nativa di Mastodon
-sono due obiettivi distinti.
+## 8. Esposizione ActivityPub delle raccolte OpenBook
+
+Per provare il percorso inverso, gli actor Person locali pubblicano
+`featuredCollections`, un indice paginato delle proprie raccolte pubbliche
+che contengono profili. L’URL del dettaglio serve sia la pagina Web sia il
+documento `FeaturedCollection`, tramite l’header `Accept`. Nelle raccolte
+miste, ActivityPub espone soltanto i profili. Le voci seguono l’ordine
+della pagina Web e rimandano agli URI ActivityPub originali.
+
+La prima prova in lettura usava le regole OpenBook di visibilità dei profili.
+Le voci erano `FeaturedItem` privi di `FeatureAuthorization`. Il sorgente
+Mastodon separa l’importazione della raccolta dalla verifica del singolo
+membro, quindi la scoperta del titolo e la visibilità dei profili vanno
+verificate indipendentemente. [FEP-7aa9][fep-7aa9].
+
+Nella prova isolata con Mastodon 4.7.6, i servizi Actor, indice e raccolta
+hanno elaborato risposte HTTP catturate dai controller OpenBook. Mastodon
+ha seguito `featuredCollections`, importato il titolo e registrato il
+totale dichiarato di due profili. Il suo importatore ha conservato zero
+voci. Il documento include esplicitamente `sensitive: false`, richiesto
+dal modello delle collezioni in quella versione.
+
+## 9. Richieste di inclusione federate
+
+Aprire la visibilità di una raccolta accoda le richieste per i profili
+remoti salvati. Aggiungere un profilo a una raccolta già pubblica accoda
+la richiesta corrispondente. La raccolta è disponibile sul suo URI prima
+della consegna. Ogni risposta viene correlata per URI della richiesta e
+actor autenticato, prima del fallback dei follow. Il documento federato
+mostra i profili autorizzati e include il rispettivo `featureAuthorization`.
+Le attività `Add` e `Remove` propagano le modifiche ai follower e al
+profilo coinvolto. L’indice sull’actor resta il punto di scoperta.
+
+Per le richieste in ingresso, la preferenza «Includi il mio account nei
+suggerimenti e nelle ricerche» decide l’approvazione automatica. OpenBook
+pubblica la stessa regola come `interactionPolicy.canFeature`. Il
+destinatario riceve una notifica con curatore, raccolta ed esito in entrambi
+i casi. Disattivare la preferenza ritira le autorizzazioni rilasciate.
+Mastodon 4.7.6 omette `actor` nelle `FeatureRequest`. Per questa attività
+OpenBook risale al mittente dalla firma HTTP diretta e verifica che la
+raccolta all’URI dichiarato appartenga all’actor autenticato.
+Mastodon 4.7.6 può riusare lo stesso ID per più `Reject` dello stesso
+profilo. In quel caso la deduplicazione considera anche la richiesta a cui
+si risponde. Nella prova isolata, Mastodon ha prodotto un `Accept` e un
+`Reject` per due profili di prova. OpenBook ha elaborato entrambe le
+risposte e Mastodon ha registrato il profilo approvato al successivo `Add`.
+Nel verso opposto, OpenBook ha ricevuto in inbox una richiesta generata
+dal worker Mastodon, ha pubblicato l’autorizzazione e ha notificato il
+profilo locale. Mastodon ha registrato la risposta di OpenBook.
+
+Gli `Add` e `Remove` di Mastodon 4.7.6 omettono l’ID dell’attività.
+OpenBook accetta questa forma con `target` e `object` identificabili e
+firma HTTP diretta del curatore. La ricevuta usa un identificatore interno
+derivato da mittente, corpo e data della firma HTTP. La data permette di
+elaborare una successiva aggiunta identica dopo una rimozione. Le attività
+con ID mantengono la normale deduplicazione per ID. Le modifiche invalidano
+indice e membri della raccolta remota già conosciuta, per rileggerli alla
+visita successiva. Si mantiene la cache di 24 ore come recupero periodico.
+La descrizione di una raccolta pubblica genera un `Update` ai follower e
+ai profili salvati. Alla consegna, il documento viene ricostruito dallo
+stato corrente e firmato di nuovo se è cambiato. Gli `Update` e `Delete`
+di raccolte remote note usano la stessa invalidazione. Nome, descrizione
+e membri della copia locale vengono aggiornati solo da una lettura HTTP
+del documento canonico. Una rilettura in corso scarta il risultato
+se nel frattempo l’inbox ha invalidato la cache.
 
 [as-collection]: https://www.w3.org/TR/activitystreams-vocabulary/#dfn-collection
 [ap-streams]: https://www.w3.org/TR/activitypub/#actor-objects

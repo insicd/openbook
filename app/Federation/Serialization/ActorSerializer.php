@@ -2,6 +2,7 @@
 
 namespace App\Federation\Serialization;
 
+use App\Domain\Collections\CollectionFeature;
 use App\Domain\Feeds\FeedActorIdentity;
 use App\Domain\Feeds\FeedActorUrls;
 use App\Domain\Posts\PostBodyRenderer;
@@ -93,6 +94,17 @@ final class ActorSerializer
             $document['alsoKnownAs'] = $actor->also_known_as ?? [];
             $actor->loadMissing('movedTo');
             $document['movedTo'] = $actor->movedTo?->uri;
+        }
+
+        if (ProfileCollectionSerializer::supportsOwner($actor)) {
+            $document['@context'][2]['featuredCollections'] = ['@id' => ProfileCollectionSerializer::NS.'featuredCollections', '@type' => '@id'];
+            $document['@context'][2]['interactionPolicy'] = 'https://gotosocial.org/ns#interactionPolicy';
+            $document['@context'][2]['automaticApproval'] = ['@id' => 'https://gotosocial.org/ns#automaticApproval', '@type' => '@id'];
+            $document['@context'][2]['canFeature'] = ProfileCollectionSerializer::NS.'canFeature';
+            $document['featuredCollections'] = route('profile-collections.index', $actor->preferred_username);
+            $document['interactionPolicy']['canFeature']['automaticApproval'] = [
+                CollectionFeature::allowsInclusion($actor) ? CollectionFeatureSerializer::PUBLIC : $id,
+            ];
         }
 
         if ($urls !== null && ($actor->isFeed() || ($actor->isLocal() && $actor->isApplication()))) {

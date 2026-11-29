@@ -11,6 +11,7 @@ use App\Application\Services\InstanceSettings;
 use App\Application\Services\ObjectStorageSettings;
 use App\Application\Services\PollLifecycle;
 use App\Domain\Accounts\User;
+use App\Domain\Collections\CollectionFeature;
 use App\Domain\Comments\Comment;
 use App\Domain\Communities\Community;
 use App\Domain\Events\Event;
@@ -96,6 +97,7 @@ class AppServiceProvider extends ServiceProvider
             'comment' => Comment::class,
             'follow' => Follow::class,
             'notification' => Notification::class,
+            'collection_feature' => CollectionFeature::class,
             'report' => Report::class,
             'domain_block' => DomainBlock::class,
             'audit_log' => AuditLog::class,
