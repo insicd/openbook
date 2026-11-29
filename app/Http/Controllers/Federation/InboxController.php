@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Federation;
 use App\Application\Services\DomainBlockManager;
 use App\Domain\Collections\Collection;
 use App\Domain\Collections\CollectionFeature;
+use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorResolver;
 use App\Federation\Inbox\ForwardedActivityAuthenticator;
@@ -79,8 +80,10 @@ final class InboxController extends Controller
             && in_array($activity['type'] ?? null, ['Add', 'Remove'], true)
             && $this->objectId(['object' => $activity['target'] ?? null]) !== null
             && $this->objectId($activity) !== null;
+        $id = $activity['id'] ?? null;
         if (! is_array($activity) || ! is_string($activity['type'] ?? null)
-            || (! $withoutId && ! is_string($activity['id'] ?? null))) {
+            || (! $withoutId && (! is_string($id)
+                || strncasecmp($id, InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX, strlen(InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX)) === 0))) {
             return response()->json(['error' => "Attivita' non valida."], 400);
         }
 
@@ -167,6 +170,8 @@ final class InboxController extends Controller
         // Provenance also identifies a Group relay at a personal inbox;
         // relay authorization/relevance remains limited to the shared inbox.
         $relay = $targetActor === null ? $transportRelay : null;
+        $receivedVia = PostReceivedVia::transport($verification->actor, $transportRelay);
+        $originPostVisibility = null;
 
         if ($isForwarded) {
             $authenticated = $this->forwardedActivities->authenticate($activity, $actorUri);
@@ -181,14 +186,16 @@ final class InboxController extends Controller
                 return response()->json(['error' => 'Attore firmatario non corrispondente.'], 401);
             }
 
+            $activity = $authenticated['activity'];
+            $originPostVisibility = $authenticated['originPostVisibility'] ?? null;
             Log::channel('single')->info('federation.inbox.forwarded_accepted', [
                 'signed_by' => $verification->actor?->uri,
                 'claimed_actor' => $actorUri,
-                'activity_id' => $authenticated['id'] ?? $activity['id'],
+                'activity_id' => $activity['id'],
                 'relay_id' => $relay?->id,
+                'origin_post_update' => $originPostVisibility !== null,
             ]);
 
-            $activity = $authenticated;
             $actorUri = is_string($activity['actor'] ?? null)
                 ? $activity['actor']
                 : (is_array($activity['actor'] ?? null) ? ($activity['actor']['id'] ?? $actorUri) : $actorUri);
@@ -201,9 +208,20 @@ final class InboxController extends Controller
 
         if ($relay !== null) {
             $relay->forceFill(['last_success_at' => now()])->save();
+            if ($originPostVisibility === Post::VISIBILITY_UNLISTED) {
+                // Leave the revision eligible for a later non-relay delivery.
+                return response()->json(['status' => 'accepted'], 202);
+            }
         }
 
         $receiptUri = $this->receiptUri($activity, $actorUri);
+        if ($originPostVisibility !== null) {
+            // A refresh hint can arrive before the real Update. Deduplicate the
+            // fetched revision independently of the unverified envelope ID.
+            $receiptUri = InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX.hash('sha256', $activity['object']['id']."\n".$activity['object']['updated']);
+            $receivedVia['origin_post_update'] = true;
+        }
+
         if (InboxItem::query()->where('remote_activity_uri', $receiptUri)->exists()) {
             // Idempotente: una ri-consegna della stessa attivita' non e' un errore.
             return response()->json(['status' => 'accepted'], 202);
@@ -214,7 +232,7 @@ final class InboxController extends Controller
                 'target_actor_id' => $targetActor?->id,
                 'relay_id' => $relay?->id,
                 'is_shared' => $targetActor === null,
-                'received_via' => PostReceivedVia::transport($verification->actor, $transportRelay),
+                'received_via' => $receivedVia,
                 'remote_activity_uri' => $receiptUri,
                 'activity_type' => $activity['type'],
                 'actor_uri' => $actorUri,
