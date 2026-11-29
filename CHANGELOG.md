@@ -35,6 +35,7 @@ la [roadmap](docs/roadmap.md).
 - **Collezioni pubbliche via ActivityPub**. Le istanze OpenBook si scambiano
   raccolte di profili e post pubblici. I peer scoprono le raccolte dal profilo
   del curatore e ricevono gli aggiornamenti delle voci pubblicabili.
+  Le voci sconosciute vengono recuperate all’apertura di una collezione remota.
   La preferenza sui suggerimenti e sulle ricerche decide l’esito delle richieste
   di inclusione sugli account OpenBook, che ricevono una notifica in entrambi i casi.
   Gli aggiornamenti federati invalidano la cache delle raccolte e le modifiche

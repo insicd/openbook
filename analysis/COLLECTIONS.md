@@ -259,8 +259,8 @@ aggiornano dalle altre pagine del profilo. Aprire una raccolta aggiorna i membri
 propria cache di 24 ore. Si riusano `collections`, `collection_actors` e il
 resolver degli actor. Quando il documento contiene già l’URI canonico,
 si risolve quello direttamente, anche per gli URI numerici che non
-contengono uno username. I profili già noti compaiono subito e la coda di
-federazione risolve quelli mancanti. Il dettaglio conserva l’ordine del
+contengono uno username. Il dettaglio riusa i profili già noti e risolve
+quelli mancanti durante l'apertura della raccolta. Conserva l’ordine del
 curatore e riusa le schede profilo e lo stato del follow del visitatore.
 L’indice si legge fino a 10 pagine e 50 collezioni. Il documento di
 dettaglio segue il limite generale di dimensione delle risposte remote.
@@ -336,10 +336,16 @@ se nel frattempo l’inbox ha invalidato la cache.
 
 Il primo post pubblicabile annuncia la raccolta con un `Add` all’indice.
 Le modifiche successive alle voci dei post inviano un `Update`. Rimuovere
-l’ultima voce pubblicabile toglie la raccolta dall’indice. In lettura, il
-destinatario risolve gli URI mancanti tramite la coda e distingue i profili
-dai post usando i documenti recuperati all’origine. Riutilizza `collection_posts`
-per mantenere l’ordine dei riferimenti e il normale renderer dei post.
+l'ultima voce pubblicabile toglie la raccolta dall'indice. In lettura, il
+destinatario risolve gli URI mancanti durante il refresh del dettaglio e
+distingue i profili dai post usando i documenti recuperati all’origine.
+Le richieste remote si completano prima della transazione che associa le
+voci alla raccolta. Se il tempo per iniziare altri recuperi è esaurito e
+il refresh ha aggiunto delle voci, una visita dopo un minuto può proseguire.
+La migrazione invalida le copie remote già in cache, così una raccolta
+importata parzialmente dal vecchio flusso viene riletta all'apertura.
+Si riusano `collection_posts` per mantenere l’ordine dei riferimenti e il
+normale renderer dei post.
 Per i post riservati alle raccolte dei follower, il destinatario può usare
 la decisione del server autore quando quest’ultimo pubblica anche la
 raccolta. Negli altri casi verifica il follow nella propria cache.

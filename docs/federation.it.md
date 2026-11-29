@@ -144,9 +144,12 @@ Un actor Openbook annuncia le proprie collezioni pubbliche tramite
 `featuredCollections`. Il link apre la pagina Web nel browser e restituisce
 una `FeaturedCollection` quando il client richiede ActivityPub. Le raccolte
 possono includere riferimenti a profili autorizzati e a post pubblici che
-l’autore originale consente al curatore di raccogliere. Openbook mostra
-entrambi quando legge la raccolta di un’altra istanza. Rendere privata
-una raccolta chiude il suo endpoint ActivityPub.
+l’autore originale consente al curatore di raccogliere. Quando apri una
+raccolta remota da aggiornare, Openbook recupera durante la richiesta
+anche i profili e i post ancora sconosciuti. Se il recupero richiede più
+tempo, la pagina mostra le voci disponibili e una visita successiva può
+completare la raccolta. Rendere privata una raccolta chiude il suo endpoint
+ActivityPub.
 
 I peer scoprono le raccolte leggendo l’indice sull’actor. Quando una raccolta
 pubblica include un profilo remoto, Openbook gli invia una `FeatureRequest`.

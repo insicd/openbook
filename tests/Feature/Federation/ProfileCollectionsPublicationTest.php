@@ -157,13 +157,8 @@ class ProfileCollectionsPublicationTest extends TestCase
         $this->actingAs($reader)->get(route('actors.collections', $remote))->assertOk()->assertSee('Federated reading list');
         $import = Collection::query()->where('actor_id', $remote->id)->sole();
         $detail = route('actors.collection', [$remote, $import]);
-        $this->get($detail)->assertOk();
-        Queue::assertPushedTimes(ResolveCollectionItemJob::class, 2);
-        foreach (Queue::pushed(ResolveCollectionItemJob::class)->reverse() as $job) {
-            app()->call([$job, 'handle']);
-        }
-
         $this->get($detail)->assertOk()->assertSeeInOrder(['First post in federation', 'Second post in federation']);
+        Queue::assertNotPushed(ResolveCollectionItemJob::class);
         $this->assertSame([$origin.'/posts/'.$first->id, $origin.'/posts/'.$second->id], $import->orderedPosts()->pluck('posts.uri')->all());
         $this->assertEqualsCanonicalizing([$remote->uri, $origin.'/users/articleauthor'], $import->posts()->with('actor')->get()->pluck('actor.uri')->all());
 

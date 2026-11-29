@@ -12,7 +12,6 @@ use App\Federation\Inbox\RemoteContentSanitizer;
 use App\Federation\Support\ActivityPubUri;
 use App\Infrastructure\Security\Http\SafeHttpClient;
 use App\Infrastructure\Security\Http\SsrfViolationException;
-use App\Jobs\Federation\ResolveCollectionItemJob;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +27,7 @@ final class RemoteProfileCollections
         private readonly FederationFetchSigner $signer,
         private readonly DomainBlockManager $domainBlocks,
         private readonly RemoteActorResolver $actors,
+        private readonly RemoteCollectionItemResolver $members,
     ) {}
 
     public function refreshIndex(Actor $actor): void
@@ -157,34 +157,60 @@ final class RemoteProfileCollections
             }
         }
         $refreshedAt = $collection->refreshed_at->toDateTimeString();
-        $missing = DB::transaction(function () use ($collection, $document, $knownActors, $knownPosts, $uris, $refreshedAt): array {
-            $current = Collection::query()->lockForUpdate()->find($collection->id);
-            if ($current?->refreshed_at?->toDateTimeString() !== $refreshedAt) {
-                return [];
+        $actors = [];
+        $posts = [];
+        $deadline = now()->addSeconds(max(1, (int) config('openbook.federation.fetch.timeout_seconds', 10)));
+        $deferred = false;
+        $resolved = false;
+
+        foreach ($uris as $uri => $position) {
+            if (isset($knownActors[$uri])) {
+                $actors[$knownActors[$uri]] ??= ['position' => $position];
+
+                continue;
+            }
+            if (isset($knownPosts[$uri])) {
+                $posts[$knownPosts[$uri]] ??= ['position' => $position];
+
+                continue;
+            }
+            if (now()->gte($deadline)) {
+                $deferred = true;
+
+                continue;
+            }
+            try {
+                $item = $this->members->resolve($uri);
+            } catch (\Throwable $exception) {
+                report($exception);
+
+                continue;
             }
 
-            $actors = [];
-            $posts = [];
-            $missing = [];
-            foreach ($uris as $uri => $position) {
-                if (isset($knownActors[$uri])) {
-                    $actors[$knownActors[$uri]] = ['position' => $position];
-                } elseif (isset($knownPosts[$uri])) {
-                    $posts[$knownPosts[$uri]] = ['position' => $position];
-                } else {
-                    $missing[$uri] = $position;
-                }
+            if ($item instanceof Actor) {
+                $actors[$item->id] ??= ['position' => $position];
+                $resolved = true;
+            } elseif ($item instanceof Post && $item->isPublished() && $item->visibility === Post::VISIBILITY_PUBLIC) {
+                $posts[$item->id] ??= ['position' => $position];
+                $resolved = true;
+            }
+        }
+
+        DB::transaction(function () use ($collection, $document, $actors, $posts, $refreshedAt, $deferred, $resolved): void {
+            // Network requests run before the lock. Keep any newer snapshot or invalidation.
+            $current = Collection::query()->lockForUpdate()->find($collection->id);
+            if ($current?->refreshed_at?->toDateTimeString() !== $refreshedAt) {
+                return;
+            }
+
+            if ($deferred && $resolved) {
+                // A later visit can continue a partial import using the entries already saved.
+                $current->refreshed_at = now()->subDay()->addMinute();
             }
             $current->update($this->metadata($document));
             $current->actors()->sync($actors);
             $current->posts()->sync($posts);
-
-            return $missing;
         });
-
-        foreach ($missing as $uri => $position) {
-            ResolveCollectionItemJob::dispatch($collection->id, $refreshedAt, $uri, $position)->afterCommit();
-        }
     }
 
     /** @return list<mixed>|null */

@@ -138,9 +138,11 @@ An Openbook actor advertises its public collections through
 `featuredCollections`. A collection link serves the Web page in a browser
 and an ActivityPub `FeaturedCollection` when requested as ActivityPub.
 Collections can link to authorized profiles and public posts that the
-original author allows the curator to collect. Openbook displays both when
-reading another instance's collection. Changing a collection to private closes
-its ActivityPub endpoint.
+original author allows the curator to collect. When you open a remote
+collection that needs refreshing, Openbook fetches any unknown profiles and
+posts during the request. If the fetch takes longer, the page shows the
+available entries and a later visit can complete the collection. Changing a
+collection to private closes its ActivityPub endpoint.
 
 Peers discover collections by reading the index on the actor. When a public
 collection includes a remote profile, Openbook sends a `FeatureRequest` to

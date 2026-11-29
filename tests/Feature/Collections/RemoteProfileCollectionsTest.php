@@ -62,12 +62,10 @@ class RemoteProfileCollectionsTest extends TestCase
         $detail = route('actors.collection', [$curator, $collection]);
         $this->get($detail)->assertOk()->assertSee('Descrizione della raccolta')
             ->assertSee('href="'.$tab.'"', false)->assertSee('@known@remoto.example')
+            ->assertSeeInOrder(['@newmember@other.example', '@known@remoto.example'])
             ->assertSee('>'.__('openbook.follow.already_following').'</button>', false)
             ->assertDontSee(__('openbook.collections.edit_description'));
-        Queue::assertPushed(ResolveCollectionItemJob::class, 1);
-        $job = Queue::pushed(ResolveCollectionItemJob::class)->sole();
-        app()->call([$job, 'handle']);
-
+        Queue::assertNotPushed(ResolveCollectionItemJob::class);
         $this->get($detail)->assertOk()->assertSeeInOrder(['@newmember@other.example', '@known@remoto.example']);
         $this->assertSame([0, 1], $collection->actors()->orderByPivot('position')->pluck('collection_actors.position')->map(fn ($position): int => (int) $position)->all());
         $this->get(route('actors.collection', [$known, $collection]))->assertNotFound();
@@ -75,6 +73,83 @@ class RemoteProfileCollectionsTest extends TestCase
         Http::assertNotSent(fn ($request): bool => $request->url() === 'https://other.example/stamp');
         $this->assertCount(1, Http::recorded(fn ($request): bool => $request->url() === self::ROOT));
         $this->assertCount(1, Http::recorded(fn ($request): bool => $request->url() === self::URI));
+        $this->assertCount(1, Http::recorded(fn ($request): bool => $request->url() === $unknownUri));
+    }
+
+    public function test_a_slow_refresh_shows_the_resolved_profiles_and_can_continue_on_a_later_visit(): void
+    {
+        $viewer = $this->createFullAccount('viewer');
+        $curator = $this->createRemoteActor('filippo');
+        $curator->forceFill(['featured_collections_fetched_at' => now()])->save();
+        $first = 'https://other.example/users/first';
+        $second = 'https://other.example/users/second';
+        $collection = Collection::create([
+            'actor_id' => $curator->id, 'remote_uri' => self::URI, 'name' => 'Slow collection', 'visibility' => 'public',
+        ]);
+        $document = $this->document($curator) + ['orderedItems' => [
+            ['type' => 'FeaturedItem', 'featuredObject' => $first],
+            ['type' => 'FeaturedItem', 'featuredObject' => $second],
+        ]];
+        Http::fake(function ($request) use ($curator, $document, $first, $second) {
+            if ($request->url() === $first) {
+                $this->travel(12)->seconds();
+
+                return Http::response($this->actorDocument($curator, $first, 'first'));
+            }
+
+            return match ($request->url()) {
+                self::URI => Http::response($document),
+                $second => Http::response($this->actorDocument($curator, $second, 'second')),
+                default => Http::response('', 404),
+            };
+        });
+
+        config(['openbook.federation.fetch.timeout_seconds' => 10]);
+        $detail = route('actors.collection', [$curator, $collection]);
+        $this->actingAs($viewer)->get($detail)->assertOk()->assertSee('@first@other.example')
+            ->assertDontSee('@second@other.example');
+        $this->get($detail)->assertOk()->assertDontSee('@second@other.example');
+        Http::assertNotSent(fn ($request): bool => $request->url() === $second);
+
+        $this->travel(1)->minute();
+        $this->get($detail)->assertOk()->assertSeeInOrder(['@first@other.example', '@second@other.example']);
+        $this->assertCount(1, Http::recorded(fn ($request): bool => $request->url() === $first));
+    }
+
+    public function test_invalidation_during_member_resolution_preserves_the_previous_collection_snapshot(): void
+    {
+        $viewer = $this->createFullAccount('viewer');
+        $curator = $this->createRemoteActor('filippo');
+        $curator->forceFill(['featured_collections_fetched_at' => now()])->save();
+        $known = $this->createRemoteActor('known');
+        $newUri = 'https://other.example/users/newmember';
+        $collection = Collection::create([
+            'actor_id' => $curator->id, 'remote_uri' => self::URI, 'name' => 'Previously imported', 'visibility' => 'public',
+        ]);
+        $collection->actors()->attach($known->id, ['position' => 0]);
+        $document = $this->document($curator) + ['orderedItems' => [
+            ['type' => 'FeaturedItem', 'featuredObject' => $newUri],
+        ]];
+        Http::fake(function ($request) use ($collection, $curator, $document, $newUri) {
+            if ($request->url() === $newUri) {
+                Collection::query()->whereKey($collection->id)->toBase()->update(['refreshed_at' => null]);
+
+                return Http::response($this->actorDocument($curator, $newUri, 'newmember'));
+            }
+
+            return match ($request->url()) {
+                self::URI => Http::response($document),
+                default => Http::response('', 404),
+            };
+        });
+
+        $detail = route('actors.collection', [$curator, $collection]);
+        $this->actingAs($viewer)->get($detail)->assertOk()->assertSee('@known@remoto.example')
+            ->assertDontSee('@newmember@other.example');
+        $this->assertNull($collection->fresh()->refreshed_at);
+        $this->get($detail)->assertOk()->assertSee('@newmember@other.example')
+            ->assertDontSee('@known@remoto.example');
+        $this->assertCount(1, Http::recorded(fn ($request): bool => $request->url() === $newUri));
     }
 
     public function test_a_failed_refresh_keeps_the_snapshot_and_a_complete_empty_index_removes_it(): void

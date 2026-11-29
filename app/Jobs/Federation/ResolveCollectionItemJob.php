@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 
+/** Handles jobs enqueued before collection members were resolved during the request. */
 class ResolveCollectionItemJob implements ShouldQueue
 {
     use Queueable;
