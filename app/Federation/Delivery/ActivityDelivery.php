@@ -48,9 +48,12 @@ final class ActivityDelivery
      *
      * @param  array<string, mixed>  $activity
      */
-    public function deliverToFollowers(Actor $localActor, array $activity): void
+    public function deliverToFollowers(Actor $localActor, array $activity, iterable $alsoTo = []): void
     {
-        $this->dispatchToInboxes($this->remoteFollowerInboxes($localActor), $activity, $localActor);
+        $inboxes = $alsoTo === []
+            ? $this->remoteFollowerInboxes($localActor)
+            : $this->remoteContentInboxes($localActor, collect($alsoTo));
+        $this->dispatchToInboxes($inboxes, $activity, $localActor);
     }
 
     /**

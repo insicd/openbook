@@ -3,6 +3,7 @@
 namespace App\Domain\Notifications;
 
 use App\Domain\Accounts\User;
+use App\Domain\Collections\CollectionFeature;
 use App\Domain\Comments\Comment;
 use App\Domain\Events\Event;
 use App\Domain\Events\EventComment;
@@ -71,6 +72,10 @@ class Notification extends Model
 
     public const TYPE_EVENT_JOINED = 'event_joined';
 
+    public const TYPE_COLLECTION_INCLUDED = 'collection_included';
+
+    public const TYPE_COLLECTION_INCLUSION_DECLINED = 'collection_inclusion_declined';
+
     /**
      * @var list<string>
      */
@@ -135,7 +140,7 @@ class Notification extends Model
     }
 
     /**
-     * @return array{name: string, community?: string, destination?: string}
+     * @return array{name: string, community?: string, destination?: string, collection?: string, setting?: string}
      */
     public function messageReplacements(?string $locale = null): array
     {
@@ -150,6 +155,13 @@ class Notification extends Model
 
         if ($this->messageNeedsCommunity()) {
             $replacements['community'] = $this->communityDisplayName($locale);
+        }
+
+        if (in_array($this->type, [self::TYPE_COLLECTION_INCLUDED, self::TYPE_COLLECTION_INCLUSION_DECLINED], true)) {
+            $target = $this->notifiable;
+            $replacements['collection'] = $target instanceof CollectionFeature
+                ? $target->collection_name : __('openbook.collections.title', [], $locale);
+            $replacements['setting'] = __('openbook.settings.discoverable_label', [], $locale);
         }
 
         return $replacements;
@@ -170,7 +182,7 @@ class Notification extends Model
         $nameToken = '%%NAME%%';
         $communityToken = '%%COMMUNITY%%';
 
-        $params = ['name' => $nameToken];
+        $params = ['name' => $nameToken] + $replacements;
 
         if (isset($replacements['community'])) {
             $params['community'] = $communityToken;
@@ -323,6 +335,11 @@ class Notification extends Model
 
         if ($target instanceof Event) {
             return route('events.show', $target);
+        }
+
+        if ($target instanceof CollectionFeature) {
+            return $this->type === self::TYPE_COLLECTION_INCLUSION_DECLINED
+                ? route('settings.edit') : $target->collection_uri;
         }
 
         if ($target instanceof Follow) {

@@ -8,7 +8,7 @@
 @section('title', $displayName.' - '.config('app.name'))
 
 @section('content')
-    <article class="ob-card" style="padding:0;overflow:hidden">
+    <article class="ob-card ob-profile-card">
         <div class="ob-profile-cover" @if ($community->actor->coverUrl()) style="background-image:url('{{ $community->actor->coverUrl() }}');background-size:cover;background-position:center" @endif></div>
         <div class="ob-profile-header">
             <x-profile-avatar :src="$community->actor->avatarUrl()" :name="$displayName" />
@@ -49,13 +49,6 @@
                             @method('DELETE')
                             <button type="submit" class="ob-btn ob-btn--ghost">{{ __('openbook.communities.leave') }}</button>
                         </form>
-                        @unless ($community->is_private)
-                            @include('profile._actions_menu', [
-                                'actor' => $community->actor,
-                                'autoAnnounce' => $autoAnnounce ?? false,
-                                'showAutoAnnounce' => true,
-                            ])
-                        @endunless
                     @elseif ($hasPendingRequest)
                         <span class="ob-field__help">{{ __('openbook.communities.pending') }}</span>
                     @else
@@ -66,6 +59,13 @@
                             </button>
                         </form>
                     @endif
+                    @unless ($community->is_private)
+                        @include('profile._actions_menu', [
+                            'actor' => $community->actor,
+                            'autoAnnounce' => $autoAnnounce ?? false,
+                            'showAutoAnnounce' => $isMember && ! ($canUpdate ?? false),
+                        ])
+                    @endunless
                 </div>
             @else
                 @if ($community->is_private)

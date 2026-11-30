@@ -290,6 +290,16 @@
                         ])
                     </div>
                 @endif
+                @if (auth()->check() && $post->conversation_id === null)
+                    <details class="ob-post__share-menu" data-collection-picker="{{ route('collections.picker', $post) }}">
+                        <summary class="ob-post__action{{ ($post->collected_by_viewer ?? false) ? ' ob-post__action--active' : '' }}" aria-label="{{ ($post->collected_by_viewer ?? false) ? __('openbook.collections.saved') : __('openbook.collections.save') }}">
+                            <x-icon name="bookmark" />
+                        </summary>
+                        <div class="ob-post__menu-panel" data-collection-options>
+                            <a class="ob-post__menu-item" href="{{ route('collections.picker', $post) }}">{{ __('openbook.collections.save') }}</a>
+                        </div>
+                    </details>
+                @endif
                 @if ($post->location)
                     <p class="ob-post__location">
                         <x-icon name="map-pin" />

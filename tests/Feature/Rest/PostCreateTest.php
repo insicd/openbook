@@ -45,7 +45,7 @@ class PostCreateTest extends TestCase
             ->assertJsonPath('postContent', 'Hello **OpenBook**!')->assertJsonPath('postVisibility', 'public')
             ->assertJsonPath('postAuthor.personId', $this->author->actor->id)
             ->assertJsonPath('postCounters', ['postLikesCount' => 0, 'postCommentsCount' => 0, 'postAnnouncesCount' => 0])
-            ->assertJsonPath('postMyInteractions', ['postLiked' => false, 'postAnnounced' => false, 'postDirectAnnounced' => false])
+            ->assertJsonPath('postMyInteractions', ['postLiked' => false, 'postAnnounced' => false, 'postDirectAnnounced' => false, 'postBookmarked' => false])
             ->assertJsonPath('postAttributes.postLocation', null)->assertJsonPath('postCW', false)
             ->assertJsonMissingPath('data')->assertJsonMissingPath('postAttachments')
             ->assertJsonMissingPath('postAnnounce')->assertJsonMissingPath('postTimelineAt')

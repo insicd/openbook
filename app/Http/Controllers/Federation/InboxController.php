@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Federation;
 
 use App\Application\Services\DomainBlockManager;
+use App\Domain\Collections\Collection;
+use App\Domain\Collections\CollectionFeature;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorResolver;
@@ -11,6 +13,7 @@ use App\Federation\Inbox\InboxItem;
 use App\Federation\Inbox\PostReceivedVia;
 use App\Federation\Inbox\RelayIngressResolver;
 use App\Federation\Resolution\ObjectResolver;
+use App\Federation\Serialization\CollectionFeatureSerializer;
 use App\Federation\Support\ActivityPubUri;
 use App\Http\Controllers\Controller;
 use App\Infrastructure\Security\HttpSignatureVerifier;
@@ -73,32 +76,36 @@ final class InboxController extends Controller
             return response()->json(['error' => 'JSON non valido.'], 400);
         }
 
-        if (! is_array($activity)
-            || ! isset($activity['id'], $activity['type'], $activity['actor'])
-            || ! is_string($activity['id'])
-            || strncasecmp($activity['id'], InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX, strlen(InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX)) === 0
-            || ! is_string($activity['type'])) {
+        $withoutId = is_array($activity) && ! array_key_exists('id', $activity)
+            && in_array($activity['type'] ?? null, ['Add', 'Remove'], true)
+            && $this->objectId(['object' => $activity['target'] ?? null]) !== null
+            && $this->objectId($activity) !== null;
+        $id = $activity['id'] ?? null;
+        if (! is_array($activity) || ! is_string($activity['type'] ?? null)
+            || (! $withoutId && (! is_string($id)
+                || strncasecmp($id, InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX, strlen(InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX)) === 0))) {
             return response()->json(['error' => "Attivita' non valida."], 400);
         }
 
-        $actorUri = is_string($activity['actor'])
-            ? $activity['actor']
-            : ($activity['actor']['id'] ?? null);
+        $actor = $activity['actor'] ?? null;
+        $actorUri = is_string($actor) ? $actor : ($actor['id'] ?? null);
+        // Mastodon sends FeatureRequest with a direct HTTP signature and no actor property.
+        $useSignerAsActor = $activity['type'] === 'FeatureRequest' && ! array_key_exists('actor', $activity);
 
-        if (! is_string($actorUri) || $actorUri === '') {
+        if (! $useSignerAsActor && (! is_string($actorUri) || $actorUri === '')) {
             return response()->json(['error' => 'Campo "actor" mancante o non valido.'], 400);
         }
 
-        if ($this->domainBlocks->isBlockedUrl($actorUri)) {
+        if ($actorUri !== null && $this->domainBlocks->isBlockedUrl($actorUri)) {
             Log::channel('single')->info('federation.inbox.domain_blocked', [
                 'actor_uri' => $actorUri,
-                'activity_id' => $activity['id'],
+                'activity_id' => $activity['id'] ?? null,
             ]);
 
             return response()->json(['error' => 'Dominio bloccato.'], 403);
         }
 
-        $isActorSelfDelete = $this->isActorSelfDelete($activity, $actorUri);
+        $isActorSelfDelete = $actorUri !== null && $this->isActorSelfDelete($activity, $actorUri);
 
         if ($isActorSelfDelete && ! $this->remoteActorExists($actorUri)) {
             // Idempotenza: cancellare un Actor remoto che non possediamo e'
@@ -108,8 +115,10 @@ final class InboxController extends Controller
 
         if (($activity['type'] ?? null) === 'Delete'
             && ! $isActorSelfDelete
-            && ($objectId = $this->deleteObjectId($activity)) !== null
-            && $this->objects->resolvePostOrComment($objectId) === null) {
+            && ($objectId = $this->objectId($activity)) !== null
+            && $this->objects->resolvePostOrComment($objectId) === null
+            && ! Collection::query()->where('remote_uri', $objectId)->exists()
+            && ! CollectionFeature::query()->where('authorization_uri', $objectId)->whereNotNull('collection_id')->exists()) {
             // Anche la cancellazione di un contenuto che non abbiamo piu'
             // e' gia' soddisfatta e non richiede autenticazione o coda.
             return response()->json(['status' => 'accepted'], 202);
@@ -123,10 +132,29 @@ final class InboxController extends Controller
         if (! $verification->valid) {
             Log::channel('single')->info('federation.inbox.rejected', [
                 'reason' => $verification->error,
-                'activity_id' => $activity['id'],
+                'activity_id' => $activity['id'] ?? null,
             ]);
 
             return response()->json(['error' => 'Firma non valida.'], 401);
+        }
+
+        if ($withoutId) {
+            if ($verification->actor === null || ! ActivityPubUri::same($verification->actor->uri, $actorUri)) {
+                return response()->json(['error' => 'Attore firmatario non corrispondente.'], 401);
+            }
+            // HTTP signatures distinguish later deliveries with the same body.
+            $deliveryTime = $request->header('Signature-Input') ?? $request->header('Date');
+            $activity['id'] = 'urn:openbook:inbox:'.hash('sha256', $verification->actor->uri."\n".$body."\n".$deliveryTime);
+            $body = json_encode($activity, JSON_THROW_ON_ERROR);
+        }
+
+        if ($useSignerAsActor) {
+            $signer = $verification->actor;
+            if ($signer === null || $signer->isLocal() || $this->domainBlocks->isBlockedUrl($signer->uri)) {
+                return response()->json(['error' => 'Attore firmatario non valido.'], 403);
+            }
+            $actorUri = $activity['actor'] = $signer->uri;
+            $body = json_encode($activity, JSON_THROW_ON_ERROR);
         }
 
         // Consegna diretta: firmatario HTTP = activity.actor.
@@ -186,15 +214,15 @@ final class InboxController extends Controller
             }
         }
 
-        $activityUri = $activity['id'];
+        $receiptUri = $this->receiptUri($activity, $actorUri);
         if ($originPostVisibility !== null) {
             // A refresh hint can arrive before the real Update. Deduplicate the
             // fetched revision independently of the unverified envelope ID.
-            $activityUri = InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX.hash('sha256', $activity['object']['id']."\n".$activity['object']['updated']);
+            $receiptUri = InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX.hash('sha256', $activity['object']['id']."\n".$activity['object']['updated']);
             $receivedVia['origin_post_update'] = true;
         }
 
-        if (InboxItem::query()->where('remote_activity_uri', $activityUri)->exists()) {
+        if (InboxItem::query()->where('remote_activity_uri', $receiptUri)->exists()) {
             // Idempotente: una ri-consegna della stessa attivita' non e' un errore.
             return response()->json(['status' => 'accepted'], 202);
         }
@@ -205,7 +233,7 @@ final class InboxController extends Controller
                 'relay_id' => $relay?->id,
                 'is_shared' => $targetActor === null,
                 'received_via' => $receivedVia,
-                'remote_activity_uri' => $activityUri,
+                'remote_activity_uri' => $receiptUri,
                 'activity_type' => $activity['type'],
                 'actor_uri' => $actorUri,
                 'payload' => $body,
@@ -224,6 +252,18 @@ final class InboxController extends Controller
         return response()->json(['status' => 'accepted'], 202);
     }
 
+    private function receiptUri(array $activity, string $actorUri): string
+    {
+        $id = $activity['id'];
+        // A rejected feature in Mastodon has no saved item ID to append to the activity URI.
+        if ($activity['type'] === 'Reject' && str_ends_with($id, '#rejects/feature_requests/')
+            && ($request = $this->objectId($activity)) !== null && CollectionFeatureSerializer::isRequestUri($request)) {
+            return $id.hash('sha256', $actorUri."\n".$request);
+        }
+
+        return $id;
+    }
+
     /**
      * Una self-Delete Actor ha object uguale all'identita' dichiarata, sia
      * nella forma URI sia nella forma Tombstone incorporata.
@@ -236,7 +276,7 @@ final class InboxController extends Controller
             return false;
         }
 
-        $objectId = $this->deleteObjectId($activity);
+        $objectId = $this->objectId($activity);
 
         return is_string($objectId)
             && ActivityPubUri::same($objectId, $actorUri);
@@ -245,7 +285,7 @@ final class InboxController extends Controller
     /**
      * @param  array<string, mixed>  $activity
      */
-    private function deleteObjectId(array $activity): ?string
+    private function objectId(array $activity): ?string
     {
         $object = $activity['object'] ?? null;
 

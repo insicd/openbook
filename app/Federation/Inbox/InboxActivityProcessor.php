@@ -13,6 +13,7 @@ use App\Application\Services\LocalCommunityIngester;
 use App\Application\Services\ReactionManager;
 use App\Application\Services\RelayHandshakeManager;
 use App\Application\Services\ReportManager;
+use App\Domain\Collections\Collection;
 use App\Domain\Comments\Comment;
 use App\Domain\Events\Event;
 use App\Domain\Events\EventAnnounce;
@@ -25,6 +26,7 @@ use App\Federation\Actors\RelayActorUrls;
 use App\Federation\Actors\RemoteAccountMoveHandler;
 use App\Federation\Actors\RemoteActorDeletionService;
 use App\Federation\Actors\RemoteActorResolver;
+use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Polls\LocalPollVoteIngester;
 use App\Federation\Resolution\ObjectResolver;
@@ -78,6 +80,7 @@ final class InboxActivityProcessor
         private readonly LocalCommunityIngester $communityIngester,
         private readonly LocalPollVoteIngester $pollVotes,
         private readonly ReportManager $reports,
+        private readonly CollectionFeatureFederation $collectionFeatures,
     ) {}
 
     public function process(InboxItem $item): string
@@ -115,6 +118,8 @@ final class InboxActivityProcessor
             'Move' => $this->accountMoves->handle($activity, $signer),
             'Flag' => $this->handleFlag($activity, $signer),
             'Follow' => $this->handleFollow($activity, $signer),
+            'FeatureRequest' => $this->collectionFeatures->receiveRequest($activity, $signer, $inboxTarget)
+                ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED,
             'Accept' => $this->handleAccept($activity, $signer),
             'Reject' => $this->handleReject($activity, $signer),
             'Undo' => $this->handleUndo($activity, $signer),
@@ -197,6 +202,14 @@ final class InboxActivityProcessor
     {
         $target = $this->objectId($activity['target'] ?? null);
         $signer->loadMissing('endpoints');
+        if ($target !== null && $target === $signer->endpoints?->featured_collections) {
+            Actor::query()->whereKey($signer->id)->toBase()->update(['featured_collections_fetched_at' => null]);
+
+            return InboxItem::STATUS_PROCESSED;
+        }
+        if ($target !== null && $this->invalidateProfileCollection($signer, $target)) {
+            return InboxItem::STATUS_PROCESSED;
+        }
         if ($target === null || $signer->endpoints?->featured !== $target) {
             return InboxItem::STATUS_IGNORED;
         }
@@ -204,6 +217,20 @@ final class InboxActivityProcessor
         $signer->forceFill(['featured_fetched_at' => null])->saveQuietly();
 
         return InboxItem::STATUS_PROCESSED;
+    }
+
+    private function invalidateProfileCollection(Actor $owner, string $uri): bool
+    {
+        $collection = Collection::query()->where('actor_id', $owner->id)->where('remote_uri', $uri)->first();
+        if ($collection === null) {
+            return false;
+        }
+        DB::transaction(function () use ($collection, $owner): void {
+            Actor::query()->whereKey($owner->id)->toBase()->update(['featured_collections_fetched_at' => null]);
+            Collection::query()->whereKey($collection->id)->toBase()->update(['refreshed_at' => null]);
+        });
+
+        return true;
     }
 
     /**
@@ -262,6 +289,10 @@ final class InboxActivityProcessor
      */
     private function handleAccept(array $activity, Actor $remoteTarget): string
     {
+        $featureResponse = $this->collectionFeatures->receiveResponse($activity, $remoteTarget, true);
+        if ($featureResponse !== null) {
+            return $featureResponse ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
+        }
         if ($this->relayHandshakes->receiveResponse($activity, $remoteTarget, true)) {
             return InboxItem::STATUS_PROCESSED;
         }
@@ -294,6 +325,10 @@ final class InboxActivityProcessor
      */
     private function handleReject(array $activity, Actor $remoteTarget): string
     {
+        $featureResponse = $this->collectionFeatures->receiveResponse($activity, $remoteTarget, false);
+        if ($featureResponse !== null) {
+            return $featureResponse ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
+        }
         if ($this->relayHandshakes->receiveResponse($activity, $remoteTarget, false)) {
             return InboxItem::STATUS_PROCESSED;
         }
@@ -936,10 +971,18 @@ final class InboxActivityProcessor
             return InboxItem::STATUS_IGNORED;
         }
 
+        if ($this->collectionFeatures->receiveRevocation($objectId, $actor)) {
+            return InboxItem::STATUS_PROCESSED;
+        }
+
         if ($this->normalizeUri($objectId) === $this->normalizeUri($actor->uri)) {
             return $this->remoteActorDeletion->delete($actor)
                 ? InboxItem::STATUS_PROCESSED
                 : InboxItem::STATUS_IGNORED;
+        }
+
+        if ($this->invalidateProfileCollection($actor, $objectId)) {
+            return InboxItem::STATUS_PROCESSED;
         }
 
         $event = $this->objects->resolveEvent($objectId);
@@ -1011,6 +1054,10 @@ final class InboxActivityProcessor
     private function handleUpdate(array $activity, Actor $signer, ?Actor $inboxTarget = null, bool $fromRelay = false, ?InboxItem $source = null): string
     {
         $rawObject = $activity['object'] ?? null;
+        if (is_string($rawObject) && $this->invalidateProfileCollection($signer, $rawObject)) {
+            return InboxItem::STATUS_PROCESSED;
+        }
+
         $object = is_string($rawObject)
             ? $this->noteDocumentFetcher->fetchDocument($rawObject, $inboxTarget)
             : $rawObject;
@@ -1020,6 +1067,13 @@ final class InboxActivityProcessor
         }
 
         $type = is_array($object) ? ($object['type'] ?? null) : null;
+
+        if (in_array('FeaturedCollection', (array) $type, true)) {
+            $uri = $this->objectId($object);
+
+            return $uri !== null && $this->invalidateProfileCollection($signer, $uri)
+                ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
+        }
 
         if (is_array($object) && RemotePostObject::isPostable($type)) {
             return $this->handleCreateOrUpdate($activity, $signer, $inboxTarget, $fromRelay, $source);

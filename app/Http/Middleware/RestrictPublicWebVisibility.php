@@ -13,13 +13,14 @@ use Symfony\Component\HttpFoundation\Response;
 final class RestrictPublicWebVisibility
 {
     private const PAGES = [
+        'profile.collections', 'collections.show',
         'home', 'posts.show', 'posts.likes', 'posts.announces', 'comments.show',
         'events.index', 'events.archive', 'events.show', 'event-comments.show',
         'profile.show', 'profile.redirect', 'profile.photos', 'profile.events', 'profile.followers', 'profile.following',
         'communities.index', 'communities.show', 'communities.members', 'hashtags.index', 'hashtags.show',
     ];
 
-    private const ACTIVITYPUB = ['posts.show', 'comments.show', 'events.show', 'event-comments.show', 'profile.show', 'profile.redirect', 'communities.show'];
+    private const ACTIVITYPUB = ['posts.show', 'comments.show', 'events.show', 'event-comments.show', 'profile.show', 'profile.redirect', 'communities.show', 'collections.show'];
 
     public function __construct(private readonly PublicWebVisibility $visibility) {}
 

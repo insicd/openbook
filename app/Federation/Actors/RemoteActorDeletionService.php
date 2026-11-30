@@ -3,6 +3,7 @@
 namespace App\Federation\Actors;
 
 use App\Application\Services\HashtagStats;
+use App\Domain\Collections\Collection;
 use App\Domain\Comments\Comment;
 use App\Domain\Events\EventComment;
 use App\Domain\Posts\Mention;
@@ -97,6 +98,7 @@ final class RemoteActorDeletionService
 
             $lockedActor->key()->delete();
             $lockedActor->endpoints()->delete();
+            Collection::query()->where('actor_id', $lockedActor->id)->whereNotNull('remote_uri')->delete();
 
             $tombstoneId = $lockedActor->id;
             $lockedActor->forceFill([
@@ -118,6 +120,7 @@ final class RemoteActorDeletionService
                 'followers_count' => null,
                 'following_count' => null,
                 'collections_fetched_at' => null,
+                'featured_collections_fetched_at' => null,
                 'deleted_at' => now(),
             ])->save();
 

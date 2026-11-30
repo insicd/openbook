@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {
@@ -90,6 +90,781 @@
           }
         },
         "parameters": []
+      }
+    },
+    "/persons/{personId}/collections": {
+      "parameters": [
+        {
+          "name": "personId",
+          "in": "path",
+          "required": true,
+          "description": "Identifier of the profile on this instance.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listPersonCollections",
+        "summary": "List a profile’s collections",
+        "description": "Returns collections by name, then by identifier. The owner sees public and private collections; other users see public collections. Remote results use data available from the origin. Access is checked before conditional responses.",
+        "tags": [
+          "Collections"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of results. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Collection"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation is unchanged.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          }
+        }
+      }
+    },
+    "/me/collections": {
+      "get": {
+        "operationId": "listMyCollections",
+        "summary": "List my collections",
+        "description": "Returns all of the authenticated user’s collections by name, then by identifier. With either item parameter, each row includes collectionContainsItem and collections that do not contain the item remain in the list. Use at most one item parameter. Access is checked before conditional responses.",
+        "tags": [
+          "Collections"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          },
+          {
+            "name": "postId",
+            "in": "query",
+            "required": false,
+            "description": "Include membership for a visible post.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "personId",
+            "in": "query",
+            "required": false,
+            "description": "Include membership for a profile.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of results. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Collection"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation is unchanged.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          }
+        }
+      }
+    },
+    "/collections": {
+      "post": {
+        "operationId": "createCollection",
+        "summary": "Create a collection",
+        "description": "Creates a collection owned by the authenticated user. A visible post or an eligible profile can be saved in the same operation.",
+        "tags": [
+          "Collections"
+        ],
+        "responses": {
+          "201": {
+            "description": "The collection was created.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              },
+              "Location": {
+                "description": "URL of the new collection.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Collection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCollection"
+              },
+              "example": {
+                "collectionName": "Reading list",
+                "collectionVisibility": "private"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CollectionId"
+        }
+      ],
+      "get": {
+        "operationId": "getCollection",
+        "summary": "Get a collection",
+        "description": "Returns a public collection or a private collection owned by the authenticated user. Access is checked before conditional responses.",
+        "tags": [
+          "Collections"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The collection.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Collection"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation is unchanged.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateCollection",
+        "summary": "Update a collection",
+        "description": "The owner can change the description and visibility of a local collection.",
+        "tags": [
+          "Collections"
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated collection.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Collection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCollection"
+              },
+              "example": {
+                "collectionDescription": "Posts to read later."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}/posts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CollectionId"
+        }
+      ],
+      "get": {
+        "operationId": "listCollectionPosts",
+        "summary": "List posts in a collection",
+        "description": "Returns visible saved posts in save order, newest first, or in curator order for a remote collection. For non-owners, only public posts that the author allows the curator to collect are included. Access is checked before conditional responses.",
+        "tags": [
+          "Collections"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of results. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Post"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation is unchanged.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}/persons": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CollectionId"
+        }
+      ],
+      "get": {
+        "operationId": "listCollectionPersons",
+        "summary": "List profiles in a collection",
+        "description": "Returns available saved profiles in save order, newest first, or in curator order for a remote collection. Each profile includes the authenticated user’s follow status. Access is checked before conditional responses.",
+        "tags": [
+          "Collections"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of results. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionPerson"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation is unchanged.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}/posts/{postId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CollectionId"
+        },
+        {
+          "name": "postId",
+          "in": "path",
+          "required": true,
+          "description": "Identifier of the post on this instance.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "saveCollectionPost",
+        "summary": "Save a post to a collection",
+        "description": "The owner saves the post to this local collection. Repeating this request leaves a single saved entry.",
+        "tags": [
+          "Collections"
+        ],
+        "responses": {
+          "204": {
+            "description": "The membership has the requested state.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeCollectionPost",
+        "summary": "Remove a post from a collection",
+        "description": "The owner removes the post from this local collection. Other collections are unaffected.",
+        "tags": [
+          "Collections"
+        ],
+        "responses": {
+          "204": {
+            "description": "The membership has the requested state.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/collections/{collectionId}/persons/{personId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CollectionId"
+        },
+        {
+          "name": "personId",
+          "in": "path",
+          "required": true,
+          "description": "Identifier of the profile on this instance.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "saveCollectionProfile",
+        "summary": "Save a profile to a collection",
+        "description": "The owner saves the profile to this local collection. Repeating this request leaves a single saved entry.",
+        "tags": [
+          "Collections"
+        ],
+        "responses": {
+          "204": {
+            "description": "The membership has the requested state.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeCollectionProfile",
+        "summary": "Remove a profile from a collection",
+        "description": "The owner removes the profile from this local collection. Other collections are unaffected.",
+        "tags": [
+          "Collections"
+        ],
+        "responses": {
+          "204": {
+            "description": "The membership has the requested state.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CollectionForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CollectionNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
       }
     },
     "/search": {
@@ -427,7 +1202,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         }
                       }
                     ]
@@ -2007,7 +2783,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         }
                       }
                     ]
@@ -4478,7 +5255,8 @@
                     "postMyInteractions": {
                       "postLiked": false,
                       "postAnnounced": false,
-                      "postDirectAnnounced": false
+                      "postDirectAnnounced": false,
+                      "postBookmarked": false
                     },
                     "postTimelineAt": "2026-10-26T10:00:00Z",
                     "postAnnounce": {
@@ -4880,7 +5658,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         }
                       }
                     ]
@@ -4913,7 +5692,8 @@
                         "postMyInteractions": {
                           "postLiked": false,
                           "postAnnounced": false,
-                          "postDirectAnnounced": false
+                          "postDirectAnnounced": false,
+                          "postBookmarked": false
                         },
                         "postTimelineAt": "2026-10-26T10:00:00Z",
                         "postAnnounce": {
@@ -5247,7 +6027,8 @@
                   "postMyInteractions": {
                     "postLiked": false,
                     "postAnnounced": false,
-                    "postDirectAnnounced": false
+                    "postDirectAnnounced": false,
+                    "postBookmarked": false
                   }
                 }
               }
@@ -5591,7 +6372,8 @@
                   "postMyInteractions": {
                     "postLiked": false,
                     "postAnnounced": false,
-                    "postDirectAnnounced": false
+                    "postDirectAnnounced": false,
+                    "postBookmarked": false
                   }
                 }
               }
@@ -5865,7 +6647,8 @@
                   "postMyInteractions": {
                     "postLiked": false,
                     "postAnnounced": false,
-                    "postDirectAnnounced": false
+                    "postDirectAnnounced": false,
+                    "postBookmarked": false
                   },
                   "postEditedAt": "2026-10-27T10:00:00Z"
                 }
@@ -9098,6 +9881,144 @@
   },
   "components": {
     "schemas": {
+      "Collection": {
+        "type": "object",
+        "required": [
+          "collectionId",
+          "collectionName",
+          "collectionDescription",
+          "collectionVisibility",
+          "collectionOwner"
+        ],
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionName": {
+            "type": "string"
+          },
+          "collectionDescription": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Description text, which may contain Markdown."
+          },
+          "collectionVisibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ]
+          },
+          "collectionOwner": {
+            "$ref": "#/components/schemas/PersonReference"
+          },
+          "collectionContainsItem": {
+            "type": "boolean",
+            "description": "Present in my collections when a post or profile is supplied. True if the collection already contains it."
+          }
+        },
+        "example": {
+          "collectionId": "01900000-0000-7000-8000-000000000001",
+          "collectionName": "Reading list",
+          "collectionDescription": "Posts to read later.",
+          "collectionVisibility": "private",
+          "collectionOwner": {
+            "personId": "01900000-0000-7000-8000-000000000002",
+            "personUsername": "alex",
+            "personDomain": "social.example",
+            "personName": "Alex Example"
+          }
+        }
+      },
+      "NewCollection": {
+        "type": "object",
+        "required": [
+          "collectionName",
+          "collectionVisibility"
+        ],
+        "additionalProperties": false,
+        "description": "Creation input. Supply at most one initial item.",
+        "properties": {
+          "collectionName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "collectionVisibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ]
+          },
+          "postId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Initial post to save."
+          },
+          "personId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Initial profile to save."
+          }
+        },
+        "dependentSchemas": {
+          "postId": {
+            "properties": {
+              "personId": false
+            }
+          }
+        }
+      },
+      "PatchCollection": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "collectionVisibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ]
+          },
+          "collectionDescription": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "Optional description text, which may contain Markdown. Null clears the description."
+          }
+        }
+      },
+      "CollectionPerson": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PersonReference"
+          },
+          {
+            "type": "object",
+            "required": [
+              "followStatus"
+            ],
+            "properties": {
+              "followStatus": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pending",
+                  "accepted"
+                ],
+                "description": "none: not followed and no request is pending. pending: awaiting acceptance. accepted: currently followed. Rejected or withdrawn requests return to none."
+              }
+            }
+          }
+        ]
+      },
       "Person": {
         "type": "object",
         "description": "A user-facing identity representing an individual, a software application, a feed or a group. Local and remote identities use the same representation. A group Person represents the community identity; the Community resource represents its space and features. Deleted identities are not returned as Person resources; requests for their details return HTTP 404.",
@@ -9694,7 +10615,8 @@
             "required": [
               "postLiked",
               "postAnnounced",
-              "postDirectAnnounced"
+              "postDirectAnnounced",
+              "postBookmarked"
             ],
             "properties": {
               "postLiked": {
@@ -9705,6 +10627,10 @@
               },
               "postDirectAnnounced": {
                 "type": "boolean"
+              },
+              "postBookmarked": {
+                "type": "boolean",
+                "description": "True when the authenticated user has saved the post in at least one of their collections."
               }
             }
           },
@@ -10333,6 +11259,84 @@
         }
       }
     },
+    "parameters": {
+      "CollectionId": {
+        "name": "collectionId",
+        "in": "path",
+        "required": true,
+        "description": "Identifier of the collection on this instance.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "CollectionAfter": {
+        "name": "after",
+        "in": "query",
+        "required": false,
+        "description": "ID of the last entry on the previous page. Omit on the first request. The reference entry must still be visible in this list.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "CollectionLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Maximum number of entries per page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "CollectionIfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "required": false,
+        "description": "Validator obtained from a previous response.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "headers": {
+      "RestNoStore": {
+        "description": "Storage is disabled for this response.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "no-store"
+      },
+      "CollectionETag": {
+        "description": "Validator for the authorized representation.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "CollectionCacheControl": {
+        "description": "Private storage with revalidation required.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "private, no-cache"
+      },
+      "CollectionVary": {
+        "description": "Request header that distinguishes representations.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "Authorization"
+      },
+      "CollectionNextLink": {
+        "description": "Link with relation next, when another page is available.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
     "securitySchemes": {
       "openBookOAuth": {
         "type": "oauth2",
@@ -10349,6 +11353,81 @@
       }
     },
     "responses": {
+      "CollectionForbidden": {
+        "description": "The account cannot access this operation or cannot modify this collection.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "CollectionNotFound": {
+        "description": "The specified collection, profile or post is unavailable.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "CollectionInvalidInput": {
+        "description": "One or more request fields or query parameters are invalid.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/QueryValidationProblemDetails"
+            }
+          }
+        }
+      },
+      "CollectionInvalidJson": {
+        "description": "The request body contains malformed JSON.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "CollectionUnsupportedMediaType": {
+        "description": "The request body must use a JSON content type.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
       "RestUnauthorized": {
         "description": "A Bearer token is missing, invalid, expired or revoked.",
         "headers": {

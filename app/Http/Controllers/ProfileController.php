@@ -5,19 +5,24 @@ namespace App\Http\Controllers;
 use App\Application\Queries\ActorActivityQuery;
 use App\Application\Queries\ActorEventsQuery;
 use App\Application\Queries\ActorMediaQuery;
+use App\Application\Queries\CollectionPagination;
 use App\Application\Queries\FeedCursor;
+use App\Application\Queries\FeedPage;
 use App\Application\Queries\FeedQuery;
 use App\Application\Queries\FollowListQuery;
+use App\Application\Services\CollectionManager;
 use App\Application\Services\FollowManager;
 use App\Application\Services\PublicWebVisibility;
 use App\Application\Services\QuotedActorResolver;
 use App\Domain\Accounts\User;
+use App\Domain\Collections\Collection;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorResolver;
 use App\Federation\Actors\LocalActorUrls;
 use App\Federation\Serialization\ActorSerializer;
+use App\Federation\Serialization\ProfileCollectionSerializer;
 use App\Http\Controllers\Concerns\RendersFollowLists;
 use App\Http\Support\ActivityPubNegotiation;
 use Illuminate\Contracts\View\View;
@@ -38,6 +43,7 @@ class ProfileController extends Controller
         private readonly FollowListQuery $followListQuery,
         private readonly LocalActorResolver $localActors,
         private readonly QuotedActorResolver $quotedActorResolver,
+        private readonly CollectionPagination $collectionPagination,
     ) {}
 
     /**
@@ -67,6 +73,28 @@ class ProfileController extends Controller
     public function activity(Request $request, string $username): View|RedirectResponse
     {
         return $this->renderPersonProfile($request, $username, 'activity');
+    }
+
+    public function collection(Request $request, string $collection): View|JsonResponse|RedirectResponse
+    {
+        if (ActivityPubNegotiation::wantsActivityPub($request)) {
+            $selected = Collection::query()->publicFederated()->with('actor.user')->findOrFail($collection);
+            abort_unless(ProfileCollectionSerializer::supportsOwner($selected->actor), 404);
+
+            return ActivityPubNegotiation::response(ProfileCollectionSerializer::serialize($selected));
+        }
+
+        $viewer = $request->user()?->actor;
+        $selected = Collection::query()->visibleTo($viewer)->findOrFail($collection);
+        $owner = $selected->actor;
+        abort_unless($selected->isAvailable() && $owner->isLocal() && app(PublicWebVisibility::class)->allowsActor($owner), 404);
+
+        return $this->renderPersonProfile($request, $owner->preferred_username, 'collections', $selected);
+    }
+
+    public function collections(Request $request, string $username): View|RedirectResponse
+    {
+        return $this->renderPersonProfile($request, $username, 'collections');
     }
 
     public function events(Request $request, string $username): View|RedirectResponse
@@ -121,9 +149,9 @@ class ProfileController extends Controller
         return redirect()->route('profile.show', $actor->preferred_username, 301);
     }
 
-    private function renderPersonProfile(Request $request, string $username, string $activeTab): View|JsonResponse|RedirectResponse
+    private function renderPersonProfile(Request $request, string $username, string $activeTab, ?Collection $collection = null): View|JsonResponse|RedirectResponse
     {
-        $actor = $this->localActors->findByUsernameForPublicProfile($username);
+        $actor = $collection?->actor ?? $this->localActors->findByUsernameForPublicProfile($username);
 
         abort_if($actor === null, 404);
 
@@ -181,10 +209,30 @@ class ProfileController extends Controller
         $media = null;
         $activity = null;
         $events = null;
+        $collections = null;
+        $collectedActors = null;
         $eventsArchive = $request->boolean('archivio');
 
         if ($profileSuspended) {
             // Nessun contenuto sotto le tab: il profilo resta solo l'avviso.
+        } elseif ($activeTab === 'collections') {
+            abort_unless(Collection::supportsOwner($actor), 404);
+            if ($collection !== null) {
+                $visibility = app(PublicWebVisibility::class);
+                $localOnly = $visibility->localOnly($viewerActor);
+                $collectedActors = app(CollectionManager::class)->actorsFor($collection, $viewerActor, $localOnly);
+                $query = $collection->postsFor($viewerActor)->with(Post::CARD_RELATIONS);
+                if ($localOnly) {
+                    $visibility->constrainContent($query->getQuery());
+                }
+                $page = $this->collectionPagination->members($collection, $query, $request->query('after'), 20);
+                abort_if($page === null, 422);
+                $posts = new FeedPage($page->items, $page->nextUrl($request->url()));
+            } else {
+                $query = Collection::query()->orderedForOwner($actor)->visibleTo($viewerActor);
+                $collections = $this->collectionPagination->collections($query, $request->query('after'), 20);
+                abort_if($collections === null, 422);
+            }
         } elseif ($activeTab === 'photos') {
             $media = $this->mediaQuery->forActor($user->actor, $viewerActor);
         } elseif ($activeTab === 'activity') {
@@ -198,6 +246,9 @@ class ProfileController extends Controller
                 FeedCursor::fromRequest($request),
                 localOnly: app(PublicWebVisibility::class)->localOnly($viewerActor),
             );
+        }
+
+        if ($posts !== null) {
             Post::annotateViewerState($posts->getCollection(), $viewerActor);
         }
 
@@ -209,6 +260,9 @@ class ProfileController extends Controller
             'media' => $media,
             'activity' => $activity,
             'events' => $events,
+            'collections' => $collections,
+            'collection' => $collection,
+            'collectedActors' => $collectedActors,
             'eventsArchive' => $eventsArchive,
             'followersCount' => $followersCount,
             'followingCount' => $followingCount,

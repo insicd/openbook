@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Rest\V1\CollectionController;
 use App\Http\Controllers\Rest\V1\FollowRequestController;
 use App\Http\Controllers\Rest\V1\HashtagPostController;
 use App\Http\Controllers\Rest\V1\InstanceController;
@@ -34,6 +35,18 @@ Route::delete('/persons/{personId}/follow', [PersonFollowController::class, 'des
 Route::get('/persons/{personId}/posts', [PersonPostController::class, 'index'])->name('rest.v1.persons.posts');
 Route::get('/persons/{personId}/followers', [PersonController::class, 'followers'])->name('rest.v1.persons.followers');
 Route::get('/persons/{personId}/following', [PersonController::class, 'following'])->name('rest.v1.persons.following');
+
+Route::get('/persons/{personId}/collections', [CollectionController::class, 'index'])->name('rest.v1.persons.collections');
+Route::get('/me/collections', [CollectionController::class, 'mine'])->name('rest.v1.me.collections');
+Route::post('/collections', [CollectionController::class, 'store'])->name('rest.v1.collections.store');
+Route::get('/collections/{collectionId}', [CollectionController::class, 'show'])->name('rest.v1.collections.show');
+Route::patch('/collections/{collectionId}', [CollectionController::class, 'update'])->name('rest.v1.collections.update');
+Route::get('/collections/{collectionId}/posts', [CollectionController::class, 'posts'])->name('rest.v1.collections.posts');
+Route::get('/collections/{collectionId}/persons', [CollectionController::class, 'persons'])->name('rest.v1.collections.persons');
+Route::put('/collections/{collectionId}/posts/{postId}', [CollectionController::class, 'save'])->name('rest.v1.collections.posts.store');
+Route::delete('/collections/{collectionId}/posts/{postId}', [CollectionController::class, 'remove'])->name('rest.v1.collections.posts.destroy');
+Route::put('/collections/{collectionId}/persons/{personId}', [CollectionController::class, 'save'])->name('rest.v1.collections.persons.store');
+Route::delete('/collections/{collectionId}/persons/{personId}', [CollectionController::class, 'remove'])->name('rest.v1.collections.persons.destroy');
 
 Route::put('/posts/{postId}/announce', [PostAnnounceController::class, 'store'])->name('rest.v1.posts.announce');
 Route::delete('/posts/{postId}/announce', [PostAnnounceController::class, 'destroy'])->name('rest.v1.posts.unannounce');

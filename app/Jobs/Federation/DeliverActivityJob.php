@@ -6,9 +6,11 @@ use App\Application\Services\DomainBlockManager;
 use App\Domain\Federation\Relay;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
+use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Polls\PollResultsDeliveryGuard;
 use App\Federation\Polls\PollVoteDeliveryGuard;
+use App\Federation\Serialization\CollectionFeatureSerializer;
 use App\Infrastructure\Security\Http\SafeHttpClient;
 use App\Infrastructure\Security\Http\SsrfViolationException;
 use App\Infrastructure\Security\HttpSignatureSigner;
@@ -110,6 +112,19 @@ final class DeliverActivityJob implements ShouldQueue
             return;
         }
 
+        $activity = $this->activity;
+        $activityType = $activity['type'] ?? null;
+        if (($activityType === 'FeatureRequest' || (in_array($activityType, ['Add', 'Remove', 'Update'], true)
+            && str_contains($activity['id'] ?? '', CollectionFeatureSerializer::CHANGE_PATH)))) {
+            $activity = app(CollectionFeatureFederation::class)->prepareDelivery($activity, $actor);
+            if ($activity === null) {
+                return;
+            }
+            if ($activity !== $this->activity) {
+                $activity = app(ActivityDelivery::class)->signedActivity($actor, $activity);
+            }
+        }
+
         // Older queued jobs predate this optional property.
         if (($this->pollVoteChoiceId ?? null) !== null
             && ! app(PollVoteDeliveryGuard::class)->allows($this->pollVoteChoiceId, $actor, $this->inboxUrl)) {
@@ -135,8 +150,9 @@ final class DeliverActivityJob implements ShouldQueue
             return;
         }
 
-        $activity = ($this->pollResultsDelivery ?? false)
-            ? app(ActivityDelivery::class)->signedActivity($actor, $this->activity) : $this->activity;
+        if ($this->pollResultsDelivery ?? false) {
+            $activity = app(ActivityDelivery::class)->signedActivity($actor, $activity);
+        }
         $body = json_encode($activity, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         $headers = (new HttpSignatureSigner)->authorizationHeaders(

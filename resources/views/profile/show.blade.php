@@ -6,16 +6,23 @@
     $isOwnProfile = auth()->check() && auth()->id() === $profileUser->id;
 @endphp
 
-@section('title', $displayName.' ('.$handle.') - '.config('app.name'))
+@section('title', (isset($collection) ? $collection->name.' - ' : '').$displayName.' ('.$handle.') - '.config('app.name'))
 
 @section('content')
-    <article class="ob-card" style="padding:0;overflow:hidden">
+    <article class="ob-card ob-profile-card">
         <div class="ob-profile-cover" @if ($profileUser->profile?->coverUrl()) style="background-image:url('{{ $profileUser->profile->coverUrl() }}');background-size:cover;background-position:center" @endif></div>
         <div class="ob-profile-header">
             <x-profile-avatar :src="$profileUser->profile?->avatarUrl()" :name="$displayName" />
 
             <h1 class="ob-profile-name">{{ $displayName }}</h1>
-            <p class="ob-profile-handle">{{ $handle }}</p>
+            <div class="ob-profile-meta">
+                <p class="ob-profile-handle">{{ $handle }}</p>
+                @unless ($profileSuspended ?? false)
+                    <p class="ob-field__help ob-profile-joined">
+                        {{ __('openbook.profile.joined_on', ['date' => app(\App\Support\UserDate::class)->format($profileUser->created_at, 'd F Y')]) }}
+                    </p>
+                @endunless
+            </div>
 
             @if ($profileSuspended ?? false)
                 <div class="ob-alert ob-alert--error" style="margin-top:1rem" role="status">
@@ -32,11 +39,11 @@
                 <span class="ob-badge">{{ __('openbook.profile.protected') }}</span>
             @endif
 
-            @if ($profileUser->profile?->bio)
+            @if (($activeTab ?? 'posts') === 'posts' && $profileUser->profile?->bio)
                 <div class="ob-profile-bio">{{ \App\Domain\Posts\PostBodyRenderer::render($profileUser->profile->bio) }}</div>
             @endif
 
-            @if (! empty($profileUser->profile?->links))
+            @if (($activeTab ?? 'posts') === 'posts' && ! empty($profileUser->profile?->links))
                 <dl class="ob-profile-fields" aria-label="{{ __('openbook.profile.additional_fields') }}">
                     @foreach ($profileUser->profile->links as $field)
                         @php $value = \App\Domain\Profiles\ProfileFields::value($field); @endphp
@@ -99,6 +106,7 @@
                 @else
                     @auth
                         <div class="ob-profile-toolbar__actions">
+                            <a href="{{ route('settings.edit') }}" class="ob-btn ob-btn--ghost ob-btn--small">{{ __('openbook.settings.edit_profile') }}</a>
                             @include('profile._actions_menu', [
                                 'actor' => $profileUser->actor,
                                 'autoAnnounce' => false,
@@ -109,20 +117,11 @@
                 @endunless
             </div>
 
-            @if ($isOwnProfile)
-                <div style="margin-top:1rem">
-                    <a href="{{ route('settings.edit') }}" class="ob-btn ob-btn--ghost">{{ __('openbook.settings.edit_profile') }}</a>
-                </div>
-            @endif
-
-            <p class="ob-field__help" style="margin-top:1rem">
-                {{ __('openbook.profile.joined_on', ['date' => app(\App\Support\UserDate::class)->format($profileUser->created_at, 'd F Y')]) }}
-            </p>
-
             @include('profile._tabs', [
                 'activeTab' => $activeTab ?? 'posts',
                 'postsUrl' => route('profile.show', $profileUser->username),
                 'activityUrl' => route('profile.activity', $profileUser->username),
+                'collectionsUrl' => route('profile.collections', $profileUser->username),
                 'photosUrl' => route('profile.photos', $profileUser->username),
                 'eventsUrl' => route('profile.events', $profileUser->username),
             ])
@@ -161,6 +160,12 @@
 
     @if (($activeTab ?? 'posts') === 'photos')
         @include('profile._photo_grid', ['media' => $media])
+    @elseif (($activeTab ?? 'posts') === 'collections')
+        @if (isset($collection))
+            @include('collections._detail')
+        @else
+            @include('collections._list')
+        @endif
     @elseif (($activeTab ?? 'posts') === 'events')
         @include('profile._events', [
             'events' => $events,

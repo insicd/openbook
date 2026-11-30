@@ -3,6 +3,7 @@
 namespace App\Federation\Actors;
 
 use App\Application\Services\DomainBlockManager;
+use App\Domain\Collections\Collection;
 use App\Federation\Fetch\FederationFetchSigner;
 use App\Federation\Inbox\RemoteCustomEmoji;
 use App\Federation\Inbox\RemoteProfileFields;
@@ -677,6 +678,7 @@ final class RemoteActorResolver
                 'name' => isset($document['name']) ? (string) $document['name'] : null,
                 'summary' => isset($document['summary']) ? (string) $document['summary'] : null,
                 'links' => RemoteProfileFields::extract($document),
+                'can_collect' => $this->collectPolicy($document),
                 'also_known_as' => $this->documentAliases($document),
                 'custom_emojis' => RemoteCustomEmoji::extract($document) ?: null,
                 'icon_url' => $this->extractImageUrl($document['icon'] ?? null),
@@ -724,6 +726,15 @@ final class RemoteActorResolver
             if ($actor->endpoints?->featured !== $featured) {
                 $actor->forceFill(['featured_post_ids' => null, 'featured_fetched_at' => null])->saveQuietly();
             }
+            $featuredCollections = $this->actorCollectionUrl($document, 'featuredCollections');
+            if ($actor->endpoints?->featured_collections !== $featuredCollections) {
+                $actor->forceFill(['featured_collections_fetched_at' => $featuredCollections === null ? now() : null])->saveQuietly();
+                if ($featuredCollections === null) {
+                    Collection::query()->where('actor_id', $actor->id)->whereNotNull('remote_uri')->delete();
+                }
+            } elseif ($featuredCollections === null && $actor->featured_collections_fetched_at === null) {
+                $actor->forceFill(['featured_collections_fetched_at' => now()])->saveQuietly();
+            }
 
             ActorEndpoint::query()->updateOrCreate(
                 ['actor_id' => $actor->id],
@@ -732,6 +743,7 @@ final class RemoteActorResolver
                     'outbox' => isset($document['outbox']) ? (string) $document['outbox'] : null,
                     'events' => $this->actorCollectionUrl($document, 'events'),
                     'featured' => $featured,
+                    'featured_collections' => $featuredCollections,
                     'followers' => isset($document['followers']) ? (string) $document['followers'] : null,
                     'following' => isset($document['following']) ? (string) $document['following'] : null,
                     'shared_inbox' => isset($document['endpoints']['sharedInbox']) ? (string) $document['endpoints']['sharedInbox'] : null,
@@ -793,6 +805,28 @@ final class RemoteActorResolver
     }
 
     /** @param array<string, mixed> $document */
+    private function collectPolicy(array $document): ?string
+    {
+        $policy = $document['interactionPolicy']['canCollect'] ?? null;
+        if ($policy === null) {
+            return null;
+        }
+        if (is_bool($policy)) {
+            return $policy ? 'everyone' : 'nobody';
+        }
+        $approved = is_array($policy) ? ($policy['automaticApproval'] ?? []) : [];
+        $approved = is_array($approved) && array_is_list($approved) ? $approved : [$approved];
+        $approvedUris = array_map(fn ($value) => is_array($value) ? ($value['id'] ?? null) : $value, $approved);
+        foreach ($approvedUris as $uri) {
+            if (in_array($uri, ['https://www.w3.org/ns/activitystreams#Public', 'as:Public', 'Public'], true)) {
+                return 'everyone';
+            }
+        }
+        $followers = $this->actorCollectionUrl($document, 'followers');
+
+        return $followers !== null && in_array($followers, $approvedUris, true) ? 'followers' : 'nobody';
+    }
+
     private function actorCollectionUrl(array $document, string $name): ?string
     {
         $value = $document[$name] ?? $document['http://joinmastodon.org/ns#'.$name] ?? ($document['endpoints'][$name] ?? null);

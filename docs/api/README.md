@@ -14,7 +14,7 @@ Mastodon API nor an ActivityPub representation. Deployment preparation is descri
 
 ## Supported operations
 
-Entities cover Instance, Me, Person, PersonReference, Follow, Post and Comment.
+Entities cover Instance, Me, Person, PersonReference, Follow, Post, Comment and Collection.
 NewPost and PatchPost define post inputs; PatchFollowRequest accepts incoming
 requests. Media and Location are already embedded in Post, without standalone
 upload or management endpoints.
@@ -30,6 +30,11 @@ upload or management endpoints.
 | Person | `GET /rest/v1/persons/{personId}/followers` | List a person's followers |
 | Person | `GET /rest/v1/persons/{personId}/following` | List a person's following |
 | Person | `GET /rest/v1/persons/{personId}/posts` | List a person's posts and announces |
+| Collection | `GET /rest/v1/persons/{personId}/collections` | List a profile's visible collections |
+| Collection | `GET /rest/v1/me/collections` | List my collections and check item membership |
+| Collection | `GET /rest/v1/collections/{collectionId}`, `GET …/posts`, `GET …/persons` | Read a collection and its contents |
+| Collection | `POST /rest/v1/collections`, `PATCH /rest/v1/collections/{collectionId}` | Create a collection or change its description and visibility |
+| Collection | `PUT` / `DELETE …/posts/{postId}` and `…/persons/{personId}` | Add or remove an item |
 | Follow | `GET /rest/v1/me/follow-requests` | List incoming pending follow requests |
 | Follow | `PATCH /rest/v1/me/follow-requests/{personId}` | Accept an incoming pending follow request |
 | Follow | `DELETE /rest/v1/me/follow-requests/{personId}` | Reject an incoming pending follow request |
@@ -125,12 +130,33 @@ follows the personal home feed. Optional `postAnnounce` is the context selected
 by the feed, not an arbitrary announce. Details, World and /me/posts do not
 invent it. `postMyInteractions.postDirectAnnounced` is the viewer's manual
 announce state; `postAnnounced` also includes implicit quote shares.
+`postMyInteractions.postBookmarked` is true when the authenticated user has
+saved the post in at least one of their collections.
 
 Person detail refreshes remote metadata/counts using existing cache policy;
 the person's post collection imports content when its TTL expires. Post detail
 uses the website's remote refresh behavior. Remote failures retain cached data
 when still accessible. Authorization is checked again after refresh. Person
 lists and incoming requests do not fetch remote documents.
+
+## Collections
+
+The owner sees their public and private collections. Other users see public
+collections, including available remote collections. A collection's post list
+respects the original post's visibility and the author's collection settings.
+The separate profile list uses `PersonReference` with `followStatus`.
+
+To fill a save menu, call `GET /rest/v1/me/collections?postId=…` or use
+`personId` when saving a profile. Each of your collections has a
+`collectionContainsItem` flag for the selected item. Follow the `Link` header
+for the next page. Collection lists accept `limit` (default 20, maximum 100)
+and `after`, the ID of the last returned entry. Omit `after` on the first
+request. If the reference entry is unavailable in the list, the response is `422`.
+
+`POST /rest/v1/collections` accepts an optional `postId` or `personId` to save
+the first item together with the new collection. The resulting `201` includes
+the collection and its `Location`. Item `PUT` and `DELETE` requests set or
+clear membership in the specified collection and return `204`.
 
 ## Search
 

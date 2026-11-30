@@ -47,7 +47,6 @@ final class ProcessInboxActivityJob implements ShouldQueue
             $status = $processor->process($item);
         } catch (Throwable $exception) {
             $item->update([
-                'status' => InboxItem::STATUS_FAILED,
                 'error' => mb_substr($exception->getMessage(), 0, 500),
             ]);
 
@@ -63,6 +62,11 @@ final class ProcessInboxActivityJob implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        InboxItem::query()->whereKey($this->inboxItemId)->where('status', InboxItem::STATUS_PENDING)->update([
+            'status' => InboxItem::STATUS_FAILED,
+            'error' => $exception === null ? null : mb_substr($exception->getMessage(), 0, 500),
+        ]);
+
         Log::channel('single')->warning('federation.inbox_processing_failed', [
             'inbox_item_id' => $this->inboxItemId,
             'error' => $exception?->getMessage(),

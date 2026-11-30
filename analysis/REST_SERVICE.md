@@ -47,6 +47,10 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Person | `GET /rest/v1/persons/{personId}/followers` | Follower del profilo |
 | Person | `GET /rest/v1/persons/{personId}/following` | Persone seguite |
 | Person | `GET /rest/v1/persons/{personId}/posts` | Post e rilanci del profilo |
+| Collection | `GET /rest/v1/persons/{personId}/collections`, `GET /rest/v1/me/collections` | Collezioni del profilo e selettore personale |
+| Collection | `GET /rest/v1/collections/{collectionId}`, `GET …/posts`, `GET …/persons` | Dettaglio e contenuti |
+| Collection | `POST /rest/v1/collections`, `PATCH /rest/v1/collections/{collectionId}` | Creazione e modifica di visibilità e descrizione |
+| Collection | `PUT` / `DELETE …/posts/{postId}` e `…/persons/{personId}` | Salvataggio e rimozione delle voci |
 | Follow | `GET /rest/v1/me/follow-requests` | Richiedenti in attesa |
 | Follow | `PATCH /rest/v1/me/follow-requests/{personId}` | Accettazione della richiesta |
 | Follow | `DELETE /rest/v1/me/follow-requests/{personId}` | Rifiuto della richiesta |
@@ -186,6 +190,7 @@ Rappresentazione di lettura comune a feed, dettaglio e ownership. postAnnounce �
 | `postMyInteractions.postLiked` | boolean | Sì | No | Mi piace dell'utente corrente. Calcolato con il flusso Web esistente; false se non presente. |
 | `postMyInteractions.postAnnounced` | boolean | Sì | No | Presenza di una condivisione attribuita all'utente corrente, anche automatica. |
 | `postMyInteractions.postDirectAnnounced` | boolean | Sì | No | Condivisione manuale tramite Condividi, distinta da quelle automatiche collegate per esempio alle citazioni. Non indica una condivisione privata. |
+| `postMyInteractions.postBookmarked` | boolean | Sì | No | Il post è salvato in almeno una collezione dell’utente autenticato. Riusa lo stato del segnalibro calcolato per il sito. |
 | `postTimelineAt` | string; date-time | No | No | Data di ordinamento: rilancio selezionato oppure pubblicazione originale; nei Group sempre pubblicazione. Assente in Mondo e nei dettagli. |
 | `postAnnounce` | object | No | No | Contesto del rilancio selezionato dal feed, facoltativo per entrambi gli engine; omesso se il contesto non esiste. Nella timeline è l’ultimo rilancio pertinente. |
 | `postAnnounce.announceAuthor` | PersonReference | Sì | No | Autore del rilancio, anche gruppo o autore originale del post. |
@@ -566,3 +571,44 @@ della relazione per verificare l'ancora. L'ordinamento usa `filesort` nei
 piani osservati. Le due pagine dei due tag non hanno restituito duplicati.
 Le raccolte REST caricano le relazioni usate da `PostResource`, incluse quelle
 necessarie per gli avvisi sui contenuti e le anteprime degli allegati.
+
+## 13. Collezioni
+
+La risorsa `Collection` espone nome, descrizione, visibilità e proprietario.
+L'elenco sul profilo include solo le raccolte visibili al viewer, mentre
+`/me/collections` serve anche al selettore di salvataggio. Con `postId` o
+`personId` ogni riga indica se l'elemento è già presente, mantenendo
+nell'elenco anche le collezioni che non lo contengono.
+
+I contenuti hanno due liste indipendenti, `posts` con la rappresentazione
+`Post` e `persons` con `PersonReference` e lo stato del follow. Si mantiene
+l'ordine Web, alfabetico per le collezioni, di salvataggio per i contenuti
+locali e del curatore per quelli remoti. Le liste REST accettano `after`
+con l'ID dell'ultima voce e mantengono `Link` per la pagina successiva.
+Il server cerca l'ancora nella lista visibile e risponde `422` se manca.
+Anche le liste Web paginate delle collezioni generano il link con `after`
+e condividono la stessa query.
+
+Per nuove liste e migrazioni di liste esistenti, Web e REST avanzano a
+partire dall'ultima voce, con ordinamento deterministico e ID come
+spareggio. La prima richiesta omette `after`. Il server costruisce sempre
+l'URL successivo, in `Link` via REST e nel link di navigazione sul Web.
+Se l'ordinamento richiede valori aggiuntivi, li fornisce il server nel link,
+come `afterAt` nelle timeline REST. Le migrazioni delle altre liste
+seguono questo criterio mantenendo i contratti dei client già in uso.
+
+L'API riusa `CollectionManager`, gli scope del modello e il refresh remoto.
+La creazione può includere un primo elemento nella stessa transazione.
+`PUT` e `DELETE` agiscono sulla presenza della singola voce. Il servizio
+condiviso applica ownership, visibilità e aggiornamenti federati. Le letture
+ricontrollano l'accesso dopo il refresh remoto e prima di rispondere `304`.
+Web e REST condividono la validazione dei metadati e la rilettura del
+dettaglio remoto. Le pagine REST dei profili salvati applicano i filtri Web
+in lotti e si fermano dopo aver trovato le voci necessarie.
+
+L'EXPLAIN della seconda pagina REST su MySQL locale usa l'indice per
+proprietario e nome per gli elenchi, la chiave primaria delle relazioni
+per le spunte e gli indici di ordinamento esistenti per post e profili.
+Questi ultimi partono dalla data di salvataggio per le collezioni locali
+e dalla posizione per quelle remote. La lettura dell'ancora usa le chiavi
+primarie e applica gli stessi filtri della pagina.

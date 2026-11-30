@@ -14,7 +14,7 @@ Non è un’API Mastodon né una rappresentazione ActivityPub. La preparazione o
 
 ## Funzionalità disponibili
 
-Sono rappresentate Instance, Me, Person, PersonReference, Follow, Post e Comment.
+Sono rappresentate Instance, Me, Person, PersonReference, Follow, Post, Comment e Collection.
 NewPost e PatchPost descrivono gli input dei post; PatchFollowRequest accetta
 le richieste ricevute. Media e Location sono oggetti già incorporati nei Post,
 senza endpoint autonomi di upload o gestione.
@@ -30,6 +30,11 @@ senza endpoint autonomi di upload o gestione.
 | Person | `GET /rest/v1/persons/{personId}/followers` | Follower del profilo |
 | Person | `GET /rest/v1/persons/{personId}/following` | Persone seguite |
 | Person | `GET /rest/v1/persons/{personId}/posts` | Post e rilanci del profilo |
+| Collection | `GET /rest/v1/persons/{personId}/collections` | Collezioni visibili del profilo |
+| Collection | `GET /rest/v1/me/collections` | Proprie collezioni e presenza di una voce |
+| Collection | `GET /rest/v1/collections/{collectionId}`, `GET …/posts`, `GET …/persons` | Dettaglio e contenuti |
+| Collection | `POST /rest/v1/collections`, `PATCH /rest/v1/collections/{collectionId}` | Creazione e modifica di descrizione e visibilità |
+| Collection | `PUT` / `DELETE …/posts/{postId}` e `…/persons/{personId}` | Salvataggio e rimozione di una voce |
 | Follow | `GET /rest/v1/me/follow-requests` | Richiedenti in attesa |
 | Follow | `PATCH /rest/v1/me/follow-requests/{personId}` | Accettazione della richiesta |
 | Follow | `DELETE /rest/v1/me/follow-requests/{personId}` | Rifiuto della richiesta |
@@ -126,12 +131,35 @@ la home personale. `postAnnounce` è il contesto di un rilancio selezionato dal
 feed e può essere assente. Non viene inventato per dettagli, World o /me/posts.
 `postMyInteractions.postDirectAnnounced` indica invece il proprio rilancio
 manuale; `postAnnounced` comprende anche le condivisioni implicite delle citazioni.
+`postMyInteractions.postBookmarked` vale true quando il post è salvato in
+almeno una collezione dell’utente autenticato.
 
 Il dettaglio Person aggiorna metadati e conteggi remoti secondo le cache
 esistenti; il suo elenco post importa i contenuti quando scade il TTL.
 Il dettaglio Post usa l’aggiornamento remoto del Web. Gli errori remoti
 conservano i dati in cache quando ancora accessibili. Le autorizzazioni sono
 ricontrollate dopo i refresh. Le liste di persone/richieste non avviano fetch.
+
+## Collezioni
+
+Il proprietario vede le proprie collezioni pubbliche e private. Gli altri
+vedono quelle pubbliche, comprese le collezioni remote disponibili. L’elenco
+dei post rispetta la visibilità del post originale e le preferenze di
+raccolta dell’autore. L’elenco dei profili usa `PersonReference` con
+`followStatus`.
+
+Per popolare il menu di salvataggio, usa `GET /rest/v1/me/collections?postId=…`
+oppure `personId` per un profilo. Ogni collezione dell’utente ha il campo
+`collectionContainsItem` per indicare se contiene già l’elemento. Segui
+l’header `Link` per la pagina successiva. Le liste accettano `limit`
+(predefinito 20, massimo 100) e `after`, l’ID dell’ultima voce ricevuta.
+Ometti `after` alla prima richiesta. Se la voce indicata non è più
+disponibile nella lista, la risposta è `422`.
+
+`POST /rest/v1/collections` accetta `postId` oppure `personId` per salvare
+il primo elemento insieme alla nuova collezione. La risposta `201`
+contiene la collezione e il suo `Location`. `PUT` e `DELETE` sulla voce
+la aggiungono o la rimuovono dalla collezione indicata e rispondono `204`.
 
 ## Ricerca
 

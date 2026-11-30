@@ -77,7 +77,7 @@
         <section class="ob-welcome__section" aria-labelledby="ob-welcome-remote">
             <h3 id="ob-welcome-remote" class="ob-welcome__section-title">{{ __('openbook.feed.welcome_remote') }}</h3>
             @foreach ($welcomeKit['remote'] as $rowActor)
-                @include('world._suggestion', ['rowActor' => $rowActor])
+                @include('profile._suggestion', ['rowActor' => $rowActor])
             @endforeach
         </section>
     @endif

@@ -30,7 +30,7 @@
     <div class="ob-card ob-side-widget">
         <h2 class="ob-side-widget__title">{{ __('openbook.sidebar.people_to_follow') }}</h2>
         @foreach ($suggestedActors as $actor)
-            @include('world._suggestion', ['rowActor' => $actor])
+            @include('profile._suggestion', ['rowActor' => $actor])
         @endforeach
     </div>
 @endif

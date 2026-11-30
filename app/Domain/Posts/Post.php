@@ -3,6 +3,7 @@
 namespace App\Domain\Posts;
 
 use App\Application\Queries\FeedQuery;
+use App\Domain\Collections\Collection;
 use App\Domain\Communities\Community;
 use App\Domain\Events\Event;
 use App\Domain\Locations\PostLocation;
@@ -10,6 +11,7 @@ use App\Domain\Messaging\Conversation;
 use App\Domain\Polls\Poll;
 use App\Domain\Reactions\Announce;
 use App\Domain\Reactions\Like;
+use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\Media;
 use Illuminate\Database\Eloquent\Builder;
@@ -325,6 +327,33 @@ class Post extends Model
         return $this->scopeVisibleToActorId($query, $viewer?->id);
     }
 
+    /** @param Builder<Post> $query */
+    public function scopeAvailableInCollections(Builder $query, ?Actor $viewer): Builder
+    {
+        return $query->where('posts.status', self::STATUS_PUBLISHED)->excludingPrivateMessages()->visibleTo($viewer);
+    }
+
+    /** @param Builder<Post> $query */
+    public function scopePubliclyCollectableBy(Builder $query, string|Expression $curatorId, ?string $remoteAuthority = null): Builder
+    {
+        return $query->where('posts.visibility', self::VISIBILITY_PUBLIC)
+            ->whereHas('actor', function (Builder $author) use ($curatorId, $remoteAuthority): void {
+                $author->where(function (Builder $policy) use ($curatorId, $remoteAuthority): void {
+                    $policy->whereNull('can_collect')->orWhere('can_collect', 'everyone')
+                        ->orWhere(function (Builder $followers) use ($curatorId, $remoteAuthority): void {
+                            $followers->where('can_collect', 'followers')->where(function (Builder $eligible) use ($curatorId, $remoteAuthority): void {
+                                $eligible->whereIn('actors.id', Follow::query()->select('following_id')
+                                    ->where('follower_id', $curatorId)->where('status', Follow::STATUS_ACCEPTED));
+                                if ($remoteAuthority !== null) {
+                                    // The author's own server can apply this policy even when its follow graph isn't cached here.
+                                    $eligible->orWhere(fn (Builder $remote) => $remote->where('actors.is_local', false)->where('actors.domain', $remoteAuthority));
+                                }
+                            });
+                        });
+                });
+            });
+    }
+
     /**
      * Also accepts a correlated actor ID for maintenance queries, using the
      * same visibility rules as the user-facing feed.
@@ -394,12 +423,11 @@ class Post extends Model
     }
 
     /**
-     * Annota una collezione di post con lo stato "mi piace/condiviso da chi
-     * sta guardando", con due sole query aggiuntive indipendentemente dal
+     * Annota una collezione di post con lo stato "mi piace/condiviso/salvato da chi
+     * sta guardando", con query aggiuntive indipendenti dal
      * numero di post (evita l'N+1 nel rendering del feed). Gli attributi
      * "liked_by_viewer" e "announced_by_viewer" / "direct_announced_by_viewer"
-     * non corrispondono a colonne reali: vivono solo in memoria per la
-     * durata della richiesta.
+     * e "collected_by_viewer" sono calcolati per la durata della richiesta.
      *
      * @param  iterable<int, Post>  $posts
      */
@@ -418,6 +446,7 @@ class Post extends Model
 
         if ($viewer === null || $posts->isEmpty()) {
             foreach ($posts as $post) {
+                $post->setAttribute('collected_by_viewer', false);
                 $post->setAttribute('liked_by_viewer', false);
                 $post->setAttribute('announced_by_viewer', false);
                 $post->setAttribute('direct_announced_by_viewer', false);
@@ -435,23 +464,22 @@ class Post extends Model
             ->pluck('likeable_id')
             ->all();
 
-        $announcedIds = Announce::query()
+        $announces = Announce::query()
             ->where('actor_id', $viewer->id)
             ->whereIn('post_id', $postIds)
-            ->pluck('post_id')
-            ->all();
+            ->pluck('is_direct', 'post_id');
 
-        $directAnnouncedIds = Announce::query()
-            ->where('actor_id', $viewer->id)
-            ->where('is_direct', true)
-            ->whereIn('post_id', $postIds)
-            ->pluck('post_id')
-            ->all();
+        $collectedIds = Collection::query()
+            ->join('collection_posts', 'collection_posts.collection_id', '=', 'collections.id')
+            ->where('collections.actor_id', $viewer->id)
+            ->whereIn('collection_posts.post_id', $postIds)
+            ->distinct()->pluck('collection_posts.post_id')->flip();
 
         foreach ($posts as $post) {
+            $post->setAttribute('collected_by_viewer', $collectedIds->has($post->id));
             $post->setAttribute('liked_by_viewer', in_array($post->id, $likedIds, true));
-            $post->setAttribute('announced_by_viewer', in_array($post->id, $announcedIds, true));
-            $post->setAttribute('direct_announced_by_viewer', in_array($post->id, $directAnnouncedIds, true));
+            $post->setAttribute('announced_by_viewer', $announces->has($post->id));
+            $post->setAttribute('direct_announced_by_viewer', (bool) $announces->get($post->id));
         }
     }
 

@@ -1815,6 +1815,10 @@ body.ob-css-preview #ob-compose-modal {
 
 /* Profile */
 
+.ob-profile-card {
+  padding: 0;
+}
+
 .ob-profile-cover {
   height: 180px;
   border-radius: var(--ob-radius) var(--ob-radius) 0 0;
@@ -1844,6 +1848,7 @@ body.ob-css-preview #ob-compose-modal {
 
 .ob-profile-name {
   margin-top: 0.75rem;
+  margin-bottom: 0.2rem;
 }
 
 .ob-profile-avatar--zoom {
@@ -1954,6 +1959,26 @@ body.ob-css-preview #ob-compose-modal {
   flex-wrap: wrap;
 }
 
+.ob-profile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.ob-profile-meta .ob-profile-handle {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ob-profile-joined {
+  margin: 0;
+  margin-inline-start: auto;
+  text-align: right;
+}
+
 .ob-profile-toolbar__actions {
   display: flex;
   align-items: center;
@@ -1980,7 +2005,23 @@ body.ob-css-preview #ob-compose-modal {
   bottom: auto;
   left: auto;
   right: 0;
-  min-width: 18rem;
+  width: min(18rem, calc(100vw - 4.5rem));
+  min-width: 0;
+}
+
+.ob-profile-collection-icon {
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.25rem var(--ob-color-primary-soft);
+}
+
+[data-profile-collection-picker] {
+  max-height: min(24rem, 60vh);
+  overflow-y: auto;
+}
+
+.ob-profile-toolbar__menu [data-profile-collection-picker] .ob-collection-option:hover,
+.ob-profile-toolbar__menu [data-profile-collection-picker] .ob-collection-option:focus-visible {
+  color: var(--ob-color-text);
 }
 
 html.ob-confirm-modal-open {
@@ -2831,6 +2872,235 @@ a.ob-post__menu-item {
   text-decoration: none;
   color: inherit;
   box-sizing: border-box;
+}
+
+.ob-collection-back,
+.ob-collection-description-editor > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ob-collection-back {
+  margin-bottom: 0.35rem;
+  color: var(--ob-color-text-muted);
+}
+
+.ob-collection-back .ob-icon,
+.ob-collection-description-editor > summary .ob-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.ob-collection-actors {
+  margin-bottom: 1rem;
+}
+
+.ob-collection-list-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ob-collection-list-item > :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ob-collection-list-item > p {
+  color: var(--ob-color-text-muted);
+  font-size: 0.85rem;
+}
+
+.ob-collection-header {
+  display: grid;
+  gap: 0.5rem 1rem;
+}
+
+.ob-collection-header > h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 481px) {
+  .ob-collection-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: max-content auto;
+    grid-template-areas: "title visibility"
+                         "about visibility";
+    align-items: start;
+  }
+
+  .ob-collection-header:not(:has(> .ob-collection-visibility)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "about";
+  }
+
+  .ob-collection-header > h2 {
+    grid-area: title;
+  }
+
+  .ob-collection-about {
+    grid-area: about;
+  }
+
+  .ob-collection-visibility {
+    grid-area: visibility;
+  }
+}
+
+.ob-collection-description {
+  margin: 0;
+}
+
+.ob-collection-description-editor > summary {
+  color: var(--ob-color-primary);
+  list-style: none;
+  cursor: pointer;
+}
+
+.ob-collection-description-editor > summary:hover {
+  text-decoration: underline;
+}
+
+.ob-collection-description-editor > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ob-collection-about:has(> details[open]) > .ob-collection-description,
+.ob-collection-description-editor[open] > summary {
+  display: none;
+}
+
+.ob-collection-description-editor textarea {
+  display: block;
+  line-height: inherit;
+}
+
+.ob-collection-description-editor .ob-field {
+  margin-bottom: 0.5rem;
+}
+
+.ob-collection-description-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ob-collection-visibility {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.ob-collection-visibility-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.ob-collection-visibility-help {
+  margin: 0;
+  text-align: end;
+}
+
+.ob-collection-visibility .ob-field {
+  position: relative;
+  min-width: 8rem;
+  margin: 0;
+}
+
+.ob-collection-visibility select {
+  appearance: none;
+  padding-right: 2.5rem;
+  background: var(--ob-color-surface);
+  cursor: pointer;
+}
+
+.ob-collection-visibility .ob-field::after {
+  content: '';
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid var(--ob-color-text-muted);
+  border-bottom: 2px solid var(--ob-color-text-muted);
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+
+.ob-collection-visibility select,
+.ob-collection-visibility .ob-btn {
+  min-height: 2.75rem;
+  line-height: 1.25rem;
+}
+
+.ob-collection-visibility .ob-btn {
+  white-space: nowrap;
+}
+
+.ob-post__share-menu[data-collection-picker] .ob-post__menu-panel > form {
+  display: block;
+  width: 100%;
+}
+
+.ob-post__menu-item.ob-collection-option[aria-pressed="true"] {
+  background: var(--ob-color-primary-soft);
+  color: var(--ob-color-text);
+}
+
+.ob-collection-option__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ob-collection-option__privacy {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ob-color-text-muted);
+}
+
+.ob-collection-option__privacy > .ob-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.ob-collection-option > .ob-icon {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--ob-color-primary);
+}
+
+/* The save picker sits inside the post action bar, whose forms are inline. */
+.ob-collection-create,
+.ob-post__actions form.ob-collection-create {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.75rem;
+  margin: 0;
+}
+
+.ob-collection-create .ob-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.ob-collection-create .ob-field label {
+  font-size: 0.9rem;
+}
+
+.ob-collection-create .ob-btn {
+  width: 100%;
+  white-space: nowrap;
 }
 
 .ob-post__quote {

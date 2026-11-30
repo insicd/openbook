@@ -19,6 +19,27 @@ la [roadmap](docs/roadmap.md).
 ## [26.48] - Happy Nacho
 
 ### Added
+- **Collezioni personali di post e profili**: salvataggio e rimozione dal menu
+  sotto i post o dai tre puntini di un profilo. Le raccolte pubbliche e
+  private hanno una descrizione facoltativa con Markdown, hashtag e menzioni,
+  visibile anche nell’elenco. Un occhio barrato indica le raccolte private nel selettore.
+  I profili salvati compaiono sopra i post, con il comando Segui e lo stato
+  del follow. I post continuano a rispettare visibilità e preferenze dell’autore.
+  Le risposte REST dei post indicano se l’utente li ha salvati in una collezione.
+- **Collezioni via REST** per consultare le raccolte dei profili, gestire le
+  proprie e salvare o rimuovere post e profili anche dall’app Mobile.
+  Le liste delle collezioni avanzano con `after` sia nelle API sia sul Web.
+- **Collezioni di profili Mastodon** nel tab Collezioni dei profili remoti.
+  Le raccolte pubbliche elencate mantengono l’ordine scelto dal curatore e
+  vengono aggiornate a richiesta con una cache di 24 ore.
+- **Collezioni pubbliche via ActivityPub**. Le istanze OpenBook si scambiano
+  raccolte di profili e post pubblici. I peer scoprono le raccolte dal profilo
+  del curatore e ricevono gli aggiornamenti delle voci pubblicabili.
+  Le voci sconosciute vengono recuperate all’apertura di una collezione remota.
+  La preferenza sui suggerimenti e sulle ricerche decide l’esito delle richieste
+  di inclusione sugli account OpenBook, che ricevono una notifica in entrambi i casi.
+  Gli aggiornamenti federati invalidano la cache delle raccolte e le modifiche
+  alla descrizione vengono inviate ai peer.
 - **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
   paginazione cronologica e i normali controlli di visibilità dei post.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e
@@ -370,6 +391,9 @@ la [roadmap](docs/roadmap.md).
   delle tendenze insieme a quelli dei post.
 
 ### Changed
+- **Intestazione dei profili più compatta**: bio e campi aggiuntivi sono mostrati
+  solo nel tab Post; data d’iscrizione accanto allo username e pulsante Modifica profilo
+  accanto al menu delle azioni.
 - **Immagine Docker predefinita**: `compose.yaml` usa `skeyby/openbook:latest`,
   aggiornato a ogni release stabile. Per fissare una versione si può impostare
   `OPENBOOK_IMAGE`.

@@ -18,6 +18,9 @@
        class="ob-profile-tabs__tab {{ $activeTab === 'photos' ? 'is-active' : '' }}"
        role="tab"
        aria-selected="{{ $activeTab === 'photos' ? 'true' : 'false' }}">{{ __('openbook.profile.tab_photos') }}</a>
+    <a href="{{ $collectionsUrl }}"
+       class="ob-profile-tabs__tab {{ $activeTab === 'collections' ? 'is-active' : '' }}"
+       role="tab" aria-selected="{{ $activeTab === 'collections' ? 'true' : 'false' }}">{{ __('openbook.collections.title') }}</a>
     <a href="{{ $eventsUrl }}"
        class="ob-profile-tabs__tab {{ $activeTab === 'events' ? 'is-active' : '' }}"
        role="tab"

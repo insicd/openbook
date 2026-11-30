@@ -56,6 +56,7 @@ use Illuminate\Support\HtmlString;
  * @property Carbon|null $last_fetched_at
  * @property list<string>|null $featured_post_ids
  * @property Carbon|null $featured_fetched_at
+ * @property Carbon|null $featured_collections_fetched_at
  * @property Carbon|null $posts_fetched_at
  * @property Carbon|null $published_at
  * @property int|null $followers_count
@@ -102,6 +103,7 @@ class Actor extends Model
         'icon_url',
         'image_url',
         'manually_approves_followers',
+        'can_collect',
         'discoverable',
         'indexable',
         'memorial',
@@ -137,6 +139,7 @@ class Actor extends Model
             'last_fetched_at' => 'datetime',
             'featured_post_ids' => 'array',
             'featured_fetched_at' => 'datetime',
+            'featured_collections_fetched_at' => 'datetime',
             'posts_fetched_at' => 'datetime',
             'published_at' => 'datetime',
             'deleted_at' => 'datetime',
