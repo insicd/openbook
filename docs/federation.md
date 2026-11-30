@@ -137,22 +137,25 @@ current feature set.
 An Openbook actor advertises its public collections through
 `featuredCollections`. A collection link serves the Web page in a browser
 and an ActivityPub `FeaturedCollection` when requested as ActivityPub.
-Collections can link to authorized profiles and public posts that the
-original author allows the curator to collect. When you open a remote
+Collections can link to profiles and to public posts that the original
+author allows the curator to collect. When you open a remote
 collection that needs refreshing, Openbook fetches any unknown profiles and
 posts during the request. If the fetch takes longer, the page shows the
 available entries and a later visit can complete the collection. Changing a
 collection to private closes its ActivityPub endpoint.
 
-Peers discover collections by reading the index on the actor. When a public
-collection includes a remote profile, Openbook sends a `FeatureRequest` to
-that profile. The federated collection includes the profile after approval,
-together with its authorization. `Add` and `Remove` notify followers and the
-affected profile as entries change.
-Changes to the saved post list or description send an `Update`. Incoming
-collection changes invalidate the cached copy, so opening the collection
-fetches it again immediately. Periodic refresh after the cache expires also
-recovers changes missed during delivery.
+Peers discover collections by reading the index on the actor. When a remote
+profile declares `canFeature`, Openbook sends a `FeatureRequest` and includes
+the profile after approval, together with its authorization. `Add` and
+`Remove` notify followers and the affected profile as those entries change.
+If the fetched profile declares no `canFeature` policy, Openbook can include
+it as a public reference. Other Openbook instances can display that reference.
+Mastodon requires an authorization to display the profile. A rejection or
+revocation takes precedence over this fallback for the same collection.
+Changes to public references, the saved post list or description can send an
+`Update`. Incoming collection changes invalidate the cached copy, so opening
+the collection fetches it again immediately. Periodic refresh after the cache
+expires also recovers changes missed during delivery.
 
 For Openbook accounts, **Include my account in suggestions and searches** also
 controls automatic approval of collection requests. The account receives a

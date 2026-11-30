@@ -292,14 +292,24 @@ dal modello delle collezioni in quella versione.
 
 ## 9. Richieste di inclusione federate
 
-Aprire la visibilità di una raccolta accoda le richieste per i profili
-remoti salvati. Aggiungere un profilo a una raccolta già pubblica accoda
-la richiesta corrispondente. La raccolta è disponibile sul suo URI prima
-della consegna. Ogni risposta viene correlata per URI della richiesta e
-actor autenticato, prima del fallback dei follow. Il documento federato
-mostra i profili autorizzati e include il rispettivo `featureAuthorization`.
+Per i profili che dichiarano `interactionPolicy.canFeature`, la pubblicazione
+o l’aggiunta a una raccolta pubblica accoda una richiesta. Applichiamo lo
+stesso flusso quando il supporto è ancora sconosciuto. La raccolta è disponibile
+sul suo URI prima della consegna. Ogni risposta viene correlata per URI della
+richiesta e actor autenticato, prima del fallback dei follow. Il documento
+federato mostra i profili autorizzati con il rispettivo `featureAuthorization`.
 Le attività `Add` e `Remove` propagano le modifiche ai follower e al
 profilo coinvolto. L’indice sull’actor resta il punto di scoperta.
+
+Se il documento di un actor remoto è stato acquisito e non dichiara
+`canFeature`, OpenBook può pubblicare un riferimento al profilo senza
+richiesta di consenso. Il normale fetch dell’actor verifica l’assenza della
+policy anche per i profili già in cache. Un `Update` ricevuto in inbox può
+contenere solo parte del documento. I rifiuti e le revoche già registrati
+per quella raccolta hanno precedenza. Le modifiche a questi riferimenti aggiornano
+la raccolta con `Update`. L’importatore OpenBook legge già queste voci.
+Mastodon richiede un’autorizzazione per mostrare il profilo nella raccolta,
+come previsto dal FEP-7aa9.
 
 Per le richieste in ingresso, la preferenza «Includi il mio account nei
 suggerimenti e nelle ricerche» decide l’approvazione automatica. OpenBook

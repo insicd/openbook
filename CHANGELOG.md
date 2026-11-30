@@ -40,6 +40,8 @@ la [roadmap](docs/roadmap.md).
   di inclusione sugli account OpenBook, che ricevono una notifica in entrambi i casi.
   Gli aggiornamenti federati invalidano la cache delle raccolte e le modifiche
   alla descrizione vengono inviate ai peer.
+- **Profili Friendica e altri profili senza `canFeature`** nelle collezioni
+  pubbliche scambiate tra istanze OpenBook, nel rispetto di rifiuti e revoche.
 - **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
   paginazione cronologica e i normali controlli di visibilità dei post.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e
