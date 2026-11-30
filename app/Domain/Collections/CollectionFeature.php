@@ -42,4 +42,10 @@ final class CollectionFeature extends Model
     {
         return (bool) ($actor->user?->settings?->discoverable ?? $actor->discoverable);
     }
+
+    public static function canPublishReference(Actor $actor, ?self $feature): bool
+    {
+        return ! $actor->isLocal() && in_array($feature?->state, [null, self::PENDING, self::REMOVED], true)
+            && $actor->endpoints?->declares_feature_policy === false;
+    }
 }

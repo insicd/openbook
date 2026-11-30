@@ -29,10 +29,16 @@ final class ProfileCollectionSerializer
         return $actor->isLocal() && $actor->isPerson() && $actor->isActive() && $actor->user?->isActive() === true;
     }
 
+    public static function supportsMember(Actor $actor): bool
+    {
+        return $actor->isActive() && ! $actor->isRemotelySuspended() && ! $actor->isFeed()
+            && (! $actor->isLocal() || self::supportsOwner($actor));
+    }
+
     public static function serialize(Collection $collection, bool $includeItems = true): array
     {
         $url = route('collections.show', $collection);
-        $items = $includeItems ? [...self::approvedItems($collection), ...self::postItems($collection, $url)] : [];
+        $items = $includeItems ? [...self::profileItems($collection, $url), ...self::postItems($collection, $url)] : [];
 
         $document = [
             '@context' => self::context(),
@@ -58,27 +64,26 @@ final class ProfileCollectionSerializer
 
     private static function postItems(Collection $collection, string $url): array
     {
-        return $collection->postsFor(null)->get(['posts.id', 'posts.uri'])->map(fn ($post): array => [
-            'id' => $url.'#post-'.$post->id,
-            'type' => 'FeaturedItem',
-            'featuredObject' => NoteSerializer::postUri($post),
-        ])->all();
+        return $collection->postsFor(null)->get(['posts.id', 'posts.uri'])
+            ->map(fn ($post): array => self::reference($url.'#post-'.$post->id, NoteSerializer::postUri($post)))->all();
     }
 
-    private static function approvedItems(Collection $collection): array
+    private static function profileItems(Collection $collection, string $url): array
     {
-        $approved = $collection->features()->where('state', CollectionFeature::ACCEPTED)
-            ->whereNotNull('authorization_uri')->get()->keyBy('target_id');
-        $members = $collection->orderedActors()->whereKey($approved->keys()->all())->with('user.settings')->get();
+        $features = $collection->features()->get()->keyBy('target_id');
+        $members = $collection->orderedActors()->with(['endpoints', 'user.settings'])->get();
         $items = [];
         foreach ($members as $member) {
-            if (! $member->isActive() || $member->isRemotelySuspended() || $member->isFeed()
-                || ($member->isLocal() && (! self::supportsOwner($member)
-                    || ($member->id !== $collection->actor_id && ! CollectionFeature::allowsInclusion($member))))) {
+            if (! self::supportsMember($member) || ($member->isLocal()
+                && $member->id !== $collection->actor_id && ! CollectionFeature::allowsInclusion($member))) {
                 continue;
             }
-            $feature = $approved->get($member->id)->setRelation('target', $member);
-            $items[] = self::item($feature);
+            $feature = $features->get($member->id);
+            if ($feature?->state === CollectionFeature::ACCEPTED && $feature->authorization_uri !== null) {
+                $items[] = self::item($feature->setRelation('target', $member));
+            } elseif (CollectionFeature::canPublishReference($member, $feature)) {
+                $items[] = self::reference($url.'#profile-reference-'.$member->id, $member->activityPubId());
+            }
         }
 
         return $items;
@@ -96,12 +101,14 @@ final class ProfileCollectionSerializer
 
     public static function item(CollectionFeature $feature): array
     {
-        return [
-            'id' => self::itemId($feature),
-            'type' => 'FeaturedItem',
-            'featuredObject' => $feature->target->activityPubId(),
+        return self::reference(self::itemId($feature), $feature->target->activityPubId()) + [
             'featureAuthorization' => $feature->authorization_uri,
             'published' => $feature->created_at->toAtomString(),
         ];
+    }
+
+    private static function reference(string $id, string $object): array
+    {
+        return ['id' => $id, 'type' => 'FeaturedItem', 'featuredObject' => $object];
     }
 }

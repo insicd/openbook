@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $followers
  * @property string|null $following
  * @property string|null $shared_inbox
+ * @property bool|null $declares_feature_policy
  */
 class ActorEndpoint extends Model
 {
@@ -40,7 +41,10 @@ class ActorEndpoint extends Model
         'followers',
         'following',
         'shared_inbox',
+        'declares_feature_policy',
     ];
+
+    protected $casts = ['declares_feature_policy' => 'boolean'];
 
     public function actor(): BelongsTo
     {

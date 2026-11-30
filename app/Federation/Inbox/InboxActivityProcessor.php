@@ -1111,7 +1111,7 @@ final class InboxActivityProcessor
             return InboxItem::STATUS_IGNORED;
         }
 
-        $updated = $this->remoteActorResolver->applyRemoteDocument($document, $signer->uri);
+        $updated = $this->remoteActorResolver->applyRemoteDocument($document, $signer->uri, fromInboxUpdate: true);
 
         return $updated !== null ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
     }

@@ -58,6 +58,25 @@ class RemoteActorResolverTest extends TestCase
         }
     }
 
+    public function test_a_feature_policy_takes_precedence_over_other_policy_representations(): void
+    {
+        $resolver = app(RemoteActorResolver::class);
+        $policy = ['https://w3id.org/fep/7aa9#canFeature' => []];
+
+        foreach ([
+            ['interactionPolicy' => [], 'https://gotosocial.org/ns#interactionPolicy' => [$policy]],
+            ['interactionPolicy' => [null, $policy]],
+            ['gts:interactionPolicy' => $policy],
+        ] as $properties) {
+            $actor = $resolver->applyRemoteDocument($this->fakeActorDocument($properties), self::ACTOR_URI);
+
+            $this->assertTrue($actor->endpoints->declares_feature_policy);
+        }
+
+        $actor = $resolver->applyRemoteDocument($this->fakeActorDocument(['interactionPolicy' => null]), self::ACTOR_URI);
+        $this->assertNull($actor->endpoints->declares_feature_policy);
+    }
+
     public function test_it_fetches_and_caches_a_remote_actor(): void
     {
         Http::fake([self::ACTOR_URI => Http::response($this->fakeActorDocument(), 200, ['Content-Type' => 'application/activity+json'])]);
