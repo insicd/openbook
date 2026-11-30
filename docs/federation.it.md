@@ -99,6 +99,12 @@ Gli avvisi sui contenuti e i permessi di lettura valgono anche per i post import
 Quando una modifica arriva tramite un altro server, OpenBook può recuperare
 dall’origine la versione più recente di un post pubblico o non elencato già noto.
 
+Il permalink ActivityPub di un post locale pubblico o non elencato espone i
+totali correnti di Mi piace (`likes.totalItems`), commenti
+(`replies.totalItems`) e condivisioni (`shares.totalItems`) noti all’istanza.
+Il totale delle condivisioni include le citazioni, come nella pagina web.
+Queste collezioni contengono solo i totali.
+
 I video PeerTube importati possono mostrare la copertina e il pulsante Riproduci.
 La riproduzione usa il server originale. Se quel server disabilita il player
 incorporato, la copertina rimanda alla pagina del video.

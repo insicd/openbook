@@ -342,18 +342,6 @@ class Notification extends Model
                 ? route('settings.edit') : $target->collection_uri;
         }
 
-        if ($target instanceof Follow) {
-            $profileActor = in_array($this->type, [self::TYPE_FOLLOW_ACCEPTED, self::TYPE_FOLLOW_REJECTED], true)
-                ? $target->following
-                : $target->follower;
-
-            return $profileActor?->profileUrl();
-        }
-
-        if ($target instanceof Actor && in_array($this->type, [self::TYPE_FOLLOW_REJECTED, self::TYPE_ACCOUNT_MOVED], true)) {
-            return $target->profileUrl();
-        }
-
         if ($target instanceof EventParticipation) {
             return route('events.show', $target->event_id);
         }
@@ -362,6 +350,19 @@ class Notification extends Model
             return route('events.show', $target->event_id).'#commento-evento-'.$target->id;
         }
 
-        return null;
+        return $this->targetActor()?->profileUrl();
+    }
+
+    public function targetActor(): ?Actor
+    {
+        $target = $this->notifiable;
+        if ($target instanceof Follow) {
+            return in_array($this->type, [self::TYPE_FOLLOW_ACCEPTED, self::TYPE_FOLLOW_REJECTED], true)
+                ? $target->following
+                : $target->follower;
+        }
+
+        return $target instanceof Actor && in_array($this->type, [self::TYPE_FOLLOW_REJECTED, self::TYPE_ACCOUNT_MOVED], true)
+            ? $target : null;
     }
 }

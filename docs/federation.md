@@ -96,6 +96,12 @@ also apply to imported posts.
 When an edit arrives through another server, OpenBook can retrieve the newer
 version of an already known public or unlisted post from the original server.
 
+The ActivityPub permalink of a local public or unlisted post includes the
+instance's current totals for likes (`likes.totalItems`), comments
+(`replies.totalItems`) and shares (`shares.totalItems`). The share total
+includes quotes, just as on the web page. These collections contain the totals
+only.
+
 Imported PeerTube videos can show a cover and a Play control. Playback uses the
 original server. When that server disables embedding, the cover links to the
 original video page.

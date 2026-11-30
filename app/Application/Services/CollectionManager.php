@@ -200,7 +200,7 @@ final class CollectionManager
             return;
         }
 
-        abort_unless(Post::query()->whereKey($item->id)->availableInCollections($viewer)->exists(), 404);
+        abort_unless(Post::query()->whereKey($item->id)->availableTo($viewer)->exists(), 404);
     }
 
     private function items(Collection $collection, Post|Actor $item): BelongsToMany

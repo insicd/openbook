@@ -182,8 +182,7 @@ final class PostController extends Controller
     private function visiblePost(Request $request, string $postId): Post
     {
         abort_unless(Str::isUuid($postId), 404);
-        $post = Post::query()->whereKey($postId)->visibleTo($request->user()->actor)
-            ->excludingPrivateMessages()->where('status', Post::STATUS_PUBLISHED)->first();
+        $post = Post::query()->whereKey($postId)->availableTo($request->user()->actor)->first();
         abort_if($post === null, 404);
 
         return $post;

@@ -133,8 +133,7 @@ final class PostCommentController extends Controller
     private function visiblePost(Request $request, string $postId, bool $lock = false): Post
     {
         abort_unless(Str::isUuid($postId), 404);
-        $query = Post::query()->whereKey($postId)->visibleTo($request->user()->actor)
-            ->excludingPrivateMessages()->where('status', Post::STATUS_PUBLISHED);
+        $query = Post::query()->whereKey($postId)->availableTo($request->user()->actor);
         $post = ($lock ? $query->lockForUpdate() : $query)->first();
         abort_if($post === null, 404);
 

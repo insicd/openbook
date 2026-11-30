@@ -28,7 +28,7 @@ final class NoteSerializer
     /**
      * @return array<string, mixed>
      */
-    public static function forPost(Post $post): array
+    public static function forPost(Post $post, bool $includeInteractionTotals = false): array
     {
         $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'community.actor', 'location', 'poll.options']);
 
@@ -150,6 +150,12 @@ final class NoteSerializer
 
         if ($tags !== []) {
             $note['tag'] = $tags;
+        }
+
+        if ($includeInteractionTotals && ! $post->isRemote()) {
+            $note['likes'] = ['type' => 'Collection', 'totalItems' => $post->likes_count];
+            $note['replies'] = ['type' => 'Collection', 'totalItems' => $post->comments_count];
+            $note['shares'] = ['type' => 'Collection', 'totalItems' => $post->announces_count];
         }
 
         if ($post->poll !== null && ! $post->isRemote() && $post->isPublished()) {

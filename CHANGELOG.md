@@ -42,6 +42,8 @@ la [roadmap](docs/roadmap.md).
   alla descrizione vengono inviate ai peer.
 - **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
   paginazione cronologica e i normali controlli di visibilità dei post.
+- **Notifiche via REST** in `/rest/v1/me/notifications`, con lista paginata,
+  conteggio delle non lette e stato di lettura aggiornabile per una o tutte.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e
   community già noti all’istanza secondo le regole di ricerca del sito.
 
@@ -54,6 +56,9 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- **Contatori dei post via ActivityPub**: il JSON dei post locali pubblici e
+  non elencati espone i totali di Mi piace, commenti e condivisioni, comprese
+  le citazioni nel totale delle condivisioni.
 - **Modifiche federate inoltrate**: OpenBook può aggiornare un post remoto già
   noto con la versione verificata all’origine quando l’ID dell’Update rimanda
   direttamente al post.

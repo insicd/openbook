@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {
@@ -1833,6 +1833,302 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/me/notifications": {
+      "get": {
+        "operationId": "listMyNotifications",
+        "summary": "List my notifications",
+        "description": "Returns notifications for the authenticated account, newest first. Identifiers break ties at the same creation time. Reading this list leaves the read state unchanged.",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of notifications. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Notification"
+                  }
+                },
+                "example": [
+                  {
+                    "notificationId": "01900000-0000-7000-8000-000000000001",
+                    "notificationType": "comment",
+                    "notificationCreatedAt": "2026-11-30T09:00:00Z",
+                    "notificationRead": false,
+                    "notificationMessage": "Alex commented on your post.",
+                    "notificationTarget": {
+                      "postId": "01900000-0000-7000-8000-000000000002",
+                      "commentId": "01900000-0000-7000-8000-000000000003"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "markAllMyNotificationsRead",
+        "summary": "Mark all my notifications as read",
+        "description": "Marks all notifications for the authenticated account as read. Conversation read state is separate.",
+        "tags": [
+          "Notifications"
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/MarkNotificationRead"
+        },
+        "responses": {
+          "204": {
+            "description": "All notifications are marked as read.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/me/notifications/unread-count": {
+      "get": {
+        "operationId": "getMyUnreadNotificationCount",
+        "summary": "Count my unread notifications",
+        "description": "Returns the number of unread notifications for the authenticated account.",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The unread notification count.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "notificationUnreadCount"
+                  ],
+                  "properties": {
+                    "notificationUnreadCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "example": {
+                  "notificationUnreadCount": 3
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/me/notifications/{notificationId}": {
+      "patch": {
+        "operationId": "markMyNotificationRead",
+        "summary": "Mark one of my notifications as read",
+        "description": "Marks the specified notification for the authenticated account as read. Repeating the operation succeeds if the notification is already read.",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "description": "Identifier of the notification.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/MarkNotificationRead"
+        },
+        "responses": {
+          "204": {
+            "description": "The notification is marked as read.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            }
+          },
+          "404": {
+            "description": "The notification is unavailable for this account.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
           }
         }
       }
@@ -9933,6 +10229,94 @@
           }
         }
       },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "notificationId",
+          "notificationType",
+          "notificationCreatedAt",
+          "notificationRead",
+          "notificationMessage"
+        ],
+        "properties": {
+          "notificationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notificationType": {
+            "type": "string",
+            "description": "Lower camel case event type, such as comment, followRequest or collectionIncluded. Display the message for unfamiliar types.",
+            "example": "comment"
+          },
+          "notificationCreatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The creation time, when available."
+          },
+          "notificationRead": {
+            "type": "boolean"
+          },
+          "notificationMessage": {
+            "type": "string",
+            "description": "Plain text in the account language."
+          },
+          "notificationActor": {
+            "$ref": "#/components/schemas/PersonReference",
+            "description": "The profile that caused the notification, when available."
+          },
+          "notificationTarget": {
+            "description": "The accessible destination for a post, comment or profile notification. Omitted when there is no supported destination.",
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "postId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "postId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "commentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "personId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "personId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "PatchNotification": {
+        "type": "object",
+        "required": [
+          "notificationRead"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "notificationRead": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
       "NewCollection": {
         "type": "object",
         "required": [
@@ -11259,6 +11643,21 @@
         }
       }
     },
+    "requestBodies": {
+      "MarkNotificationRead": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PatchNotification"
+            },
+            "example": {
+              "notificationRead": true
+            }
+          }
+        }
+      }
+    },
     "parameters": {
       "CollectionId": {
         "name": "collectionId",
@@ -11353,6 +11752,21 @@
       }
     },
     "responses": {
+      "RestForbidden": {
+        "description": "The account cannot access this operation.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
       "CollectionForbidden": {
         "description": "The account cannot access this operation or cannot modify this collection.",
         "headers": {

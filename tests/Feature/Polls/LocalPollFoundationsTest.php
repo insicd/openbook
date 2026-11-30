@@ -23,6 +23,8 @@ class LocalPollFoundationsTest extends TestCase
         $post = Post::query()->sole();
         $this->get(route('posts.show', $post), ['Accept' => 'application/activity+json'])
             ->assertOk()->assertJsonPath('type', 'Question')->assertJsonPath('oneOf.0.name', 'Sabato')
+            ->assertJsonPath('replies.totalItems', 0)
+            ->assertJsonPath('oneOf.0.replies.totalItems', 0)
             ->assertJsonPath('@context.1.votersCount', 'http://joinmastodon.org/ns#votersCount')
             ->assertJsonPath('@context.2.Hashtag', 'as:Hashtag')
             ->assertJsonPath('tag.0.name', '#weekend');

@@ -9,11 +9,12 @@ use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesRemoteActors;
 use Tests\TestCase;
 
 class NoteContentNegotiationTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase;
+    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
 
     private function publishPost(User $author, string $body, string $visibility = Post::VISIBILITY_PUBLIC): Post
     {
@@ -45,6 +46,40 @@ class NoteContentNegotiationTest extends TestCase
         $this->assertStringNotContainsString('class="post-link"', $response->json('content'));
         $tags = collect($response->json('tag'));
         $this->assertTrue($tags->contains(fn ($tag) => $tag['type'] === 'Hashtag' && $tag['name'] === '#hashtag'));
+    }
+
+    public function test_a_local_post_exposes_its_stored_interaction_totals(): void
+    {
+        $author = $this->createFullAccount('autorecontatori');
+        $post = $this->publishPost($author, 'Un post con interazioni.');
+        $post->forceFill(['likes_count' => 4, 'comments_count' => 7, 'announces_count' => 9])->save();
+
+        $this->get(route('posts.show', $post), ['Accept' => 'application/activity+json'])
+            ->assertOk()
+            ->assertJsonPath('likes', ['type' => 'Collection', 'totalItems' => 4])
+            ->assertJsonPath('replies', ['type' => 'Collection', 'totalItems' => 7])
+            ->assertJsonPath('shares', ['type' => 'Collection', 'totalItems' => 9]);
+    }
+
+    public function test_a_remote_post_copy_does_not_expose_its_cached_interaction_totals(): void
+    {
+        $actor = $this->createRemoteActor('author', 'remote.example');
+        $post = Post::query()->create([
+            'actor_id' => $actor->id,
+            'uri' => $actor->uri.'/statuses/1',
+            'body' => 'Un post di un altro server.',
+            'visibility' => Post::VISIBILITY_PUBLIC,
+            'status' => Post::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+        $post->forceFill(['likes_count' => 4, 'comments_count' => 7, 'announces_count' => 9])->save();
+
+        $this->get(route('posts.show', $post), ['Accept' => 'application/activity+json'])
+            ->assertOk()
+            ->assertJsonPath('id', $post->uri)
+            ->assertJsonMissingPath('likes')
+            ->assertJsonMissingPath('replies')
+            ->assertJsonMissingPath('shares');
     }
 
     public function test_a_titled_post_exposes_name_and_a_bold_content_fallback(): void

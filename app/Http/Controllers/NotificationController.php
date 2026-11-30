@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Application\Services\ConversationReadTracker;
+use App\Application\Services\NotificationInbox;
 use App\Domain\Accounts\User;
 use App\Domain\Notifications\Notification;
 use App\Domain\Notifications\PushNotification;
@@ -15,26 +16,25 @@ use Illuminate\Support\Carbon;
 
 class NotificationController extends Controller
 {
-    public function index(): View
-    {
-        $notifications = Notification::query()
-            ->where('recipient_id', auth()->id())
-            ->with(['actor.user.profile', 'notifiable'])
-            ->orderByDesc('created_at')
-            ->paginate((int) config('openbook.notifications.per_page', 30));
+    public function __construct(private readonly NotificationInbox $inbox) {}
 
-        $this->markUnreadAsRead(auth()->user());
+    public function index(Request $request): View
+    {
+        $recipient = $request->user();
+        $notifications = $this->inbox->recent($recipient)->paginate((int) config('openbook.notifications.per_page', 30));
+
+        $this->inbox->markRead($recipient);
 
         return view('notifications.index', [
             'notifications' => $notifications,
         ]);
     }
 
-    public function markAllRead(): RedirectResponse|JsonResponse
+    public function markAllRead(Request $request): RedirectResponse|JsonResponse
     {
-        $this->markUnreadAsRead(auth()->user());
+        $this->inbox->markRead($request->user());
 
-        if (request()->expectsJson() || request()->ajax()) {
+        if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['ok' => true]);
         }
 
@@ -49,7 +49,8 @@ class NotificationController extends Controller
     public function feed(Request $request): JsonResponse|Response
     {
         $pollStartedAt = now();
-        $recipientId = auth()->id();
+        $recipient = $request->user();
+        $recipientId = $recipient->id;
         $revision = (int) User::query()->whereKey($recipientId)->value('notifications_revision');
         $etag = '"'.$revision.'"';
 
@@ -62,17 +63,9 @@ class NotificationController extends Controller
             ]);
         }
 
-        $unreadCount = Notification::query()
-            ->where('recipient_id', $recipientId)
-            ->whereNull('read_at')
-            ->count();
+        $unreadCount = $this->inbox->unreadCount($recipient);
 
-        $notifications = Notification::query()
-            ->where('recipient_id', $recipientId)
-            ->with(['actor.user.profile', 'notifiable'])
-            ->orderByDesc('created_at')
-            ->limit(8)
-            ->get()
+        $notifications = $this->inbox->recent($recipient)->limit(8)->get()
             ->map(static function (Notification $notification): array {
                 $actor = $notification->actor;
                 $name = $actor?->displayNameForText() ?: __('openbook.notifications.someone');
@@ -98,8 +91,8 @@ class NotificationController extends Controller
             ->json([
                 'revision' => $revision,
                 'unread_count' => $unreadCount,
-                'unread_conversations_count' => auth()->user()->actor !== null
-                    ? app(ConversationReadTracker::class)->unreadCountFor(auth()->user()->actor)
+                'unread_conversations_count' => $recipient->actor !== null
+                    ? app(ConversationReadTracker::class)->unreadCountFor($recipient->actor)
                     : 0,
                 'notifications' => $notifications,
             ])
@@ -107,22 +100,6 @@ class NotificationController extends Controller
                 'ETag' => $etag,
                 'Cache-Control' => 'private, no-cache',
             ]);
-    }
-
-    private function markUnreadAsRead(?User $user): void
-    {
-        if ($user === null) {
-            return;
-        }
-
-        $updated = Notification::query()
-            ->where('recipient_id', $user->id)
-            ->whereNull('read_at')
-            ->update(['read_at' => now()]);
-
-        if ($updated > 0) {
-            $user->bumpNotificationsRevision();
-        }
     }
 
     private function clientHasCurrentRevision(Request $request, int $revision, string $etag): bool

@@ -109,14 +109,14 @@ class Collection extends Model
     {
         return $query->visibleTo(null)->whereNull('remote_uri')->where(function (Builder $members): void {
             $members->whereHas('actors')->orWhereHas('posts', fn (Builder $posts) => $posts
-                ->availableInCollections(null)
+                ->availableTo(null)
                 ->publiclyCollectableBy(new Expression('collections.actor_id')));
         });
     }
 
     public function postsFor(?Actor $viewer): BelongsToMany
     {
-        $posts = $this->orderedPosts()->availableInCollections($this->remote_uri === null ? $viewer : null);
+        $posts = $this->orderedPosts()->availableTo($this->remote_uri === null ? $viewer : null);
 
         if (! $this->isOwnedBy($viewer)) {
             $origin = $this->remote_uri === null ? null : parse_url($this->remote_uri, PHP_URL_HOST);

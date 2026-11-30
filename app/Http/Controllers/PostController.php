@@ -185,7 +185,9 @@ class PostController extends Controller
 
         if ($wantsActivityPub) {
             return ActivityPubNegotiation::response(
-                $post->isPublished() ? NoteSerializer::forPost($post) : NoteSerializer::tombstoneForPost($post)
+                $post->isPublished()
+                    ? NoteSerializer::forPost($post, includeInteractionTotals: true)
+                    : NoteSerializer::tombstoneForPost($post)
             );
         }
 

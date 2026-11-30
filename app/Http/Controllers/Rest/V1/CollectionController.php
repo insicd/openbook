@@ -11,22 +11,19 @@ use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Collections\RemoteProfileCollections;
-use App\Http\Controllers\Concerns\RespondsWithConditionalRest;
-use App\Http\Controllers\Concerns\ValidatesRestInput;
+use App\Http\Controllers\Concerns\PaginatesRestCollections;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Collections\CollectionRules;
 use App\Http\Resources\Rest\V1\CollectionResource;
 use App\Http\Resources\Rest\V1\PersonReferenceResource;
 use App\Http\Resources\Rest\V1\PostResource;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 final class CollectionController extends Controller
 {
-    use RespondsWithConditionalRest;
-    use ValidatesRestInput;
+    use PaginatesRestCollections;
 
     private const ITEM_RULES = [
         'postId' => ['sometimes', 'required', 'uuid', 'prohibits:personId'],
@@ -207,25 +204,6 @@ final class CollectionController extends Controller
         return null;
     }
 
-    private function pageParameters(Request $request, array $rules = []): array
-    {
-        $validator = Validator::make($request->query(), [
-            'after' => ['sometimes', 'required', 'uuid'],
-            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'page' => ['prohibited'],
-            'cursor' => ['prohibited'],
-            'afterAt' => ['prohibited'],
-            ...$rules,
-        ]);
-        if ($validator->fails()) {
-            $this->invalid($validator->errors()->toArray());
-        }
-        $values = $validator->validated();
-        $values['limit'] = (int) ($values['limit'] ?? 20);
-
-        return $values;
-    }
-
     private function collectionPage(Request $request, ?CollectionPage $page, array $parameters, Actor $owner): Response
     {
         return $this->pageResponse($request, $page, $parameters, function (Collection $collection) use ($request, $owner): array {
@@ -233,20 +211,5 @@ final class CollectionController extends Controller
 
             return (new CollectionResource($collection))->resolve($request);
         });
-    }
-
-    private function pageResponse(Request $request, ?CollectionPage $page, array $parameters, callable $serialize): Response
-    {
-        if ($page === null) {
-            $this->invalid(['after' => ['The reference item is unavailable in this list.']]);
-        }
-
-        $response = response()->json($page->items->map($serialize));
-        $next = $page->nextUrl($request->url(), $parameters);
-        if ($next !== null) {
-            $response->headers->set('Link', '<'.$next.'>; rel="next"');
-        }
-
-        return $this->conditionalResponse($request, $response);
     }
 }

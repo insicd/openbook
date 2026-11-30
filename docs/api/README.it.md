@@ -161,6 +161,25 @@ il primo elemento insieme alla nuova collezione. La risposta `201`
 contiene la collezione e il suo `Location`. `PUT` e `DELETE` sulla voce
 la aggiungono o la rimuovono dalla collezione indicata e rispondono `204`.
 
+## Notifiche
+
+`GET /rest/v1/me/notifications` restituisce le notifiche dell’account
+autenticato dalla più recente. Usa `limit` (20 per impostazione predefinita,
+massimo 100) e segui l’header `Link`, che fornisce l’ancora `after` per la
+pagina successiva. Se l’ancora non è disponibile, la risposta è `422`.
+
+Ogni voce include il tipo, la data, lo stato di lettura e il testo. Quando
+disponibili, include anche il profilo che ha generato la notifica e la
+destinazione, che può essere un post, un commento o un profilo.
+`GET /rest/v1/me/notifications/unread-count` restituisce `notificationUnreadCount`
+per il badge. Entrambi i GET supportano `If-None-Match` e lasciano intatto lo
+stato di lettura.
+
+Invia `{"notificationRead": true}` con `PATCH /rest/v1/me/notifications` per
+segnare tutte le notifiche come lette, oppure aggiungi `/{notificationId}` al
+percorso per segnarne una sola. Una richiesta riuscita restituisce `204`. Lo
+stato di lettura delle notifiche è distinto da quello delle conversazioni.
+
 ## Ricerca
 
 `GET /rest/v1/search?q=alex` restituisce un array per ogni tipo di entità
@@ -355,7 +374,7 @@ Se il client non supporta PKCE, non completa il flusso automaticamente.
 
 ## Estensioni previste
 
-Le estensioni previste comprendono le risorse Community, Event e Notification,
+Le estensioni previste comprendono le risorse Community ed Event,
 catalogo, dettaglio e follow degli hashtag e ricerca di altre entità. Modifica
 degli allegati dei post, sondaggi, citazioni, messaggistica e ulteriori
 impostazioni richiedono contratti dedicati.
