@@ -16,7 +16,7 @@ Il footer mostra anche il nome in codice (`config('openbook.release_label')`).
 Per lo stato complessivo della roadmap (fasi completate / in corso) vedi
 la [roadmap](docs/roadmap.md).
 
-## [26.48] - Happy Nacho
+## [26.48.rc1]
 
 ### Added
 - **Collezioni personali di post e profili**: salvataggio e rimozione dal menu
@@ -44,6 +44,34 @@ la [roadmap](docs/roadmap.md).
   paginazione cronologica e i normali controlli di visibilità dei post.
 - **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e
   community già noti all’istanza secondo le regole di ricerca del sito.
+
+### Changed
+- **Intestazione dei profili più compatta**: bio e campi aggiuntivi sono mostrati
+  solo nel tab Post; data d’iscrizione accanto allo username e pulsante Modifica profilo
+  accanto al menu delle azioni.
+- **Immagine Docker predefinita**: `compose.yaml` usa `skeyby/openbook:latest`,
+  aggiornato a ogni release stabile. Per fissare una versione si può impostare
+  `OPENBOOK_IMAGE`.
+
+### Fixed
+- **Modifiche federate inoltrate**: OpenBook può aggiornare un post remoto già
+  noto con la versione verificata all’origine quando l’ID dell’Update rimanda
+  direttamente al post.
+- **Video PeerTube federati**: i nuovi import riconoscono la copertina e
+  mostrano il player PeerTube al clic su Riproduci. Se il server di origine
+  disabilita il player incorporato, la copertina rimanda al video originale.
+- **Conferma dei follow federati**: i follow in attesa vengono ricontrollati con
+  intervalli crescenti senza registrare l’attesa come errore del job.
+- **Prestazioni del feed personale con hashtag seguiti**: su MySQL, quando le
+  altre fonti riempiono già la pagina, la ricerca limita gli hashtag ai post
+  pubblici abbastanza recenti da entrarvi. Se serve completare la pagina, la
+  ricerca può estendersi allo storico. Per chi non segue hashtag, viene saltata.
+- **Orientamento delle foto JPEG**: gli allegati e le miniature rispettano
+  l’orientamento EXIF, anche quando i metadati vengono rimossi al caricamento.
+
+## [26.48] - Happy Nacho
+
+### Added
 - **Allegati nei post REST**: creazione multipart con immagini, audio e video,
   ordine e testi alternativi; risposta `201` con il post o `202` con la
   pubblicazione differita. Monitoraggio e annullamento riservati all’autore
@@ -391,12 +419,6 @@ la [roadmap](docs/roadmap.md).
   delle tendenze insieme a quelli dei post.
 
 ### Changed
-- **Intestazione dei profili più compatta**: bio e campi aggiuntivi sono mostrati
-  solo nel tab Post; data d’iscrizione accanto allo username e pulsante Modifica profilo
-  accanto al menu delle azioni.
-- **Immagine Docker predefinita**: `compose.yaml` usa `skeyby/openbook:latest`,
-  aggiornato a ogni release stabile. Per fissare una versione si può impostare
-  `OPENBOOK_IMAGE`.
 - **Verifica email prima della pubblicazione**: gli account non verificati possono
   leggere, personalizzare il profilo, seguire, mettere mi piace e ricondividere.
   Nuovi post, commenti, eventi, messaggi e community richiedono la conferma email
@@ -483,26 +505,16 @@ la [roadmap](docs/roadmap.md).
   entrambe le lingue.
 
 ### Fixed
-- **Modifiche federate inoltrate**: OpenBook può aggiornare un post remoto già
-  noto con la versione verificata all’origine quando l’ID dell’Update rimanda
-  direttamente al post.
-- **Video PeerTube federati**: i nuovi import riconoscono la copertina e
-  mostrano il player PeerTube al clic su Riproduci. Se il server di origine
-  disabilita il player incorporato, la copertina rimanda al video originale.
-- **Conferma dei follow federati**: i follow in attesa vengono ricontrollati con
-  intervalli crescenti senza registrare l’attesa come errore del job.
-- **Prestazioni del feed personale con hashtag seguiti**: su MySQL, quando le
-  altre fonti riempiono già la pagina, la ricerca limita gli hashtag ai post
-  pubblici abbastanza recenti da entrarvi. Se serve completare la pagina, la
-  ricerca può estendersi allo storico. Per chi non segue hashtag, viene saltata.
+- **Prestazioni del feed personale con hashtag seguiti**: i post pubblici
+  recenti vengono verificati per primi e la ricerca si estende allo storico
+  quando serve a completare la pagina. Per chi non segue hashtag, questa
+  ricerca viene saltata.
 - **Hashtag federati**: i post con hashtag dichiarano il tipo JSON-LD
   `Hashtag`, così Mastodon può associarli alle timeline dei tag anche quando
   l'attività è firmata. La definizione è inclusa anche nei sondaggi e negli
   eventi con hashtag.
 - **Emoji nei profili remoti**: le emoji personalizzate vengono mostrate anche
   nelle etichette e nei valori dei campi aggiuntivi della biografia.
-- **Orientamento delle foto JPEG**: gli allegati e le miniature rispettano
-  l’orientamento EXIF, anche quando i metadati vengono rimossi al caricamento.
 - **Integrità delle statistiche di consegna**: eliminare una sorgente statistica
   elimina in cascata i suoi contatori giornalieri; il database impedisce bucket
   orfani. La migration ripulisce prima i bucket privi di sorgente. La rimozione
