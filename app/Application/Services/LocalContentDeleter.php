@@ -47,9 +47,10 @@ final class LocalContentDeleter
                 $content->location()->delete();
                 app(HashtagStats::class)->changed($statsBefore, null);
             } elseif ($content instanceof Comment) {
-                $content->load('post.actor', 'parent.actor');
-                $directTargets = array_filter([$content->parent?->actor ?? $content->post?->actor]);
                 $this->comments->delete($content);
+                $this->delivery->deliverComment($content, 'Delete');
+
+                return true;
             } else {
                 $content->load('event.actor', 'parent.actor');
                 $directTargets = $content->mentions->pluck('actor')

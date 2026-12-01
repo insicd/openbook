@@ -100,11 +100,20 @@ Quando una modifica arriva tramite un altro server, OpenBook può recuperare
 dall’origine la versione più recente di un post pubblico o non elencato già noto.
 
 OpenBook inoltra una risposta pubblica o non elencata ai
-follower remoti dell’autore locale del genitore immediato quando l’attività
-originale contiene una Linked Data Signature verificabile. Autore e destinatari
+follower remoti dell’autore locale del post originale, comprese le risposte
+annidate. Include anche i follower dell’autore del commento a cui si risponde,
+quando è locale. L’attività originale deve contenere una Linked Data Signature
+verificabile. Autore e destinatari
 originali vengono conservati. Le modifiche e le cancellazioni firmate dei
 commenti già inoltrati seguono lo stesso percorso. I thread e le community
 private sono esclusi.
+
+Le risposte indirizzano l’autore del post originale, l’autore del commento
+a cui si risponde e le persone menzionate. Gli stessi destinatari compaiono
+nell’audience ActivityPub e ricevono le consegne. Una modifica raggiunge anche
+le menzioni rimosse dalla versione precedente. Il modulo web propone l’autore
+e le menzioni del messaggio precedente, lasciando modificare il testo.
+Le community private usano l’audience del gruppo e il destinatario diretto.
 
 Il permalink ActivityPub di un post locale pubblico o non elencato espone i
 totali correnti di Mi piace (`likes.totalItems`), commenti

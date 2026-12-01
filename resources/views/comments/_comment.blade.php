@@ -156,6 +156,8 @@
                         'formHidden' => true,
                         'showLabel' => true,
                         'replyToName' => $displayName,
+                        'initialBody' => \App\Federation\Delivery\CommentAudience::suggestedMentions($comment, auth()->user()->actor)
+                            ->map(fn ($actor) => '@'.$actor->handle().' ')->implode(''),
                         'rows' => 2,
                     ])
                 </div>

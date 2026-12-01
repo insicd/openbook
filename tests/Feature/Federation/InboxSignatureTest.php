@@ -591,6 +591,9 @@ class InboxSignatureTest extends TestCase
         $sameInbox = $this->createRemoteActor('reader2', 'recipient.example');
         $pending = $this->createRemoteActor('pending', 'pending.example');
         $rootFollower = $this->createRemoteActor('rootreader', 'root.example');
+        if ($scenario === 'shared-followers') {
+            $rootFollower->endpoints->update(['shared_inbox' => $recipient->deliveryInboxUrl()]);
+        }
         foreach ([$remote, $recipient, $sameInbox, $pending, $rootFollower] as $follower) {
             Follow::query()->create([
                 'follower_id' => $follower->id,
@@ -607,9 +610,11 @@ class InboxSignatureTest extends TestCase
             'visibility' => $scenario === 'restricted-root' ? Post::VISIBILITY_FOLLOWERS : Post::VISIBILITY_PUBLIC,
             'published_at' => now(),
         ]);
+        $parentActor = $scenario === 'remote-parent' ? $this->createRemoteActor('anna', 'anna.example') : $parentAuthor->actor;
         $parent = Comment::query()->create([
             'post_id' => $post->id,
-            'actor_id' => $parentAuthor->actor->id,
+            'actor_id' => $parentActor->id,
+            'uri' => $parentActor->isLocal() ? null : $parentActor->uri.'/comments/parent',
             'body' => 'Local parent',
             'status' => Comment::STATUS_PUBLISHED,
         ]);
@@ -636,7 +641,7 @@ class InboxSignatureTest extends TestCase
             $activity['object']['bcc'] = [$pending->uri];
         }
         $processor = app(InboxActivityProcessor::class);
-        $forward = $scenario === 'forward';
+        $forward = in_array($scenario, ['forward', 'remote-parent', 'shared-followers'], true);
         foreach ($forward ? [$activity, $update, $delete] : [$activity] as $index => $event) {
             $signed = $scenario === 'unsigned' ? $event : app(LinkedDataSignature::class)->sign($event, $remote);
             if ($scenario === 'invalid-signature') {
@@ -647,13 +652,18 @@ class InboxSignatureTest extends TestCase
             $this->postSigned($request)->assertAccepted();
             $receipt = InboxItem::query()->where('remote_activity_uri', $event['id'])->sole();
             (new ProcessInboxActivityJob($receipt->id))->handle($processor);
-            Queue::assertPushed(DeliverActivityJob::class, $forward ? $index + 1 : 0);
+            $deliveries = $scenario === 'forward' ? 2 : 1;
+            Queue::assertPushed(DeliverActivityJob::class, $forward ? ($index + 1) * $deliveries : 0);
             if (! $forward) {
                 continue;
             }
+            if ($scenario !== 'remote-parent') {
+                Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity === $signed
+                    && $job->signingActorId === $rootOwner->actor->id
+                    && $job->inboxUrl === $recipient->endpoints->shared_inbox);
+            }
             Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity === $signed
-                && $job->signingActorId === $parentAuthor->actor->id
-                && $job->inboxUrl === $recipient->endpoints->shared_inbox);
+                && $job->inboxUrl === $rootFollower->endpoints->shared_inbox);
         }
 
         if ($scenario === 'restricted-reply') {
@@ -667,6 +677,8 @@ class InboxSignatureTest extends TestCase
     {
         return [
             'original unlisted reply, edit and deletion' => ['forward'],
+            'Mario replies to remote Anna under a local post' => ['remote-parent'],
+            'root and parent followers share an inbox' => ['shared-followers'],
             'HTTP signature only' => ['unsigned'],
             'invalid document signature' => ['invalid-signature'],
             'followers-only reply' => ['restricted-reply'],

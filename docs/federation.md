@@ -97,10 +97,19 @@ When an edit arrives through another server, OpenBook can retrieve the newer
 version of an already known public or unlisted post from the original server.
 
 OpenBook forwards a public or unlisted reply to the remote followers of the
-local author of its immediate parent when the original activity carries a
+local author of the original post, including nested replies. Followers of
+the immediate parent's author are included when that author is also local.
+Forwarding requires that the original activity carries a
 verifiable Linked Data Signature. The original author and audience are
 preserved. Signed edits and deletions of forwarded replies follow the same
 path. Private threads and communities are excluded.
+
+Replies address the original post's author, the immediate parent's author,
+and explicitly mentioned people. These recipients appear in the ActivityPub
+audience and receive deliveries. An edit also reaches mentions removed from
+the previous version. The web reply form suggests the parent's author and
+mentions, and lets the writer edit that text. Private communities use the
+group audience and the immediate reply recipient.
 
 The ActivityPub permalink of a local public or unlisted post includes the
 instance's current totals for likes (`likes.totalItems`), comments

@@ -626,7 +626,11 @@ final class RemoteNoteUpserter
             }
 
             if (($tag['type'] ?? null) === 'Mention' && is_string($tag['href'] ?? null)) {
-                $mentionedActor = Actor::query()->where('uri', $tag['href'])->where('is_local', true)->first();
+                $query = Actor::query()->where('uri', $tag['href']);
+                if (! $target instanceof Comment) {
+                    $query->where('is_local', true);
+                }
+                $mentionedActor = $query->first();
 
                 if ($mentionedActor === null) {
                     continue;

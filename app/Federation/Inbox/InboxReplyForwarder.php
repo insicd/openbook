@@ -9,7 +9,7 @@ use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Support\ActivityPubUri;
 use App\Infrastructure\Security\LinkedData\LinkedDataSignature;
 
-/** Re-deliver the author's verifiable activity to the immediate local parent's followers. */
+/** Forward verified public replies to local thread authors' followers. */
 final class InboxReplyForwarder
 {
     public function __construct(
@@ -37,13 +37,18 @@ final class InboxReplyForwarder
             return;
         }
 
-        $localAuthor = $parent->actor;
-        if (! $localAuthor->isLocal() || ! $localAuthor->isActive() || ! self::isPublicThread($parent)
+        if (! self::isPublicThread($parent)
             || $this->signatures->verifyActor($activity, $author->uri) === null) {
             return;
         }
 
-        $this->delivery->forwardToFollowers($localAuthor, $activity, $author);
+        $post = $reply->post;
+        $localAuthors = collect([$post->actor, $parent->actor])
+            ->filter(fn (Actor $actor): bool => $actor->isLocal() && $actor->isActive())->unique('id')->values();
+        $signer = $localAuthors->first();
+        if ($signer !== null) {
+            $this->delivery->forwardToFollowers($signer, $activity, $author, $localAuthors->slice(1));
+        }
     }
 
     public static function isPublicVisibility(string $visibility): bool

@@ -63,9 +63,15 @@ la [roadmap](docs/roadmap.md).
   recenti. Il totale include le risposte federate annidate e la migrazione
   riallinea i post esistenti.
 - **Inoltro delle risposte federate**. OpenBook inoltra ai follower remoti
-  dell’autore locale le risposte pubbliche o non elencate al suo contenuto quando
+  dell’autore del post originale anche le risposte pubbliche o non elencate
+  ai commenti annidati quando
   l’attività può essere verificata con la firma originale. Le modifiche e le
   cancellazioni verificabili seguono lo stesso percorso per i commenti inoltrati.
+- **Destinatari dei commenti federati**. Le risposte raggiungono l’autore
+  del post originale, l’autore del commento a cui si risponde e le persone
+  menzionate, con destinatari JSON e consegne coerenti. La modifica raggiunge
+  anche le menzioni rimosse. Il modulo di risposta propone le menzioni del
+  messaggio precedente, che restano modificabili.
 - **Contatori dei post via ActivityPub**: il JSON dei post locali pubblici e
   non elencati espone i totali di Mi piace, commenti e condivisioni, comprese
   le citazioni nel totale delle condivisioni.
