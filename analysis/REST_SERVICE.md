@@ -201,12 +201,33 @@ Rappresentazione di lettura comune a feed, dettaglio e ownership. postAnnounce �
 
 ### NewPost
 
-Contiene soltanto campi accettati in creazione, senza ereditare gli obbligatori della risposta. postContent e postVisibility sono obbligatori; future estensioni di creazione dovranno essere opzionali.
+Descrive i campi accettati in creazione, senza ereditare gli obbligatori della
+risposta. I campi sconosciuti, anche annidati, vengono ignorati. Il mapping
+esplicito legge solo i campi riconosciuti, senza passare dati interni del client
+al dominio. `postContent` e `postVisibility` sono obbligatori; future estensioni
+di creazione dovranno essere opzionali.
 
 | Nome campo | Tipo campo | Obbligatorio | Nullable | Descrizione |
 | --- | --- | --- | --- | --- |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
 | `postVisibility` | string; enum public, unlisted, followers | Sì | No | Visibilità esplicita del nuovo post. |
+| `postAttributes` | object | No | No | Legge `postLocation`, facoltativo e non nullable; ignora altri campi. |
+
+`postAttributes.postLocation` legge `locationLatitude` e
+`locationLongitude`, entrambi numeri JSON obbligatori quando la posizione è
+presente, rispettivamente negli intervalli [-90, 90] e [-180, 180]. Vale sia
+per JSON sia per il JSON del multipart. Un oggetto `postAttributes` vuoto non
+aggiunge una posizione.
+
+Il request adapter usa `NearestCityFinder` per risolvere la città e passa il suo
+`location_id` al normale flusso di pubblicazione. `PostComposer` salva il nome,
+la regione, il paese e le coordinate della città, senza conservare il punto GPS
+ricevuto. Lo staging dei video conserva lo stesso riferimento alla città.
+Se non esiste una città entro la distanza configurata, il post viene pubblicato
+senza posizione. Coordinate malformate o fuori intervallo restano errori 422.
+La ricerca riusa la query geografica esistente. Su MySQL, EXPLAIN conferma
+`geo_cities_coordinate_bucket_index` con accesso `range` per tutti e quattro
+i raggi di ricerca (1, 2, 4 e 8 gradi).
 
 ### Estensione proposta: allegati e PostPublication
 
@@ -258,7 +279,7 @@ in lowerCamelCase. Non è prevista una migrazione al prefisso `/api/v1`.
 
 ### PatchPost
 
-Stessi nomi degli input NewPost, tutti opzionali ma almeno uno presente. Campi sconosciuti e null non ammessi. Solo propri post locali semplici.
+Stessi nomi degli input NewPost, tutti opzionali ma il payload non può essere vuoto. I campi sconosciuti sono ignorati; una PATCH con soli campi sconosciuti restituisce il post invariato senza passare dal composer. I null nei campi riconosciuti non sono ammessi. Solo propri post locali semplici.
 
 | Nome campo | Tipo campo | Obbligatorio | Nullable | Descrizione |
 | --- | --- | --- | --- | --- |

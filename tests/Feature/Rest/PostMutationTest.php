@@ -82,15 +82,14 @@ class PostMutationTest extends TestCase
         $this->getJson($this->url($post))->assertNotFound();
     }
 
-    public function test_empty_invalid_null_and_unknown_patch_fields_are_rejected_without_changes(): void
+    public function test_empty_invalid_and_null_patch_fields_are_rejected_without_changes(): void
     {
         $post = $this->published();
         config(['openbook.posts.max_length' => 20]);
         foreach ([[], ['postContent' => null], ['postContent' => ''], ['postContent' => " \n\t"],
             ['postContent' => 10], ['postContent' => ['text']], ['postContent' => str_repeat('x', 21)],
             ['postVisibility' => null], ['postVisibility' => 'direct'], ['postVisibility' => 'Public'],
-            ['postContent' => null, 'postVisibility' => 'public'], ['postName' => 'New title'],
-            ['postContent' => 'New text', 'location_id' => null], ['actor_id' => $this->author->actor->id],
+            ['postContent' => null, 'postVisibility' => 'public'],
         ] as $payload) {
             $this->patchJson($this->url($post), $payload)->assertStatus(422)
                 ->assertHeader('Content-Type', 'application/problem+json')->assertJsonStructure(['errors']);
@@ -103,6 +102,21 @@ class PostMutationTest extends TestCase
         $this->assertSame('Original text', $post->fresh()->body);
         $this->assertNull($post->fresh()->edited_at);
         Queue::assertNothingPushed();
+    }
+
+    public function test_unknown_patch_fields_are_ignored_and_an_unknown_only_patch_is_a_no_op(): void
+    {
+        $post = $this->published();
+        $this->patchJson($this->url($post), ['futureField' => true, 'actor_id' => 'another-author'])
+            ->assertOk()->assertJsonPath('postContent', 'Original text')->assertJsonMissingPath('postEditedAt');
+        $this->assertNull($post->fresh()->edited_at);
+        Queue::assertNothingPushed();
+        $this->patchJson($this->url($post), [
+            'postContent' => 'New text', 'location_id' => 123, 'visibility' => 'direct',
+            'postAttributes' => ['futureAttribute' => true], 'actor_id' => 'another-author',
+        ])->assertOk()->assertJsonPath('postContent', 'New text')->assertJsonPath('postVisibility', 'public');
+        $this->assertSame($this->author->actor->id, $post->fresh()->actor_id);
+        $this->assertNull($post->fresh()->location);
     }
 
     public function test_unsupported_post_types_are_rejected_before_the_composer_can_change_them(): void

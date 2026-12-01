@@ -192,7 +192,8 @@ a single set of results and supports private ETag revalidation.
 ## Writes and relationships
 
 POST /posts accepts NewPost with required `postContent` and `postVisibility`.
-Send `application/json` for text-only posts, preserving the existing contract.
+Send `application/json` for posts without attachments. `postAttachments` is ignored
+in JSON requests.
 Send `multipart/form-data` for attachments: the `post` part contains the NewPost
 JSON with `Content-Type: application/json` and no filename; named binary parts
 contain the referenced files. Physical part order does not matter.
@@ -210,9 +211,9 @@ For example, the JSON part may contain:
 ```
 
 Send the image in a file part named `attachment1`. Each attachment references one
-distinct file in the same request; missing, repeated or unreferenced files are
-rejected. Part names start with an ASCII letter and contain only ASCII letters
-or digits, up to 64 characters; `post` is reserved. Array order determines display
+distinct file in the same request; missing or repeated references are rejected.
+Unreferenced files and extra form fields are ignored. Part names start with an
+ASCII letter and contain only ASCII letters or digits, up to 64 characters; `post` is reserved. Array order determines display
 order. Images, audio and enabled video use the same structure and the instance's
 existing type, size and count limits. `mediaAltText` is optional and nullable,
 with a maximum of 1,000 characters; an empty string means no description.
@@ -220,8 +221,33 @@ with a maximum of 1,000 characters; an empty string means no description.
 only with at least one valid attachment in multipart; whitespace-only text is
 rejected. The instance's text limit applies to both transports.
 
-Creation/editing allow public, unlisted and followers. Unknown fields, invalid
-nulls and invalid values return 422; malformed JSON returns 400 and unsupported
+Optionally include `postAttributes.postLocation` in either transport with both
+`locationLatitude` and `locationLongitude` as JSON numbers, in the ranges [-90, 90]
+and [-180, 180]. For example:
+
+```json
+{
+  "postContent": "A walk in Helsinki.",
+  "postVisibility": "public",
+  "postAttributes": {
+    "postLocation": {"locationLatitude": 60.1708, "locationLongitude": 24.9375}
+  }
+}
+```
+
+The server selects a nearby city and saves its name, region, country and city
+coordinates. The submitted GPS point is not stored as the post's location.
+Omitting `postAttributes`, or sending it as an empty object, adds no location.
+When provided, `postLocation` must contain both coordinates; unknown properties
+are ignored and null is not accepted. If no nearby city is available, the post is created
+without a location. Invalid coordinate formats or ranges still return 422.
+Location is also retained when a video submission is processed before publication.
+
+Creation/editing allow public, unlisted and followers. Unknown properties are
+ignored, including nested creation properties. Only documented writable
+properties are applied. A nonempty PATCH containing only unknown properties returns
+the unchanged post without marking it as edited. Invalid values or nulls in
+recognized properties return 422; malformed JSON returns 400 and unsupported
 request Content-Type returns 415. An oversized upload may be rejected directly
 by the web server, whose error response may not use the API's JSON format.
 
@@ -248,8 +274,8 @@ Bearer account with api scope, and do not require verified email. Existing recor
 remain readable/cancellable when video creation is disabled. Responses use
 Cache-Control: no-store. There is no staff override or independent media upload.
 
-PATCH accepts PatchPost with both text and visibility optional but at least one
-supplied; text must be nonempty. Editing returns 200 with Post, only for owned,
+PATCH accepts a nonempty PatchPost object with text and visibility optional;
+when supplied, text must be nonempty. Editing returns 200 with Post, only for owned,
 simple local posts. Attachments, location, polls, communities, quotes and direct
 posts remain outside editing and return 409. Omitted title/CW/language are
 preserved. DELETE /posts/{postId} removes only owned local posts: 204; already

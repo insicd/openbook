@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- **Posizione nei nuovi post via REST**: l'app può inviare latitudine e longitudine
+  facoltative. OpenBook associa la città vicina e salva nome, regione, paese e
+  coordinate della città, anche nei post con allegati e video. Se non trova una
+  città, pubblica il post senza posizione.
 - **Collezioni personali di post e profili**: salvataggio e rimozione dal menu
   sotto i post o dai tre puntini di un profilo. Le raccolte pubbliche e
   private hanno una descrizione facoltativa con Markdown, hashtag e menzioni,
@@ -50,6 +54,9 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- **Payload REST dei post più tolleranti**: creazione e modifica ignorano i campi
+  sconosciuti, anche nei metadati annidati e nelle richieste multipart. I campi
+  riconosciuti mantengono le normali validazioni.
 - **Intestazione dei profili più compatta**: bio e campi aggiuntivi sono mostrati
   solo nel tab Post; data d’iscrizione accanto allo username e pulsante Modifica profilo
   accanto al menu delle azioni.

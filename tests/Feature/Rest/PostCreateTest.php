@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rest;
 
 use App\Domain\Accounts\User;
+use App\Domain\Locations\GeoCity;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
@@ -82,6 +83,67 @@ class PostCreateTest extends TestCase
         $this->getJson('/rest/v1/posts/'.$ids['followers'])->assertOk();
     }
 
+    public function test_coordinates_are_replaced_with_the_catalogue_city_and_its_coordinates(): void
+    {
+        GeoCity::create([
+            'geoname_id' => 658225, 'name' => 'Helsinki', 'ascii_name' => 'Helsinki',
+            'latitude' => 60.1695, 'longitude' => 24.9354, 'latitude_bucket' => 60, 'longitude_bucket' => 24,
+            'country_code' => 'FI', 'country_name' => 'Finland', 'admin1_name' => 'Uusimaa',
+            'feature_code' => 'PPLC', 'population' => 658864, 'catalog_batch' => 'test',
+        ]);
+        foreach (['public', 'unlisted', 'followers'] as $visibility) {
+            $response = $this->postJson('/rest/v1/posts', $this->payload([
+                'postVisibility' => $visibility,
+                'postAttributes' => ['futureAttribute' => true, 'postLocation' => ['locationLatitude' => 60.1708, 'locationLongitude' => 24.9375, 'locationName' => 'Ignored']],
+            ]))->assertCreated()->assertJsonPath('postAttributes.postLocation', [
+                'locationName' => 'Helsinki', 'locationRegion' => 'Uusimaa',
+                'locationCountryCode' => 'FI', 'locationCountryName' => 'Finland',
+                'locationLatitude' => 60.1695, 'locationLongitude' => 24.9354,
+            ]);
+            $this->assertDatabaseHas('post_locations', [
+                'post_id' => $response->json('postId'), 'geo_city_id' => 658225,
+                'latitude' => 60.1695, 'longitude' => 24.9354, 'source' => 'local',
+            ]);
+            $this->getJson('/rest/v1/posts/'.$response->json('postId'))->assertOk()
+                ->assertJsonPath('postAttributes.postLocation', $response->json('postAttributes.postLocation'));
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_location_requires_an_object_with_both_numeric_coordinates(): void
+    {
+        foreach ([null, [], 'Helsinki', (object) [],
+            ['locationLatitude' => 60], ['locationLongitude' => 24],
+            ['locationLatitude' => null, 'locationLongitude' => 24],
+            ['locationLatitude' => '60.17', 'locationLongitude' => 24],
+            ['locationLatitude' => 60, 'locationLongitude' => false],
+            ['locationLatitude' => 90.01, 'locationLongitude' => 24],
+            ['locationLatitude' => -90.01, 'locationLongitude' => 24],
+            ['locationLatitude' => 60, 'locationLongitude' => 180.01],
+            ['locationLatitude' => 60, 'locationLongitude' => -180.01],
+        ] as $location) {
+            $this->postJson('/rest/v1/posts', $this->payload(['postAttributes' => ['postLocation' => $location]]))
+                ->assertUnprocessable()->assertHeader('Content-Type', 'application/problem+json');
+        }
+        foreach ([null, [], 'invalid'] as $attributes) {
+            $this->postJson('/rest/v1/posts', $this->payload(['postAttributes' => $attributes]))->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('posts', 0);
+        $this->assertDatabaseCount('post_locations', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_coordinates_without_a_nearby_city_create_the_post_without_a_location(): void
+    {
+        $this->postJson('/rest/v1/posts', $this->payload([
+            'postAttributes' => ['postLocation' => ['locationLatitude' => 0, 'locationLongitude' => 0]],
+        ]))->assertCreated()->assertJsonPath('postAttributes.postLocation', null);
+        $this->assertDatabaseCount('posts', 1);
+        $this->assertDatabaseCount('post_locations', 0);
+        $this->postJson('/rest/v1/posts', $this->payload(['postAttributes' => (object) []]))
+            ->assertCreated()->assertJsonPath('postAttributes.postLocation', null);
+    }
+
     public function test_required_fields_types_audience_and_the_configured_text_limit_are_validated(): void
     {
         config(['openbook.posts.max_length' => 20]);
@@ -101,17 +163,27 @@ class PostCreateTest extends TestCase
         $this->postJson('/rest/v1/posts', $this->payload(['postContent' => str_repeat('x', 20)]))->assertCreated();
     }
 
-    public function test_unknown_read_only_and_unsupported_creation_fields_are_rejected(): void
+    public function test_unknown_and_read_only_fields_are_ignored_without_changing_internal_post_data(): void
     {
-        foreach (['postId', 'postAuthor', 'postPublishedAt', 'postCounters', 'postName', 'postLanguage',
-            'postCW', 'postAttachments', 'postAttributes', 'postMyInteractions', 'actor_id', 'body',
-            'visibility', 'images', 'prepared_media', 'poll', 'community_id', 'addressed_group_actor_id',
-            'quoted_post_id', 'location_id', '0'] as $field) {
-            $this->postJson('/rest/v1/posts', $this->payload([$field => null]))->assertStatus(422)
-                ->assertJsonStructure(['errors' => [$field]]);
-        }
-        $this->assertDatabaseCount('posts', 0);
-        Queue::assertNothingPushed();
+        $response = $this->postJson('/rest/v1/posts', $this->payload([
+            'postId' => 'client-id', 'postAuthor' => ['personId' => 'another-author'],
+            'postCounters' => ['postLikesCount' => 999], 'postPublishedAt' => '2000-01-01',
+            'actor_id' => 'another-author', 'body' => 'Injected body', 'visibility' => 'direct',
+            'images' => ['invalid'], 'prepared_media' => ['invalid'], 'poll' => ['invalid'],
+            'community_id' => 'missing', 'addressed_group_actor_id' => 'missing',
+            'quoted_post_id' => 'missing', 'location_id' => 123, 'postAttachments' => ['ignored'],
+            'futureField' => ['anything' => true], 'postAttributes' => ['futureAttribute' => true],
+        ]))->assertCreated()->assertJsonPath('postContent', 'Hello **OpenBook**!')
+            ->assertJsonPath('postVisibility', 'public')->assertJsonPath('postCounters.postLikesCount', 0)
+            ->assertJsonPath('postAttributes.postLocation', null)->assertJsonMissingPath('futureField');
+        $post = Post::findOrFail($response->json('postId'));
+        $this->assertNotSame('client-id', $post->id);
+        $this->assertSame($this->author->actor->id, $post->actor_id);
+        $this->assertNull($post->community_id);
+        $this->assertNull($post->quoted_post_id);
+        $this->assertNull($post->conversation_id);
+        $this->assertSame(0, $post->media()->count());
+        $this->assertNull($post->poll);
     }
 
     public function test_json_format_and_authentication_are_checked_before_creation(): void

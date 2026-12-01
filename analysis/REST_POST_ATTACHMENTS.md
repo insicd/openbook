@@ -49,8 +49,8 @@ entità. Non introduce upload indipendenti, nuove code o infrastrutture obbligat
 Autenticazione Bearer, scope `api`, account e attore attivi, email verificata:
 restano i requisiti attuali. Le visibilità restano `public`, `unlisted`, `followers`.
 
-**`application/json`:** contratto attuale invariato, solo testo. Campi sconosciuti
-rifiutati, compreso `postAttachments`.
+**`application/json`:** post senza allegati. I campi sconosciuti e
+`postAttachments` vengono ignorati.
 
 **`multipart/form-data`:** una parte chiamata `post` contiene il JSON di `NewPost`;
 le altre contengono i file. La parte `post` usa `Content-Type: application/json`
@@ -79,7 +79,8 @@ Esempio della parte `post`:
 Le parti file si chiamano `attachment1` e `attachment2`. Il nome del file non
 serve per associarlo alla descrizione. `filePart` non è un URL o un media ID.
 Ogni riferimento deve corrispondere a un file distinto della richiesta; rifiutare
-riferimenti ripetuti, file mancanti e file non referenziati. Usare nomi semplici,
+riferimenti ripetuti e file mancanti. File non referenziati, metadati sconosciuti
+e campi form aggiuntivi vengono ignorati. Usare nomi semplici,
 senza array annidati: lettere ASCII e cifre, con una lettera iniziale, massimo
 64 caratteri; `post` è riservato. Il contratto si applica ai campi ricevuti dal
 parser PHP: non si aggiunge un parser per recuperare header delle singole parti

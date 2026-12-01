@@ -198,7 +198,8 @@ la rivalidazione privata via ETag.
 ## Scritture e relazioni
 
 POST /posts accetta NewPost con `postContent` e `postVisibility` obbligatori.
-Inviare `application/json` per post solo testuali, mantenendo il contratto attuale.
+Inviare `application/json` per post senza allegati. `postAttachments` viene
+ignorato nelle richieste JSON.
 Per gli allegati usare `multipart/form-data`: la parte `post` contiene il JSON di
 NewPost con `Content-Type: application/json` e senza filename; le parti binarie
 nominate contengono i file referenziati. L'ordine fisico delle parti non conta.
@@ -216,9 +217,10 @@ Esempio della parte JSON:
 ```
 
 Inviare l'immagine in una parte file chiamata `attachment1`. Ogni allegato
-referenzia un file distinto nella stessa richiesta; riferimenti mancanti, ripetuti
-o file non referenziati vengono rifiutati. I nomi iniziano con una lettera ASCII
-e contengono solo lettere ASCII o cifre, fino a 64 caratteri; `post` è riservato.
+referenzia un file distinto nella stessa richiesta; riferimenti mancanti o ripetuti
+vengono rifiutati. File non referenziati e campi form aggiuntivi vengono ignorati.
+I nomi iniziano con una lettera ASCII e contengono solo lettere ASCII o cifre,
+fino a 64 caratteri; `post` è riservato.
 L'ordine nell'array determina la presentazione. Immagini, audio e video abilitati
 usano la stessa struttura e i limiti esistenti dell'istanza per tipo, dimensioni
 e numero. `mediaAltText` è facoltativo e nullable, massimo 1.000 caratteri; stringa
@@ -227,9 +229,35 @@ multipart. `postContent` vuoto è consentito solo in multipart con almeno un
 allegato valido; testo composto soltanto da spazi è rifiutato. Il limite testuale
 dell'istanza vale per entrambe le modalità.
 
-Le visibilità in creazione/modifica sono public, unlisted e followers. Campi
-sconosciuti, null non ammessi e valori non validi danno 422; JSON malformato dà 400,
-Content-Type della richiesta non supportato 415. Un upload troppo grande può
+È possibile includere `postAttributes.postLocation` in entrambe le modalità con
+`locationLatitude` e `locationLongitude` come numeri JSON, rispettivamente negli
+intervalli [-90, 90] e [-180, 180]. Per esempio:
+
+```json
+{
+  "postContent": "A walk in Helsinki.",
+  "postVisibility": "public",
+  "postAttributes": {
+    "postLocation": {"locationLatitude": 60.1708, "locationLongitude": 24.9375}
+  }
+}
+```
+
+Il server seleziona una città vicina e salva il suo nome, regione, paese e
+coordinate della città. Il punto GPS inviato non viene salvato come posizione
+del post. Omettere `postAttributes`, oppure inviarlo come oggetto vuoto, non
+aggiunge una posizione. Quando presente, `postLocation` deve contenere entrambe
+le coordinate; i campi sconosciuti vengono ignorati e null non è accettato.
+Se non è disponibile una città vicina, il post viene creato senza posizione. Coordinate malformate o
+fuori intervallo restano errori 422. La posizione viene mantenuta anche durante
+l'elaborazione dei post con video prima della pubblicazione.
+
+Le visibilità in creazione/modifica sono public, unlisted e followers. I campi
+sconosciuti vengono ignorati, anche negli oggetti annidati della creazione.
+Vengono applicate solo le proprietà documentate come scrivibili. Una PATCH non
+vuota con soli campi sconosciuti restituisce il post invariato senza marcarlo
+come modificato. Valori non validi o null nei campi riconosciuti danno 422;
+JSON malformato dà 400, Content-Type della richiesta non supportato 415. Un upload troppo grande può
 essere rifiutato direttamente dal server web, con errore non necessariamente JSON.
 
 La creazione restituisce 201 con Post e relativa Location dopo la pubblicazione
@@ -256,8 +284,8 @@ Bearer attivo e scope api, senza obbligo di email verificata. Record esistenti
 restano consultabili/annullabili se la creazione video viene disabilitata.
 Risposte con Cache-Control: no-store. Nessuna delega staff o upload media indipendente.
 
-PATCH accetta PatchPost con testo e visibilità opzionali, almeno uno presente;
-il testo non può essere vuoto. La modifica restituisce 200 con Post solo per
+PATCH accetta un oggetto PatchPost non vuoto con testo e visibilità opzionali;
+quando presente, il testo non può essere vuoto. La modifica restituisce 200 con Post solo per
 propri post locali semplici. Allegati, posizione, sondaggi, community, citazioni e
 direct restano esclusi dalla modifica: 409. Titolo/CW/lingua omessi si conservano.
 DELETE /posts/{postId} elimina solo propri post locali: 204; post già eliminato
