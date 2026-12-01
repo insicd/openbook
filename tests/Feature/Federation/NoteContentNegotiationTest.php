@@ -57,7 +57,9 @@ class NoteContentNegotiationTest extends TestCase
         $this->get(route('posts.show', $post), ['Accept' => 'application/activity+json'])
             ->assertOk()
             ->assertJsonPath('likes', ['type' => 'Collection', 'totalItems' => 4])
-            ->assertJsonPath('replies', ['type' => 'Collection', 'totalItems' => 7])
+            ->assertJsonPath('replies.type', 'OrderedCollection')
+            ->assertJsonPath('replies.totalItems', 7)
+            ->assertJsonPath('replies.first', route('posts.replies', [$post, 'page' => 1]))
             ->assertJsonPath('shares', ['type' => 'Collection', 'totalItems' => 9]);
     }
 
@@ -80,6 +82,7 @@ class NoteContentNegotiationTest extends TestCase
             ->assertJsonMissingPath('likes')
             ->assertJsonMissingPath('replies')
             ->assertJsonMissingPath('shares');
+        $this->get(route('posts.replies', $post))->assertNotFound();
     }
 
     public function test_a_titled_post_exposes_name_and_a_bold_content_fallback(): void
@@ -124,6 +127,7 @@ class NoteContentNegotiationTest extends TestCase
 
         $this->get(route('posts.show', $post), ['Accept' => 'application/activity+json'])
             ->assertNotFound();
+        $this->actingAs($author)->get(route('posts.replies', $post))->assertNotFound();
     }
 
     public function test_a_top_level_comment_replies_to_the_post(): void

@@ -68,7 +68,7 @@ final class ForwardedActivityAuthenticator
             return null;
         }
 
-        if (! $this->sameOrigin($activityId, $claimedActorUri)) {
+        if (! ActivityPubUri::sameOrigin($activityId, $claimedActorUri)) {
             Log::channel('single')->info('federation.inbox.forward_rejected', [
                 'reason' => 'activity_not_same_origin_as_actor',
                 'activity_id' => $activityId,
@@ -193,31 +193,6 @@ final class ForwardedActivityAuthenticator
         }
 
         return null;
-    }
-
-    private function sameOrigin(string $left, string $right): bool
-    {
-        $a = parse_url($left);
-        $b = parse_url($right);
-
-        if (! is_array($a) || ! is_array($b)
-            || ! isset($a['scheme'], $a['host'], $b['scheme'], $b['host'])
-        ) {
-            return false;
-        }
-
-        if (strcasecmp((string) $a['scheme'], (string) $b['scheme']) !== 0) {
-            return false;
-        }
-
-        if (strcasecmp((string) $a['host'], (string) $b['host']) !== 0) {
-            return false;
-        }
-
-        $portA = $a['port'] ?? ($a['scheme'] === 'https' ? 443 : 80);
-        $portB = $b['port'] ?? ($b['scheme'] === 'https' ? 443 : 80);
-
-        return (int) $portA === (int) $portB;
     }
 
     private function isLocalHostUri(string $uri): bool

@@ -57,6 +57,22 @@ final class ActivityDelivery
     }
 
     /**
+     * Queue the forwarded activity in the same transaction as the stored reply.
+     *
+     * @param  array<string, mixed>  $activity  The original, verified activity with its own signature.
+     */
+    public function forwardToFollowers(Actor $localActor, array $activity, Actor $origin): bool
+    {
+        $origin->loadMissing('endpoints');
+        $inboxes = $this->remoteFollowerInboxes($localActor)->diff([
+            $origin->endpoints?->shared_inbox,
+            $origin->endpoints?->inbox,
+        ]);
+
+        return $this->dispatchToInboxes($inboxes, $activity, $localActor, transactional: true);
+    }
+
+    /**
      * Consegna un'attivita' a un singolo Actor remoto (Follow, Accept,
      * Reject, Like, Undo mirati a un solo destinatario).
      *
@@ -589,14 +605,16 @@ final class ActivityDelivery
         return $activity;
     }
 
-    private function dispatchToInboxes(Collection $inboxUrls, array $activity, Actor $signingActor, ?string $relayId = null): void
+    private function dispatchToInboxes(Collection $inboxUrls, array $activity, Actor $signingActor, ?string $relayId = null, bool $transactional = false): bool
     {
         if (! $signingActor->isLocal() || $inboxUrls->isEmpty()) {
-            return;
+            return false;
         }
 
         $activity = $this->signedActivity($signingActor, $activity);
+        $inTransaction = $transactional && Queue::connection('local_delivery') instanceof DatabaseQueue;
 
+        $queued = false;
         foreach ($inboxUrls as $inboxUrl) {
             if (app(DomainBlockManager::class)->isBlockedUrl($inboxUrl)) {
                 Log::channel('single')->info('federation.delivery_skipped', [
@@ -609,7 +627,12 @@ final class ActivityDelivery
                 continue;
             }
 
-            DeliverActivityJob::dispatch($inboxUrl, $activity, $signingActor->id, $relayId)->afterCommit();
+            if ($inTransaction) {
+                $this->enqueueDirectInTransaction($signingActor, $inboxUrl, $activity, relayId: $relayId);
+            } else {
+                DeliverActivityJob::dispatch($inboxUrl, $activity, $signingActor->id, $relayId)->afterCommit();
+            }
+            $queued = true;
 
             Log::channel('single')->info('federation.delivery_queued', [
                 'inbox' => $inboxUrl,
@@ -618,5 +641,7 @@ final class ActivityDelivery
                 'signing_actor_id' => $signingActor->id,
             ]);
         }
+
+        return $queued;
     }
 }

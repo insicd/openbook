@@ -8,9 +8,37 @@ namespace App\Federation\Support;
  */
 final class ActivityPubUri
 {
+    public static function id(mixed $value): ?string
+    {
+        $id = is_array($value) ? ($value['id'] ?? null) : $value;
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
     public static function same(string $left, string $right): bool
     {
         return self::normalize($left) === self::normalize($right);
+    }
+
+    public static function sameOrigin(string $left, string $right): bool
+    {
+        $left = parse_url($left);
+        $right = parse_url($right);
+
+        if (! isset($left['scheme'], $left['host'], $right['scheme'], $right['host'])) {
+            return false;
+        }
+
+        $scheme = strtolower($left['scheme']);
+        $defaultPort = match ($scheme) {
+            'https' => 443,
+            'http' => 80,
+            default => null,
+        };
+
+        return $defaultPort !== null && $scheme === strtolower($right['scheme'])
+            && strcasecmp($left['host'], $right['host']) === 0
+            && ($left['port'] ?? $defaultPort) === ($right['port'] ?? $defaultPort);
     }
 
     public static function normalize(string $uri): string

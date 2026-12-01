@@ -429,6 +429,10 @@ final class RemoteNoteUpserter
         /** @var Comment $comment */
         $comment = Comment::query()->where('uri', $noteUri)->first() ?? new Comment(['uri' => $noteUri]);
         $wasNew = ! $comment->exists;
+        if (! $wasNew && (! $comment->isPublished() || $comment->post_id !== $postId
+            || $comment->parent_comment_id !== $parentComment?->id || $comment->actor_id !== $actor->id)) {
+            return null;
+        }
 
         $published = $note['published'] ?? null;
 
@@ -453,13 +457,13 @@ final class RemoteNoteUpserter
         $comment->save();
 
         if ($wasNew) {
+            Post::query()->whereKey($postId)->increment('comments_count');
             if ($parentComment !== null) {
                 $parentComment->increment('replies_count');
                 if ($notifyMentions) {
                     $this->notificationCreator->notify($parentComment->actor, Notification::TYPE_REPLY, $actor, $comment);
                 }
             } elseif ($parentPost !== null) {
-                $parentPost->increment('comments_count');
                 if ($notifyMentions) {
                     $this->notificationCreator->notify($parentPost->actor, Notification::TYPE_COMMENT, $actor, $comment);
                 }

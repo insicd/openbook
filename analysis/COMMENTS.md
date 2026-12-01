@@ -302,3 +302,39 @@ le aggiunte sono limitate alle due forme di percorso e ai tre schemi concordati.
 La cache degli autori proposta durante l'analisi delle query duplicate non è
 stata introdotta, secondo la decisione dell'utente: il caricamento corrente
 raggruppa già gli autori e non esegue query per ciascun commento.
+
+## 11. Lettura federata del thread e riallineamento dei contatori
+
+Il permalink ActivityPub espone già il totale delle risposte. Il peer deve
+poter raggiungere i singoli oggetti per importare il thread. `replies` indica
+una `OrderedCollection` paginata sul server del post. La lista include gli
+URI canonici dei commenti pubblicati del thread, dai più recenti. Ogni Note
+conserva il proprio `inReplyTo`, anche quando punta a un commento. Le pagine usano `first`,
+`orderedItems`, `partOf` e `next` di ActivityStreams. Una risposta remota viene
+riletta dalla sua origine e il ricevente applica i controlli di visibilità
+esistenti. La raccolta usa la visibilità anonima del post locale pubblicato.
+
+Il recupero già limitato ordina le Note ricevute in modo da ingerire un padre
+presente nello stesso lotto prima dei figli. Le nuove risposte federate a ogni profondità incrementano il totale del post
+e il conteggio del padre diretto quando presente. Una migrazione ricalcola i
+totali dai commenti pubblicati con aggiornamenti a lotti.
+
+I test verificano il percorso tra due istanze simulate, la visibilità e le
+risposte arrivate prima del padre. Su MySQL, con 15.000 commenti simulati,
+le query delle pagine e del ricalcolo usano `comments_post_id_created_at_index`.
+Il ricalcolo eseguito più volte produce gli stessi totali.
+
+## 12. Consegna delle risposte ActivityPub
+
+Per una nuova risposta a un post o a un commento di un autore locale,
+OpenBook inoltra l'attività originale ai follower remoti del genitore
+immediato se il thread e la risposta sono pubblici o non elencati. Il
+documento deve contenere una Linked Data Signature verificabile dell'autore.
+La firma HTTP di trasporto è locale. Autore, firma del documento e audience
+restano quelli originali. Modifiche e cancellazioni autenticate con la stessa
+modalità possono raggiungere i follower anche quando non seguono l'autore
+del commento. Le risposte ristrette non vengono pubblicate nei thread pubblici.
+
+Mastodon riceve e contabilizza Like e Announce senza rilanciarli ai follower
+dell'autore originale. I contatori e la raccolta `replies` restano disponibili
+per recuperare informazioni mancanti all'origine.

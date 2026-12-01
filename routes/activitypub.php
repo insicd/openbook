@@ -9,6 +9,7 @@ use App\Http\Controllers\Federation\InboxController;
 use App\Http\Controllers\Federation\InstanceInfoController;
 use App\Http\Controllers\Federation\NodeInfoController;
 use App\Http\Controllers\Federation\OutboxController;
+use App\Http\Controllers\Federation\PostRepliesController;
 use App\Http\Controllers\Federation\ProfileCollectionsController;
 use App\Http\Controllers\Federation\RelayActorController;
 use App\Http\Controllers\Federation\WebFingerController;
@@ -75,6 +76,10 @@ Route::get('/users/{username}/outbox', [OutboxController::class, 'show'])
 Route::get('/users/{username}/events', [EventsCollectionController::class, 'show'])
     ->where('username', '[A-Za-z0-9_]+')
     ->name('events.collection');
+
+Route::get('/posts/{post}/replies', PostRepliesController::class)
+    ->whereUuid('post')
+    ->name('posts.replies');
 
 Route::get('/users/{username}/collections', [ProfileCollectionsController::class, 'index'])
     ->where('username', '[A-Za-z0-9_]+')

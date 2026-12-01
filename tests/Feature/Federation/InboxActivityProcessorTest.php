@@ -14,6 +14,7 @@ use App\Domain\Reactions\Announce;
 use App\Domain\Reactions\Like;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
+use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Inbox\InboxActivityProcessor;
 use App\Federation\Inbox\InboxItem;
 use App\Federation\Serialization\ActivitySerializer;
@@ -21,6 +22,7 @@ use App\Federation\Serialization\NoteSerializer;
 use App\Infrastructure\Media\Media;
 use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\CreatesAccounts;
@@ -39,6 +41,38 @@ use Tests\TestCase;
 class InboxActivityProcessorTest extends TestCase
 {
     use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
+
+    public function test_forwarding_jobs_are_committed_with_the_reply(): void
+    {
+        $local = $this->createFullAccount('replyowner');
+        $origin = $this->createRemoteActor('replyauthor');
+        $follower = $this->createRemoteActor('follower', 'follower.example');
+        Follow::query()->create([
+            'follower_id' => $follower->id,
+            'following_id' => $local->actor->id,
+            'status' => Follow::STATUS_ACCEPTED,
+            'requested_at' => now(),
+        ]);
+        $activity = [
+            'id' => $origin->uri.'/statuses/reply/activity',
+            'type' => 'Create',
+            'actor' => $origin->uri,
+            'signature' => ['type' => 'RsaSignature2017'],
+        ];
+        $delivery = app(ActivityDelivery::class);
+
+        DB::beginTransaction();
+        try {
+            $this->assertTrue($delivery->forwardToFollowers($local->actor, $activity, $origin));
+            $this->assertDatabaseCount('jobs', 1);
+        } finally {
+            DB::rollBack();
+        }
+        $this->assertDatabaseCount('jobs', 0);
+
+        DB::transaction(fn () => $delivery->forwardToFollowers($local->actor, $activity, $origin));
+        $this->assertDatabaseCount('jobs', 1);
+    }
 
     /**
      * @param  array<string, mixed>  $activity

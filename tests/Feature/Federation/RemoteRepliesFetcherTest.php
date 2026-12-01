@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Federation;
 
+use App\Application\Services\CommentComposer;
+use App\Application\Services\CommentSoftDeleter;
 use App\Domain\Comments\Comment;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
+use App\Federation\Replies\RemoteRepliesFetcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -108,6 +111,52 @@ class RemoteRepliesFetcherTest extends TestCase
         $this->assertSame(1, $post->fresh()->comments_count);
         $this->assertNotNull($post->fresh()->replies_fetched_at);
         $this->assertSame(0, Notification::query()->count());
+    }
+
+    public function test_openbook_replies_round_trip_with_child_before_parent_and_count_once(): void
+    {
+        $source = $this->createFullAccount('source');
+        $post = Post::query()->create([
+            'actor_id' => $source->actor->id, 'body' => 'Original post',
+            'visibility' => Post::VISIBILITY_PUBLIC, 'status' => Post::STATUS_PUBLISHED, 'published_at' => now(),
+        ]);
+        $composer = app(CommentComposer::class);
+        $parent = $composer->compose($source->actor, $post, 'Parent');
+        $child = $composer->compose($source->actor, $post, 'Child', $parent);
+        $child->forceFill(['created_at' => $parent->created_at->copy()->addSecond()])->save();
+
+        $host = 'source.example';
+        $origin = 'https://'.$host;
+        $postUrl = route('posts.show', $post);
+        $collectionUrl = route('posts.replies', $post);
+        $parentUrl = route('comments.show', $parent);
+        $childUrl = route('comments.show', $child);
+        $documents = [];
+        foreach ([$postUrl, $collectionUrl, $collectionUrl.'?page=1', $parentUrl, $childUrl] as $url) {
+            $response = $this->get($url, ['Accept' => 'application/activity+json'])->assertOk();
+            $payload = json_encode($response->json(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            $documents[str_replace(url('/'), $origin, $url)] = Http::response(str_replace(url('/'), $origin, $payload));
+        }
+        Http::fake($documents);
+        Http::preventStrayRequests();
+
+        $remote = $this->createRemoteActor($source->username, $host);
+        $copy = $this->createRemotePost($remote);
+        $copy->update(['uri' => str_replace(url('/'), $origin, $postUrl)]);
+        $fetcher = app(RemoteRepliesFetcher::class);
+        $fetcher->fetchReplies($copy, force: true);
+        $fetcher->fetchReplies($copy, force: true);
+
+        $importedParent = Comment::query()->where('uri', str_replace(url('/'), $origin, $parentUrl))->sole();
+        $importedChild = Comment::query()->where('uri', str_replace(url('/'), $origin, $childUrl))->sole();
+        $this->assertSame($copy->id, $importedChild->post_id);
+        $this->assertSame($importedParent->id, $importedChild->parent_comment_id);
+        $this->assertSame(1, $importedParent->replies_count);
+        $this->assertSame(2, $copy->fresh()->comments_count);
+
+        app(CommentSoftDeleter::class)->delete($importedChild);
+        $this->assertSame(1, $copy->fresh()->comments_count);
+        $this->assertSame(0, $importedParent->fresh()->replies_count);
     }
 
     public function test_fetched_reply_inherits_its_create_language_context(): void

@@ -99,11 +99,23 @@ Gli avvisi sui contenuti e i permessi di lettura valgono anche per i post import
 Quando una modifica arriva tramite un altro server, OpenBook può recuperare
 dall’origine la versione più recente di un post pubblico o non elencato già noto.
 
+OpenBook inoltra una risposta pubblica o non elencata ai
+follower remoti dell’autore locale del genitore immediato quando l’attività
+originale contiene una Linked Data Signature verificabile. Autore e destinatari
+originali vengono conservati. Le modifiche e le cancellazioni firmate dei
+commenti già inoltrati seguono lo stesso percorso. I thread e le community
+private sono esclusi.
+
 Il permalink ActivityPub di un post locale pubblico o non elencato espone i
 totali correnti di Mi piace (`likes.totalItems`), commenti
 (`replies.totalItems`) e condivisioni (`shares.totalItems`) noti all’istanza.
 Il totale delle condivisioni include le citazioni, come nella pagina web.
-Queste collezioni contengono solo i totali.
+La collezione `replies` rimanda alle pagine con gli URL dei commenti pubblicati,
+incluse le risposte annidate, a partire dai più recenti. Le istanze che non
+hanno ricevuto i commenti nell’inbox possono scaricarli dai rispettivi server
+di origine e ricostruire il thread tramite `inReplyTo`.
+Il totale dei commenti include le risposte annidate. L’aggiornamento dell’istanza
+ricalcola i totali salvati dei post esistenti.
 
 I video PeerTube importati possono mostrare la copertina e il pulsante Riproduci.
 La riproduzione usa il server originale. Se quel server disabilita il player

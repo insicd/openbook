@@ -3,6 +3,7 @@
 namespace App\Federation\Inbox;
 
 use App\Domain\Posts\PostLanguage;
+use App\Federation\Support\ActivityPubUri;
 use App\Federation\Support\JsonLdLanguage;
 
 /**
@@ -159,10 +160,9 @@ final class RemotePostObject
     public static function inReplyToTarget(array $document): ?string
     {
         foreach (['inReplyTo', 'inReplyToAtomUri'] as $field) {
-            $value = $document[$field] ?? null;
-
-            if (is_string($value) && $value !== '') {
-                return $value;
+            $id = ActivityPubUri::id($document[$field] ?? null);
+            if ($id !== null) {
+                return $id;
             }
         }
 

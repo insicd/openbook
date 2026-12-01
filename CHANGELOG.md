@@ -58,6 +58,14 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- **Commenti federati**. Le istanze possono recuperare il thread di un post
+  OpenBook tramite la collezione ActivityPub `replies`, dalle risposte più
+  recenti. Il totale include le risposte federate annidate e la migrazione
+  riallinea i post esistenti.
+- **Inoltro delle risposte federate**. OpenBook inoltra ai follower remoti
+  dell’autore locale le risposte pubbliche o non elencate al suo contenuto quando
+  l’attività può essere verificata con la firma originale. Le modifiche e le
+  cancellazioni verificabili seguono lo stesso percorso per i commenti inoltrati.
 - **Contatori dei post via ActivityPub**: il JSON dei post locali pubblici e
   non elencati espone i totali di Mi piace, commenti e condivisioni, comprese
   le citazioni nel totale delle condivisioni.

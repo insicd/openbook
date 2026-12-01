@@ -9,6 +9,7 @@ use App\Domain\Posts\Post;
 use App\Domain\Posts\PostBodyRenderer;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorUrls;
+use App\Federation\Replies\PostRepliesCollection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -154,7 +155,7 @@ final class NoteSerializer
 
         if ($includeInteractionTotals && ! $post->isRemote()) {
             $note['likes'] = ['type' => 'Collection', 'totalItems' => $post->likes_count];
-            $note['replies'] = ['type' => 'Collection', 'totalItems' => $post->comments_count];
+            $note['replies'] = PostRepliesCollection::summary($post);
             $note['shares'] = ['type' => 'Collection', 'totalItems' => $post->announces_count];
         }
 
