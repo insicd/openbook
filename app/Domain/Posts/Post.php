@@ -327,8 +327,12 @@ class Post extends Model
         return $this->scopeVisibleToActorId($query, $viewer?->id);
     }
 
-    /** @param Builder<Post> $query */
-    public function scopeAvailableInCollections(Builder $query, ?Actor $viewer): Builder
+    /**
+     * Published posts available to a viewer outside private conversations.
+     *
+     * @param  Builder<Post>  $query
+     */
+    public function scopeAvailableTo(Builder $query, ?Actor $viewer): Builder
     {
         return $query->where('posts.status', self::STATUS_PUBLISHED)->excludingPrivateMessages()->visibleTo($viewer);
     }

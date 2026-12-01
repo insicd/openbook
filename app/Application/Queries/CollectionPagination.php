@@ -14,13 +14,26 @@ final class CollectionPagination
 {
     public function collections(Builder $query, mixed $after, int $limit): ?CollectionPage
     {
+        return $this->ordered($query, $after, $limit, 'name', descending: false, nullable: false);
+    }
+
+    public function recent(Builder $query, mixed $after, int $limit): ?CollectionPage
+    {
+        return $this->ordered($query, $after, $limit, 'created_at', descending: true, nullable: true);
+    }
+
+    private function ordered(Builder $query, mixed $after, int $limit, string $attribute, bool $descending, bool $nullable): ?CollectionPage
+    {
         if ($after !== null) {
-            $anchor = $this->anchor($query, $after, ['collections.id', 'collections.name']);
+            $model = $query->getModel();
+            $key = $model->getQualifiedKeyName();
+            $column = $model->qualifyColumn($attribute);
+            $anchor = $this->anchor($query, $after, [$key, $column]);
             if ($anchor === null) {
                 return null;
             }
 
-            $this->seek($query, 'collections.name', 'collections.id', $anchor->name, $anchor->id, descending: false, nullable: false);
+            $this->seek($query, $column, $key, $anchor->getRawOriginal($attribute), $anchor->getKey(), $descending, $nullable);
         }
 
         return new CollectionPage($query->limit($limit + 1)->get(), $limit);

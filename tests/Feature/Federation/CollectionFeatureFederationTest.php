@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
 use Tests\TestCase;
@@ -34,6 +35,7 @@ class CollectionFeatureFederationTest extends TestCase
         Http::preventStrayRequests();
         $owner = $this->createFullAccount('curator');
         $remote = $this->createRemoteActor('peer');
+        $remote->endpoints()->update(['declares_feature_policy' => true]);
         $other = $this->createRemoteActor('other', 'elsewhere.example');
         $collection = Collection::create(['actor_id' => $owner->actor->id, 'name' => 'Reading people', 'visibility' => 'private']);
         $collection->actors()->attach($remote);
@@ -74,6 +76,12 @@ class CollectionFeatureFederationTest extends TestCase
         $queuedAdd = Queue::pushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Add')->sole();
         app()->call([$queuedAdd, 'handle']);
         Http::assertNothingSent();
+
+        $remote->endpoints()->update(['declares_feature_policy' => false]);
+        $this->delete(route('collections.actors.remove', [$collection, $remote]))->assertRedirect();
+        $this->post(route('collections.actors.save', [$collection, $remote]))->assertRedirect();
+        $this->get($url, self::AP)->assertOk()->assertJsonPath('orderedItems', []);
+        $this->assertSame(CollectionFeature::REVOKED, $feature->fresh()->state);
     }
 
     public function test_a_response_for_a_removed_profile_does_not_authorize_a_readded_profile(): void
@@ -90,8 +98,42 @@ class CollectionFeatureFederationTest extends TestCase
         $this->assertSame(InboxItem::STATUS_IGNORED, $this->process(['type' => 'Accept', 'object' => $old, 'result' => $remote->uri.'/stamp'], $remote));
         $current = $collection->features()->sole();
         $this->assertSame(CollectionFeature::PENDING, $current->state);
+        $remote->endpoints()->update(['declares_feature_policy' => false]);
+        $url = route('collections.show', $collection);
+        $this->get($url, self::AP)->assertOk()->assertJsonPath('orderedItems.0.featuredObject', $remote->uri);
         $this->assertSame(InboxItem::STATUS_PROCESSED, $this->process(['type' => 'Reject', 'object' => $current->request_uri], $remote));
+        $this->delete(route('collections.actors.remove', [$collection, $remote]))->assertRedirect();
+        $this->post(route('collections.actors.save', [$collection, $remote]))->assertRedirect();
         $this->assertSame(CollectionFeature::REJECTED, $current->fresh()->state);
+        $this->get($url, self::AP)->assertOk()->assertJsonPath('orderedItems', []);
+    }
+
+    #[TestWith([false], 'while private')]
+    #[TestWith([true], 'while waiting for a new authorization')]
+    public function test_a_late_revocation_blocks_opt_out_on_republication(bool $requestAgain): void
+    {
+        Queue::fake([DeliverActivityJob::class, ProcessInboxActivityJob::class]);
+        $owner = $this->createFullAccount('curator');
+        $remote = $this->createRemoteActor('peer');
+        $collection = Collection::create(['actor_id' => $owner->actor->id, 'name' => 'Profiles', 'visibility' => 'public']);
+        $this->actingAs($owner)->post(route('collections.actors.save', [$collection, $remote]))->assertRedirect();
+        $feature = $collection->features()->sole();
+        $grant = $remote->uri.'/authorization';
+        $this->assertSame(InboxItem::STATUS_PROCESSED, $this->process([
+            'type' => 'Accept', 'object' => $feature->request_uri, 'result' => $grant,
+        ], $remote));
+
+        $patch = route('collections.update', $collection);
+        $this->patch($patch, ['visibility' => 'private'])->assertRedirect();
+        if ($requestAgain) {
+            $this->patch($patch, ['visibility' => 'public'])->assertRedirect();
+            $this->assertSame(CollectionFeature::PENDING, $feature->fresh()->state);
+        }
+        $receipt = $this->receiveSigned(['type' => 'Delete', 'actor' => $remote->uri, 'object' => $grant], $remote);
+        $this->assertSame(InboxItem::STATUS_PROCESSED, $receipt->status);
+        $remote->endpoints()->update(['declares_feature_policy' => false]);
+        $this->patch($patch, ['visibility' => 'public'])->assertRedirect();
+        $this->assertSame(CollectionFeature::REVOKED, $feature->fresh()->state);
         $this->get(route('collections.show', $collection), self::AP)->assertOk()->assertJsonPath('orderedItems', []);
     }
 

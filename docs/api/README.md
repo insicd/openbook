@@ -158,6 +158,23 @@ the first item together with the new collection. The resulting `201` includes
 the collection and its `Location`. Item `PUT` and `DELETE` requests set or
 clear membership in the specified collection and return `204`.
 
+## Notifications
+
+`GET /rest/v1/me/notifications` returns the authenticated account’s
+notifications from newest to oldest. Use `limit` (20 by default, up to 100)
+and follow the `Link` header, which supplies the `after` anchor for the next
+page. An unavailable anchor returns `422`.
+
+Each entry includes its type, date, read state and plain-text message. The
+actor and a post, comment or profile destination are included when available.
+`GET /rest/v1/me/notifications/unread-count` returns `notificationUnreadCount`
+for the badge. Both GETs support `If-None-Match` and leave read state unchanged.
+
+Send `{"notificationRead": true}` with `PATCH /rest/v1/me/notifications` to
+mark all notifications as read, or append `/{notificationId}` to mark just one.
+A successful request returns `204`. Notification read state is separate from
+conversation read state.
+
 ## Search
 
 `GET /rest/v1/search?q=alex` returns one array per entity type searched.
@@ -346,7 +363,7 @@ PKCE support cannot complete this flow automatically.
 
 ## Planned extensions
 
-Planned extensions include Community, Event and Notification resources,
+Planned extensions include Community and Event resources,
 hashtag catalogs, detail and follow, and search for additional entities.
 Changing post attachments, polls, quotes, messaging and further settings
 still need dedicated contracts.

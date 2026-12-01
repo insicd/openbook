@@ -141,7 +141,7 @@ final class CollectionManager
                 return;
             }
             if ($item instanceof Actor) {
-                $this->federation->publish($collection, announce: ! $wasFederated);
+                $this->federation->publish($collection, announce: ! $wasFederated, addedActor: $item);
             } elseif ($collection->postsFor(null)->whereKey($item->id)->exists()) {
                 if ($wasFederated) {
                     $this->federation->updateCollection($collection);
@@ -172,15 +172,13 @@ final class CollectionManager
         DB::transaction(function () use ($collection, $item): void {
             $collection = Collection::query()->lockForUpdate()->findOrFail($collection->id);
             $wasFederated = $this->isFederated($collection);
-            if ($item instanceof Actor) {
-                $this->federation->remove($collection, $item);
-            }
+            $removedReference = $item instanceof Actor && $this->federation->remove($collection, $item);
             if ($this->items($collection, $item)->detach($item->id) === 0 || ! $wasFederated) {
                 return;
             }
             if (! $this->isFederated($collection)) {
                 $this->federation->unpublish($collection);
-            } elseif ($item instanceof Post) {
+            } elseif ($item instanceof Post || $removedReference) {
                 $this->federation->updateCollection($collection);
             }
         });
@@ -200,7 +198,7 @@ final class CollectionManager
             return;
         }
 
-        abort_unless(Post::query()->whereKey($item->id)->availableInCollections($viewer)->exists(), 404);
+        abort_unless(Post::query()->whereKey($item->id)->availableTo($viewer)->exists(), 404);
     }
 
     private function items(Collection $collection, Post|Actor $item): BelongsToMany

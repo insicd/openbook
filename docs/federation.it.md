@@ -99,6 +99,12 @@ Gli avvisi sui contenuti e i permessi di lettura valgono anche per i post import
 Quando una modifica arriva tramite un altro server, OpenBook può recuperare
 dall’origine la versione più recente di un post pubblico o non elencato già noto.
 
+Il permalink ActivityPub di un post locale pubblico o non elencato espone i
+totali correnti di Mi piace (`likes.totalItems`), commenti
+(`replies.totalItems`) e condivisioni (`shares.totalItems`) noti all’istanza.
+Il totale delle condivisioni include le citazioni, come nella pagina web.
+Queste collezioni contengono solo i totali.
+
 I video PeerTube importati possono mostrare la copertina e il pulsante Riproduci.
 La riproduzione usa il server originale. Se quel server disabilita il player
 incorporato, la copertina rimanda alla pagina del video.
@@ -143,7 +149,7 @@ resta fuori dalle funzioni attuali.
 Un actor Openbook annuncia le proprie collezioni pubbliche tramite
 `featuredCollections`. Il link apre la pagina Web nel browser e restituisce
 una `FeaturedCollection` quando il client richiede ActivityPub. Le raccolte
-possono includere riferimenti a profili autorizzati e a post pubblici che
+possono includere riferimenti a profili e a post pubblici che
 l’autore originale consente al curatore di raccogliere. Quando apri una
 raccolta remota da aggiornare, Openbook recupera durante la richiesta
 anche i profili e i post ancora sconosciuti. Se il recupero richiede più
@@ -151,14 +157,18 @@ tempo, la pagina mostra le voci disponibili e una visita successiva può
 completare la raccolta. Rendere privata una raccolta chiude il suo endpoint
 ActivityPub.
 
-I peer scoprono le raccolte leggendo l’indice sull’actor. Quando una raccolta
-pubblica include un profilo remoto, Openbook gli invia una `FeatureRequest`.
-Dopo l’approvazione, la raccolta federata espone il profilo con la sua
-autorizzazione. Le attività `Add` e `Remove` comunicano le modifiche ai
-follower e al profilo coinvolto.
-Le modifiche all’elenco dei post salvati o alla descrizione inviano un
-`Update`. Le modifiche ricevute invalidano la copia in cache, così aprire
-la raccolta la rilegge subito.
+I peer scoprono le raccolte leggendo l’indice sull’actor. Quando un profilo
+remoto dichiara `canFeature`, Openbook gli invia una `FeatureRequest` e lo
+include dopo l’approvazione, con la sua autorizzazione. Le attività `Add` e
+`Remove` comunicano queste modifiche ai follower e al profilo coinvolto.
+Se il profilo recuperato non dichiara `canFeature`, Openbook può includerlo
+come riferimento pubblico. È un’estensione Openbook del FEP-7aa9.
+Le altre istanze Openbook possono visualizzarlo.
+Mastodon richiede un’autorizzazione per mostrare il profilo. Un rifiuto o una
+revoca prevalgono su questa regola per la stessa raccolta.
+Le modifiche ai riferimenti pubblici, ai post salvati o alla descrizione
+possono inviare un `Update`. Le modifiche ricevute invalidano la copia in
+cache, così aprire la raccolta la rilegge subito.
 La rilettura alla scadenza della cache recupera anche gli aggiornamenti
 persi durante la consegna.
 

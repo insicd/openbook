@@ -28,7 +28,7 @@ final class CollectionFeatureFederation
         private readonly FederationFetchSigner $signer,
     ) {}
 
-    public function publish(Collection $collection, bool $announce = false): void
+    public function publish(Collection $collection, bool $announce = false, ?Actor $addedActor = null): void
     {
         $owner = $collection->actor;
         if ($collection->visibility !== 'public' || $collection->remote_uri !== null || ! ProfileCollectionSerializer::supportsOwner($owner)) {
@@ -36,8 +36,7 @@ final class CollectionFeatureFederation
         }
 
         $targets = $collection->actors()->with(['user.settings', 'endpoints'])->get()
-            ->filter(fn (Actor $actor): bool => $actor->isActive() && ! $actor->isRemotelySuspended() && ! $actor->isFeed()
-                && (! $actor->isLocal() || ProfileCollectionSerializer::supportsOwner($actor)));
+            ->filter(ProfileCollectionSerializer::supportsMember(...));
         if ($announce && ($targets->isNotEmpty() || $collection->postsFor(null)->exists())) {
             $this->delivery->deliverToFollowers($owner, Activities::change($owner, 'Add',
                 route('profile-collections.index', $owner->preferred_username),
@@ -49,17 +48,25 @@ final class CollectionFeatureFederation
 
         $existing = $collection->features()->whereIn('target_id', $targets->modelKeys())->get()->keyBy('target_id');
         foreach ($targets as $target) {
-            $feature = $existing->get($target->id) ?? $collection->features()->make(['target_id' => $target->id]);
+            $feature = $existing->get($target->id);
+            if (CollectionFeature::canPublishReference($target, $feature)) {
+                if (! $announce && $target->id === $addedActor?->id) {
+                    $this->updateCollection($collection);
+                }
+
+                continue;
+            }
+            $feature ??= $collection->features()->make(['target_id' => $target->id]);
             if ($feature->exists && $feature->state !== CollectionFeature::REMOVED) {
                 continue;
             }
+            // A revocation of the previous grant may still arrive while the new request is pending.
             $feature->fill([
                 'curator_id' => $owner->id,
                 'request_uri' => url(Activities::REQUEST_PATH.Str::uuid()),
                 'collection_uri' => route('collections.show', $collection),
                 'collection_name' => $collection->name,
                 'state' => CollectionFeature::PENDING,
-                'authorization_uri' => null,
             ])->save();
             $feature->setRelation('curator', $owner)->setRelation('target', $target);
 
@@ -84,8 +91,9 @@ final class CollectionFeatureFederation
         $this->delivery->deliverToFollowers($owner, Activities::change($owner, 'Remove',
             route('profile-collections.index', $owner->preferred_username), route('collections.show', $collection)),
             $collection->actors);
+        // Keep grant URIs so late revocations can still be matched while the collection is private.
         $collection->features()->whereIn('state', [CollectionFeature::PENDING, CollectionFeature::ACCEPTED])
-            ->update(['state' => CollectionFeature::REMOVED, 'authorization_uri' => null]);
+            ->update(['state' => CollectionFeature::REMOVED]);
     }
 
     public function updateCollection(Collection $collection): void
@@ -99,16 +107,21 @@ final class CollectionFeatureFederation
             ProfileCollectionSerializer::serialize($collection)), $collection->actors);
     }
 
-    public function remove(Collection $collection, Actor $target): void
+    public function remove(Collection $collection, Actor $target): bool
     {
         $feature = $collection->features()->where('target_id', $target->id)->lockForUpdate()->first();
-        if ($feature === null) {
-            return;
+        $wasReference = ProfileCollectionSerializer::supportsMember($target)
+            && CollectionFeature::canPublishReference($target, $feature);
+        if ($feature === null || (! $target->isLocal()
+            && in_array($feature->state, [CollectionFeature::REJECTED, CollectionFeature::REVOKED], true))) {
+            return $wasReference;
         }
         if ($feature->state === CollectionFeature::ACCEPTED && $collection->visibility === 'public') {
             $this->broadcastItem($feature, 'Remove');
         }
-        $feature->update(['state' => CollectionFeature::REMOVED, 'authorization_uri' => null]);
+        $feature->update(['state' => CollectionFeature::REMOVED]);
+
+        return $wasReference;
     }
 
     public function receiveRequest(array $activity, Actor $curator, ?Actor $inboxTarget): bool
@@ -181,10 +194,14 @@ final class CollectionFeatureFederation
         return DB::transaction(function () use ($activity, $requestUri, $target, $accepted): bool {
             $feature = CollectionFeature::query()->where('request_uri', $requestUri)
                 ->where('target_id', $target->id)->whereNotNull('collection_id')->lockForUpdate()->first();
-            if ($feature === null || $feature->request_uri !== $requestUri || ! $this->isPublishedMember($feature)) {
+            if ($feature === null || $feature->request_uri !== $requestUri) {
                 return false;
             }
-            if ($feature->state !== CollectionFeature::PENDING) {
+            $published = $this->isPublishedMember($feature);
+            if ($accepted && ! $published) {
+                return false;
+            }
+            if ($feature->state !== CollectionFeature::PENDING && ($accepted || $feature->state !== CollectionFeature::REMOVED)) {
                 return true;
             }
             $authorization = $accepted ? $this->uri($activity['result'] ?? null) : null;
@@ -192,12 +209,15 @@ final class CollectionFeatureFederation
                 return false;
             }
 
+            $wasReference = $published && CollectionFeature::canPublishReference($target, $feature);
             $feature->update([
                 'state' => $accepted ? CollectionFeature::ACCEPTED : CollectionFeature::REJECTED,
                 'authorization_uri' => $authorization,
             ]);
             if ($accepted) {
                 $this->broadcastItem($feature, 'Add');
+            } elseif ($wasReference) {
+                $this->updateCollection($feature->collection);
             }
 
             return true;
@@ -212,7 +232,7 @@ final class CollectionFeatureFederation
             if ($feature === null || $feature->authorization_uri !== $uri) {
                 return false;
             }
-            if ($feature->state === CollectionFeature::ACCEPTED) {
+            if (in_array($feature->state, [CollectionFeature::ACCEPTED, CollectionFeature::REMOVED, CollectionFeature::PENDING], true)) {
                 $this->revoke($feature);
             }
 
@@ -273,7 +293,8 @@ final class CollectionFeatureFederation
             ->where('state', CollectionFeature::PENDING)->first();
 
         return $feature !== null && $this->isPublishedMember($feature) && $feature->target->isActive()
-            && ! $feature->target->isRemotelySuspended();
+            && ! $feature->target->isRemotelySuspended()
+            && ! CollectionFeature::canPublishReference($feature->target, $feature);
     }
 
     private function permitsItem(array $item, Actor $curator): bool
@@ -302,11 +323,17 @@ final class CollectionFeatureFederation
 
     private function revoke(CollectionFeature $feature): void
     {
+        $wasAccepted = $feature->state === CollectionFeature::ACCEPTED;
+        $wasReference = CollectionFeature::canPublishReference($feature->target, $feature);
         $feature->update(['state' => CollectionFeature::REVOKED]);
         if ($feature->collection_id === null) {
             $this->delivery->deliverTo($feature->target, $feature->curator, Activities::revoke($feature));
         } elseif ($this->isPublishedMember($feature)) {
-            $this->broadcastItem($feature, 'Remove');
+            if ($wasAccepted) {
+                $this->broadcastItem($feature, 'Remove');
+            } elseif ($wasReference) {
+                $this->updateCollection($feature->collection);
+            }
         }
     }
 

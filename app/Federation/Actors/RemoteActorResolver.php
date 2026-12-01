@@ -646,7 +646,7 @@ final class RemoteActorResolver
      *
      * @param  array<string, mixed>|null  $document
      */
-    public function applyRemoteDocument(?array $document, string $expectedUri): ?Actor
+    public function applyRemoteDocument(?array $document, string $expectedUri, bool $fromInboxUpdate = false): ?Actor
     {
         if (! $this->isValidActorDocument($document, $expectedUri)) {
             return null;
@@ -658,7 +658,7 @@ final class RemoteActorResolver
 
         $movedTo = $this->resolveMovedTo((string) $document['id'], $this->actorCollectionUrl($document, 'movedTo'));
 
-        return DB::transaction(function () use ($document, $movedTo): Actor {
+        return DB::transaction(function () use ($document, $movedTo, $fromInboxUpdate): Actor {
             $uri = (string) $document['id'];
             $host = (string) (parse_url($uri, PHP_URL_HOST) ?: '');
 
@@ -736,6 +736,12 @@ final class RemoteActorResolver
                 $actor->forceFill(['featured_collections_fetched_at' => now()])->saveQuietly();
             }
 
+            // An inbox Update can be partial. Only a fetched actor can establish absence of the policy.
+            $declaresFeaturePolicy = $this->declaresFeaturePolicy($document);
+            $featurePolicy = ! $fromInboxUpdate || $declaresFeaturePolicy === true
+                ? ['declares_feature_policy' => $declaresFeaturePolicy]
+                : [];
+
             ActorEndpoint::query()->updateOrCreate(
                 ['actor_id' => $actor->id],
                 [
@@ -747,7 +753,7 @@ final class RemoteActorResolver
                     'followers' => isset($document['followers']) ? (string) $document['followers'] : null,
                     'following' => isset($document['following']) ? (string) $document['following'] : null,
                     'shared_inbox' => isset($document['endpoints']['sharedInbox']) ? (string) $document['endpoints']['sharedInbox'] : null,
-                ]
+                ] + $featurePolicy,
             );
 
             return $actor->fresh(['key', 'endpoints']);
@@ -825,6 +831,31 @@ final class RemoteActorResolver
         $followers = $this->actorCollectionUrl($document, 'followers');
 
         return $followers !== null && in_array($followers, $approvedUris, true) ? 'followers' : 'nobody';
+    }
+
+    private function declaresFeaturePolicy(array $document): ?bool
+    {
+        $policies = array_intersect_key($document, array_flip([
+            'interactionPolicy', 'gts:interactionPolicy', 'https://gotosocial.org/ns#interactionPolicy',
+        ]));
+        $known = true;
+        foreach ($policies as $policy) {
+            if (! is_array($policy)) {
+                $known = false;
+
+                continue;
+            }
+
+            foreach (array_is_list($policy) ? $policy : [$policy] as $entry) {
+                if (! is_array($entry)) {
+                    $known = false;
+                } elseif (array_key_exists('canFeature', $entry) || array_key_exists('https://w3id.org/fep/7aa9#canFeature', $entry)) {
+                    return true;
+                }
+            }
+        }
+
+        return $known ? false : null;
     }
 
     private function actorCollectionUrl(array $document, string $name): ?string

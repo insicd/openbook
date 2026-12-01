@@ -43,6 +43,9 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Hashtag | `GET /rest/v1/hashtags/{tag}/posts` | Post associati a un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
+| Notification | `GET /rest/v1/me/notifications` | Notifiche ricevute, ordinate dalla più recente |
+| Notification | `GET /rest/v1/me/notifications/unread-count` | Conteggio per il badge |
+| Notification | `PATCH /rest/v1/me/notifications`, `PATCH /rest/v1/me/notifications/{notificationId}` | Segna tutte o una sola come lette |
 | Person | `GET /rest/v1/persons/{personId}` | Dettaglio del profilo |
 | Person | `GET /rest/v1/persons/{personId}/followers` | Follower del profilo |
 | Person | `GET /rest/v1/persons/{personId}/following` | Persone seguite |
@@ -501,7 +504,6 @@ di ambiente per il supporto autenticato.
 | Comment | Commenti ai post: estensione su `comments`, con raccolta e dettaglio sotto `/posts/{postId}/comments`, Comment/NewComment/PatchComment e ownership. Analisi e verifiche in [COMMENTS](COMMENTS.md). `/events/{eventId}/comments` rimane futuro. |
 | Community | Catalogo/dettaglio, posts/followers, follow e /me/communities (ownership, non moderazione). |
 | Event | Catalogo/dettaglio, /me/events; follow «mi interessa» separato da participation «parteciperò», followers e participants. Definire Event e Location estesa. |
-| Notification | /me/notifications, stato lettura e riferimenti ai contenuti. |
 | Hashtag | Raccolta dei post sotto `/hashtags/{tag}/posts`. Catalogo, dettaglio e follow restano da aggiungere. |
 | Media e post complessi | Allegati multipart e monitoraggio/annullamento tramite PostPublication proposti in [Allegati REST](REST_POST_ATTACHMENTS.md); niente upload indipendente /media. Modifica allegati, sondaggi/citazioni e altri oggetti restano successivi. |
 | Ricerca | `GET /search` supporta la ricerca dei profili. Restano da aggiungere le altre entità ricercabili. |
@@ -612,3 +614,28 @@ per le spunte e gli indici di ordinamento esistenti per post e profili.
 Questi ultimi partono dalla data di salvataggio per le collezioni locali
 e dalla posizione per quelle remote. La lettura dell'ancora usa le chiavi
 primarie e applica gli stessi filtri della pagina.
+
+## 14. Notifiche REST
+
+L’elenco e il conteggio riguardano il destinatario identificato dal Bearer.
+Le notifiche sono ordinate per data decrescente e, a parità di data, per ID
+decrescente. L’elenco segue la paginazione delle collezioni con `after`, `limit`
+e `Link`. L’ancora deve appartenere allo stesso destinatario. Entrambi i GET
+sono condizionali e privati e non consumano consegne Web Push.
+Il conteggio genera l’ETag dalla risposta, così la validazione resta legata
+al numero che il client visualizza. Un EXPLAIN delle query effettive su MySQL
+con 25.000 notifiche ha confermato l’indice su destinatario, data e ID per
+l’elenco, anche con una data di ancoraggio assente, senza filesort. Il conteggio
+usa l’indice esistente su destinatario e stato di lettura. La lettura dell’ancora
+usa la chiave primaria. Sono state verificate anche rimozione e riapplicazione
+dell’indice.
+
+I due PATCH accettano `notificationRead: true`. L’aggiornamento riusa la logica
+Web e modifica la revisione del badge solo se cambia almeno una notifica.
+La lettura di una notifica di messaggio rimane distinta dalla lettura della
+conversazione. Una notifica sconosciuta o di un altro destinatario dà `404`.
+
+L’app riceve il testo localizzato del Web in forma semplice, il profilo che
+ha generato la notifica quando disponibile e un riferimento strutturato al
+post, al commento o al profilo di destinazione quando consultabile via REST.
+Le altre notifiche rimangono leggibili anche senza una destinazione nativa.

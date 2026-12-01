@@ -9,6 +9,7 @@ use App\Domain\Collections\CollectionFeature;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
+use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Inbox\InboxActivityProcessor;
 use App\Federation\Inbox\InboxItem;
@@ -17,6 +18,7 @@ use App\Infrastructure\Database\SystemSetting;
 use App\Jobs\Federation\DeliverActivityJob;
 use App\Jobs\Federation\ResolveCollectionItemJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\CreatesAccounts;
@@ -142,13 +144,8 @@ class ProfileCollectionsPublicationTest extends TestCase
 
         // Use the originating OpenBook's actual HTTP documents in the receiving instance.
         $origin = 'https://other-openbook.example';
-        $documents = [];
-        foreach (['/users/source', '/users/articleauthor', '/users/source/collections', '/users/source/collections?page=1',
-            route('collections.show', $collection, false), '/posts/'.$first->id, '/posts/'.$second->id] as $path) {
-            $payload = $this->get($path, self::AP)->assertOk()->json();
-            $documents[$origin.$path] = json_decode(str_replace(url('/'), $origin,
-                json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), true, flags: JSON_THROW_ON_ERROR);
-        }
+        $documents = $this->documentsFor($origin, ['/users/source', '/users/articleauthor', '/users/source/collections',
+            '/users/source/collections?page=1', route('collections.show', $collection, false), '/posts/'.$first->id, '/posts/'.$second->id]);
         Http::fake(function ($request) use (&$documents) {
             return isset($documents[$request->url()]) ? Http::response($documents[$request->url()]) : null;
         });
@@ -175,6 +172,87 @@ class ProfileCollectionsPublicationTest extends TestCase
         $this->assertSame(1, $import->posts()->count());
     }
 
+    public function test_a_second_openbook_displays_a_friendica_profile_without_an_authorization(): void
+    {
+        Queue::fake([DeliverActivityJob::class, ResolveCollectionItemJob::class]);
+        $source = $this->createFullAccount('source');
+        $origin = 'https://other-openbook.example';
+        $follower = $this->createRemoteActor('follower', 'receiving-openbook.example');
+        $uri = 'https://friendica.example/profile/friend';
+        $friendicaDocument = [
+            '@context' => ['https://www.w3.org/ns/activitystreams', 'https://w3id.org/security/v1'],
+            'id' => $uri, 'type' => 'Person', 'preferredUsername' => 'friend', 'name' => 'Friendica profile',
+            'inbox' => 'https://friendica.example/inbox/friend',
+            'featured' => 'https://friendica.example/featured/friend',
+            'publicKey' => ['id' => $uri.'#main-key', 'owner' => $uri, 'publicKeyPem' => $follower->key->public_key],
+        ];
+        $documents = [$uri => $friendicaDocument];
+        Http::fake(function ($request) use (&$documents) {
+            return isset($documents[$request->url()]) ? Http::response($documents[$request->url()]) : null;
+        });
+        Http::preventStrayRequests();
+        $resolver = app(RemoteActorResolver::class);
+        $friend = $resolver->resolveByUri($uri);
+        $this->assertFalse($friend->endpoints->declares_feature_policy);
+
+        $collection = $this->collection($source->actor, 'Federated profiles', 'public');
+        $post = $this->published($source->actor);
+        $collection->posts()->attach($post);
+        Follow::create(['follower_id' => $follower->id, 'following_id' => $source->actor->id,
+            'status' => Follow::STATUS_ACCEPTED, 'requested_at' => now(), 'accepted_at' => now()]);
+        $this->actingAs($source)->post(route('collections.actors.save', [$collection, $friend]))->assertRedirect();
+        $detailPath = route('collections.show', $collection, false);
+        $this->get($detailPath, self::AP)->assertOk()->assertJsonPath('orderedItems.0.featuredObject', $uri)
+            ->assertJsonMissingPath('orderedItems.0.featureAuthorization');
+        $this->assertSame(0, $collection->features()->count());
+        Queue::assertNotPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'FeatureRequest');
+        Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Update'
+            && $job->activity['object']['orderedItems'][0]['featuredObject'] === $uri);
+
+        $documents += $this->documentsFor($origin, ['/users/source', '/users/source/collections', '/users/source/collections?page=1',
+            $detailPath, '/posts/'.$post->id]);
+
+        $documents[$uri]['interactionPolicy'] = ['canFeature' => ['automaticApproval' => [$uri]]];
+        $this->assertTrue($resolver->refresh($friend)->endpoints->declares_feature_policy);
+        $this->get($detailPath, self::AP)->assertOk()->assertJsonMissing(['featuredObject' => $uri]);
+        $activity = ['id' => $uri.'#update', 'type' => 'Update', 'actor' => $uri, 'object' => $friendicaDocument];
+        $status = app(InboxActivityProcessor::class)->process(new InboxItem([
+            'activity_type' => 'Update', 'actor_uri' => $uri, 'signature_valid' => true,
+            'payload' => json_encode($activity, JSON_THROW_ON_ERROR),
+        ]));
+        $this->assertSame(InboxItem::STATUS_PROCESSED, $status);
+        $this->assertTrue($friend->fresh('endpoints')->endpoints->declares_feature_policy);
+        $this->get($detailPath, self::AP)->assertOk()->assertJsonMissing(['featuredObject' => $uri]);
+        unset($documents[$uri]['interactionPolicy']);
+        $documents[$uri]['https://gotosocial.org/ns#interactionPolicy'] = [['https://w3id.org/fep/7aa9#canFeature' => []]];
+        $this->assertTrue($resolver->refresh($friend)->endpoints->declares_feature_policy);
+        unset($documents[$uri]);
+        $this->assertNull($resolver->refresh($friend));
+        $this->get($detailPath, self::AP)->assertOk()->assertJsonMissing(['featuredObject' => $uri]);
+        $documents[$uri] = $friendicaDocument;
+        $this->assertFalse($resolver->refresh($friend)->endpoints->declares_feature_policy);
+        $this->delete(route('collections.actors.remove', [$collection, $friend]))->assertRedirect();
+        $lastUpdate = Queue::pushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Update')->last();
+        $this->assertNotContains($uri, array_column($lastUpdate->activity['object']['orderedItems'], 'featuredObject'));
+
+        $sourceConnection = DB::getDefaultConnection();
+        config(['database.connections.receiver' => config('database.connections.'.$sourceConnection)]);
+        DB::setDefaultConnection('receiver');
+        try {
+            $this->artisan('migrate')->assertSuccessful();
+            $reader = $this->createFullAccount('reader');
+            $remote = $resolver->resolveByUri($origin.'/users/source');
+            $this->actingAs($reader)->get(route('actors.collections', $remote))->assertOk()->assertSee('Federated profiles');
+            $import = Collection::query()->where('actor_id', $remote->id)->sole();
+            $this->get(route('actors.collection', [$remote, $import]))->assertOk()->assertSee($friendicaDocument['name']);
+            $this->assertSame($uri, $import->actors()->sole()->uri);
+        } finally {
+            DB::setDefaultConnection($sourceConnection);
+            DB::purge('receiver');
+        }
+        Queue::assertNotPushed(ResolveCollectionItemJob::class);
+    }
+
     public function test_first_and_last_posts_change_the_index_other_post_edits_update_the_collection(): void
     {
         Queue::fake([DeliverActivityJob::class]);
@@ -195,6 +273,18 @@ class ProfileCollectionsPublicationTest extends TestCase
         $activities = Queue::pushed(DeliverActivityJob::class)->map->activity;
         $this->assertSame(['Add', 'Update', 'Update', 'Remove'], $activities->pluck('type')->all());
         $this->assertSame([NoteSerializer::postUri($second)], array_column($activities[2]['object']['orderedItems'], 'featuredObject'));
+    }
+
+    private function documentsFor(string $origin, array $paths): array
+    {
+        $documents = [];
+        foreach ($paths as $path) {
+            $payload = $this->get($path, self::AP)->assertOk()->json();
+            $documents[$origin.$path] = json_decode(str_replace(url('/'), $origin,
+                json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), true, flags: JSON_THROW_ON_ERROR);
+        }
+
+        return $documents;
     }
 
     private function collection(Actor $owner, string $name, string $visibility): Collection
