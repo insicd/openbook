@@ -96,11 +96,30 @@ also apply to imported posts.
 When an edit arrives through another server, OpenBook can retrieve the newer
 version of an already known public or unlisted post from the original server.
 
+OpenBook forwards a public or unlisted reply to the remote followers of the
+local author of the original post, including nested replies. Followers of
+the immediate parent's author are included when that author is also local.
+Forwarding requires that the original activity carries a
+verifiable Linked Data Signature. The original author and audience are
+preserved. Signed edits and deletions of forwarded replies follow the same
+path. Private threads and communities are excluded.
+
+Replies address the original post's author, the immediate parent's author,
+and explicitly mentioned people. These recipients appear in the ActivityPub
+audience and receive deliveries. An edit also reaches mentions removed from
+the previous version. The web reply form suggests the parent's author and
+mentions, and lets the writer edit that text. Private communities use the
+group audience and the immediate reply recipient.
+
 The ActivityPub permalink of a local public or unlisted post includes the
 instance's current totals for likes (`likes.totalItems`), comments
 (`replies.totalItems`) and shares (`shares.totalItems`). The share total
-includes quotes, just as on the web page. These collections contain the totals
-only.
+includes quotes, just as on the web page. The `replies` collection links to
+pages of published comment URLs, including nested replies, newest first.
+Receiving servers can fetch the comments from their original servers and use
+`inReplyTo` to rebuild the thread when replies did not arrive through their inbox.
+The comment total includes nested replies. Updating an
+instance recalculates the stored totals for existing posts.
 
 Imported PeerTube videos can show a cover and a Play control. Playback uses the
 original server. When that server disables embedding, the cover links to the

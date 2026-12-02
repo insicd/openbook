@@ -9,6 +9,8 @@ use App\Domain\Posts\Post;
 use App\Domain\Posts\PostBodyRenderer;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorUrls;
+use App\Federation\Delivery\CommentAudience;
+use App\Federation\Replies\PostRepliesCollection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -154,7 +156,7 @@ final class NoteSerializer
 
         if ($includeInteractionTotals && ! $post->isRemote()) {
             $note['likes'] = ['type' => 'Collection', 'totalItems' => $post->likes_count];
-            $note['replies'] = ['type' => 'Collection', 'totalItems' => $post->comments_count];
+            $note['replies'] = PostRepliesCollection::summary($post);
             $note['shares'] = ['type' => 'Collection', 'totalItems' => $post->announces_count];
         }
 
@@ -172,13 +174,14 @@ final class NoteSerializer
     /**
      * @return array<string, mixed>
      */
-    public static function forComment(Comment $comment): array
+    public static function forComment(Comment $comment, ?CommentAudience $audience = null): array
     {
         $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media']);
 
         $actor = $comment->actor;
         $uri = self::commentUri($comment);
-        $replyTarget = self::implicitReplyMentionActor($comment);
+        $audience ??= CommentAudience::forComment($comment);
+        $replyTarget = $audience->replyTarget;
 
         $inReplyTo = $comment->parent !== null
             ? self::commentUri($comment->parent)
@@ -201,15 +204,8 @@ final class NoteSerializer
             $note['updated'] = $comment->edited_at->toAtomString();
         }
 
-        $visibility = $comment->post->visibility ?? Post::VISIBILITY_PUBLIC;
-
-        if ($comment->post->isInPrivateCommunity()) {
-            [$note['to'], $note['cc']] = self::privateCommunityAudience($comment->post->community->actor);
-        } else {
-            [$note['to'], $note['cc']] = self::audienceForVisibility($visibility, $actor, $comment->mentions);
-        }
-
-        self::addressPerson($note, $replyTarget, $visibility);
+        $note['to'] = $audience->to;
+        $note['cc'] = $audience->cc;
 
         $attachments = self::attachmentsFor($comment);
 
@@ -348,24 +344,6 @@ final class NoteSerializer
     }
 
     /**
-     * Autore a cui si risponde: post (commento di primo livello) o commento
-     * padre (reply annidata). Non e' una menzione nel body locale: serve
-     * solo in federazione, dove Mastodon & co. notificano dalle Mention.
-     */
-    private static function implicitReplyMentionActor(Comment $comment): ?Actor
-    {
-        $target = $comment->parent !== null
-            ? $comment->parent->actor
-            : $comment->post?->actor;
-
-        if ($target === null || $target->id === $comment->actor_id) {
-            return null;
-        }
-
-        return $target;
-    }
-
-    /**
      * Menzione visibile solo nel documento federato (stesso schema della
      * attribution ai Group): il body locale resta senza @ se chi scrive
      * non l'ha messa. Si salta se l'href o l'handle sono gia' nel content.
@@ -384,42 +362,6 @@ final class NoteSerializer
         }
 
         return '<p><a href="'.e($href).'" class="u-url mention" rel="mention">'.e($handle).'</a></p>'.$html;
-    }
-
-    /**
-     * Indirizza una persona in to/cc come farebbe una menzione Mastodon:
-     * cc sulle Note pubbliche/non elencate, to sugli altri audience.
-     *
-     * @param  array<string, mixed>  $note
-     */
-    private static function addressPerson(array &$note, ?Actor $person, string $visibility): void
-    {
-        if ($person === null) {
-            return;
-        }
-
-        $uri = $person->activityPubId();
-
-        if ($uri === '') {
-            return;
-        }
-
-        $to = $note['to'] ?? [];
-        $cc = $note['cc'] ?? [];
-
-        if (in_array($uri, $to, true) || in_array($uri, $cc, true)) {
-            return;
-        }
-
-        if (in_array($visibility, [Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED], true)) {
-            $cc[] = $uri;
-            $note['cc'] = array_values($cc);
-
-            return;
-        }
-
-        $to[] = $uri;
-        $note['to'] = array_values($to);
     }
 
     /**

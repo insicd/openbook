@@ -68,6 +68,7 @@ final class InboxActivityProcessor
         private readonly RemoteActorResolver $remoteActorResolver,
         private readonly RemoteNoteUpserter $noteUpserter,
         private readonly RemoteNoteDocumentFetcher $noteDocumentFetcher,
+        private readonly InboxReplyForwarder $replyForwarder,
         private readonly CommentSoftDeleter $commentSoftDeleter,
         private readonly RemoteActorDeletionService $remoteActorDeletion,
         private readonly RemoteEventIngester $eventIngester,
@@ -1032,7 +1033,13 @@ final class InboxActivityProcessor
                 app(HashtagStats::class)->changed($statsBefore, null);
             });
         } else {
-            $this->commentSoftDeleter->delete($target);
+            DB::transaction(function () use ($activity, $actor, $target): void {
+                $parent = $target->parent_comment_id === null ? $target->post : $target->parent;
+                if ($parent !== null) {
+                    $this->replyForwarder->forward($activity, $actor, $parent, $target);
+                }
+                $this->commentSoftDeleter->delete($target);
+            });
         }
 
         return InboxItem::STATUS_PROCESSED;
@@ -1167,16 +1174,15 @@ final class InboxActivityProcessor
             && is_string($object) && ($note['id'] ?? null) !== $object) {
             return InboxItem::STATUS_IGNORED;
         }
-        if (is_string($object)) {
-            $source = null;
-        }
+        $postSource = is_string($object) ? null : $source;
 
         $note = $this->mergeActivityAudience($activity, $note);
         $note = $this->applyPersonalInboxTargetAudience($note, $inboxTarget);
         $note = $this->preserveDirectMessageMetadata($activity, $note);
         $note = $this->ensureNoteContent($activity, $note);
 
-        if ($fromRelay && $this->noteUpserter->visibilityFromAudience($note) !== Post::VISIBILITY_PUBLIC) {
+        $visibility = $this->noteUpserter->visibilityFromAudience($note);
+        if ($fromRelay && $visibility !== Post::VISIBILITY_PUBLIC) {
             return InboxItem::STATUS_IGNORED;
         }
 
@@ -1225,10 +1231,9 @@ final class InboxActivityProcessor
                 $parentPost = $parentComment !== null ? null : $this->objects->resolvePost($inReplyTo);
             }
 
-            if ($parentEvent === null && $parentComment === null && $parentPost === null) {
-                if (! RemotePostObject::isExplicitDirectMessage($note)) {
-                    return InboxItem::STATUS_IGNORED;
-                }
+            if ($parentEvent === null && $parentComment === null && $parentPost === null
+                && ! RemotePostObject::isExplicitDirectMessage($note)) {
+                return InboxItem::STATUS_IGNORED;
             }
         }
 
@@ -1269,7 +1274,7 @@ final class InboxActivityProcessor
 
         $body = RemotePostObject::body($note);
 
-        if ($this->noteUpserter->visibilityFromAudience($note) === Post::VISIBILITY_DIRECT) {
+        if ($visibility === Post::VISIBILITY_DIRECT) {
             $body = $this->sanitizeDirectMessageBody($note, $body);
         }
 
@@ -1280,7 +1285,7 @@ final class InboxActivityProcessor
         $conversationThreadParent = $this->resolveConversationThreadParent($note, $parentPost, $parentComment);
 
         if ($this->shouldStoreAsConversationMessage($note, $parentPost, $parentComment, $inboxTarget)) {
-            return DB::transaction(function () use ($note, $noteUri, $author, $body, $publishedAt, $conversationThreadParent, $source) {
+            return DB::transaction(function () use ($note, $noteUri, $author, $body, $publishedAt, $conversationThreadParent, $postSource) {
                 $post = $this->noteUpserter->upsertPost(
                     $note,
                     $noteUri,
@@ -1288,44 +1293,67 @@ final class InboxActivityProcessor
                     $body,
                     $publishedAt,
                     directMessageThreadParent: $conversationThreadParent,
-                    source: $source,
+                    source: $postSource,
                     trackDelivery: false,
-                    receivedVia: PostReceivedVia::inbox($source),
+                    receivedVia: PostReceivedVia::inbox($postSource),
                 );
 
                 return $post !== null ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
             });
         }
 
-        $isReply = $parentPost !== null || $parentComment !== null;
-        $post = null;
-
-        $status = DB::transaction(function () use ($isReply, $note, $noteUri, $author, $body, $publishedAt, $parentPost, $parentComment, &$post, $source) {
-            if ($isReply) {
-                $comment = $this->noteUpserter->upsertComment($note, $noteUri, $author, $body, $parentPost, $parentComment);
-
-                return $comment !== null ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
+        $parent = $parentComment ?? $parentPost;
+        if ($parent !== null) {
+            $comment = $this->storeReply($activity, $note, $noteUri, $author, $body, $parent, $visibility, $source);
+            if ($comment === null) {
+                return InboxItem::STATUS_IGNORED;
             }
-
+        } else {
             $post = $this->noteUpserter->upsertPost(
-                $note,
-                $noteUri,
-                $author,
-                $body,
-                $publishedAt,
-                source: $source,
-                trackDelivery: false,
-                receivedVia: PostReceivedVia::inbox($source),
+                $note, $noteUri, $author, $body, $publishedAt,
+                source: $postSource, trackDelivery: false, receivedVia: PostReceivedVia::inbox($postSource),
             );
-
-            return $post !== null ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
-        });
-
-        if ($status === InboxItem::STATUS_PROCESSED && $post instanceof Post) {
+            if ($post === null) {
+                return InboxItem::STATUS_IGNORED;
+            }
             $this->communityIngester->attachRemotePost($post, $author, $note, $inboxTarget, $fromRelay);
         }
 
-        return $status;
+        return InboxItem::STATUS_PROCESSED;
+    }
+
+    /**
+     * @param  array<string, mixed>  $activity
+     * @param  array<string, mixed>  $note
+     */
+    private function storeReply(array $activity, array $note, string $uri, Actor $author, string $body, Post|Comment $parent, string $visibility, ?InboxItem $source): ?Comment
+    {
+        $publicReply = InboxReplyForwarder::isPublicVisibility($visibility);
+        if (! $publicReply && InboxReplyForwarder::isPublicThread($parent)) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($activity, $note, $uri, $author, $body, $parent, $publicReply, $source): ?Comment {
+            $comment = $this->noteUpserter->upsertComment(
+                $note, $uri, $author, $body,
+                $parent instanceof Post ? $parent : null,
+                $parent instanceof Comment ? $parent : null,
+            );
+            if ($comment !== null && $source?->signature_valid && $publicReply) {
+                $original = $activity['object'] ?? null;
+                // A fetched representation can supply missing content, but cannot make
+                // a restricted embedded document eligible for redistribution.
+                if ($original === $comment->uri
+                    || (is_array($original) && ($original['id'] ?? null) === $comment->uri
+                        && InboxReplyForwarder::isPublicVisibility($this->noteUpserter->visibilityFromAudience(
+                            $this->mergeActivityAudience($activity, $original),
+                        )))) {
+                    $this->replyForwarder->forward($activity, $author, $parent, $comment);
+                }
+            }
+
+            return $comment;
+        });
     }
 
     /**
@@ -1418,13 +1446,8 @@ final class InboxActivityProcessor
         }
 
         foreach (['inReplyTo', 'inReplyToAtomUri'] as $field) {
-            $current = $note[$field] ?? null;
-
-            if (is_string($current) && $current !== '') {
-                continue;
-            }
-
-            if (is_string($embedded[$field] ?? null) && $embedded[$field] !== '') {
+            if (ActivityPubUri::id($note[$field] ?? null) === null
+                && ActivityPubUri::id($embedded[$field] ?? null) !== null) {
                 $note[$field] = $embedded[$field];
             }
         }

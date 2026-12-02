@@ -12,6 +12,7 @@ use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
+use App\Federation\Serialization\ActivitySerializer;
 use App\Federation\Serialization\RelayActivitySerializer;
 use App\Infrastructure\Security\LinkedData\LinkedDataSignature;
 use App\Jobs\Federation\DeliverActivityJob;
@@ -54,6 +55,24 @@ final class ActivityDelivery
             ? $this->remoteFollowerInboxes($localActor)
             : $this->remoteContentInboxes($localActor, collect($alsoTo));
         $this->dispatchToInboxes($inboxes, $activity, $localActor);
+    }
+
+    /**
+     * Queue the forwarded activity in the same transaction as the stored reply.
+     *
+     * @param  array<string, mixed>  $activity  The original, verified activity with its own signature.
+     */
+    public function forwardToFollowers(Actor $localActor, array $activity, Actor $origin, iterable $alsoFor = []): bool
+    {
+        $origin->loadMissing('endpoints');
+        $inboxes = collect([$localActor])->concat($alsoFor)->unique('id')
+            ->flatMap(fn (Actor $actor): Collection => $this->remoteFollowerInboxes($actor))
+            ->unique()->diff([
+                $origin->endpoints?->shared_inbox,
+                $origin->endpoints?->inbox,
+            ]);
+
+        return $this->dispatchToInboxes($inboxes, $activity, $localActor, transactional: true);
     }
 
     /**
@@ -142,10 +161,26 @@ final class ActivityDelivery
         array $activity,
         array $extraDirectTargets = [],
         ?array $relayActivity = null,
+        ?CommentAudience $commentAudience = null,
     ): void {
         $author = $object->actor;
 
         if (! $author->isLocal()) {
+            return;
+        }
+
+        if ($object instanceof Comment) {
+            $audience = $commentAudience ?? CommentAudience::forComment($object, array_filter($extraDirectTargets));
+            $inboxes = $this->remoteActorInboxes($audience->directActors);
+            if ($audience->followersOf !== null) {
+                $inboxes = $inboxes->concat($this->remoteFollowerInboxes($audience->followersOf));
+            }
+            $inboxes = $inboxes->unique()->values();
+            $this->dispatchToInboxes($inboxes, $activity, $author);
+            if ($object->post->visibility === Post::VISIBILITY_PUBLIC && ! $object->post->isInPrivateCommunity()) {
+                $this->dispatchContentToRelays($object, $relayActivity ?? $activity, $inboxes, force: $relayActivity !== null);
+            }
+
             return;
         }
 
@@ -210,28 +245,7 @@ final class ActivityDelivery
             return;
         }
 
-        if ($object instanceof Comment) {
-            $object->loadMissing('post.community.actor', 'mentions.actor');
-
-            if ($object->post->isInPrivateCommunity()) {
-                // Come i Create dei post: niente fan-out ai follower
-                // dell'autore. Solo membri remoti del Group (+ destinatari
-                // diretti, es. autore del post padre se remoto).
-                $group = $object->post->community->actor;
-                $this->dispatchToInboxes($this->remoteFollowerInboxes($group), $activity, $author);
-
-                collect($extraDirectTargets)
-                    ->filter(fn (?Actor $target) => $target !== null && ! $target->isLocal() && $target->id !== $author->id)
-                    ->unique('id')
-                    ->each(fn (Actor $target) => $this->deliverTo($author, $target, $activity));
-
-                return;
-            }
-        }
-
-        $visibility = $object instanceof Post
-            ? $object->visibility
-            : ($object->post->visibility ?? Post::VISIBILITY_PUBLIC);
+        $visibility = $object->visibility;
 
         if ($visibility === Post::VISIBILITY_DIRECT) {
             $mentionedActors = $object->mentions->map(fn ($mention) => $mention->actor)->filter();
@@ -263,10 +277,21 @@ final class ActivityDelivery
 
         $this->dispatchToInboxes($normalInboxes, $activity, $author);
 
-        if (($object instanceof Post || $object instanceof Comment)
-            && ($relayActivity !== null || $visibility === Post::VISIBILITY_PUBLIC)) {
+        if ($relayActivity !== null || $visibility === Post::VISIBILITY_PUBLIC) {
             $this->dispatchContentToRelays($object, $relayActivity ?? $activity, $normalInboxes, force: $relayActivity !== null);
         }
+    }
+
+    /** @param iterable<Actor> $previousRecipients */
+    public function deliverComment(Comment $comment, string $type, iterable $previousRecipients = []): void
+    {
+        $audience = CommentAudience::forComment($comment, $previousRecipients);
+        $activity = match ($type) {
+            'Create' => ActivitySerializer::create($comment, $audience),
+            'Update' => ActivitySerializer::update($comment, $audience),
+            'Delete' => ActivitySerializer::delete($comment, $audience),
+        };
+        $this->deliverContent($comment, $activity, commentAudience: $audience);
     }
 
     /**
@@ -589,14 +614,16 @@ final class ActivityDelivery
         return $activity;
     }
 
-    private function dispatchToInboxes(Collection $inboxUrls, array $activity, Actor $signingActor, ?string $relayId = null): void
+    private function dispatchToInboxes(Collection $inboxUrls, array $activity, Actor $signingActor, ?string $relayId = null, bool $transactional = false): bool
     {
         if (! $signingActor->isLocal() || $inboxUrls->isEmpty()) {
-            return;
+            return false;
         }
 
         $activity = $this->signedActivity($signingActor, $activity);
+        $inTransaction = $transactional && Queue::connection('local_delivery') instanceof DatabaseQueue;
 
+        $queued = false;
         foreach ($inboxUrls as $inboxUrl) {
             if (app(DomainBlockManager::class)->isBlockedUrl($inboxUrl)) {
                 Log::channel('single')->info('federation.delivery_skipped', [
@@ -609,7 +636,12 @@ final class ActivityDelivery
                 continue;
             }
 
-            DeliverActivityJob::dispatch($inboxUrl, $activity, $signingActor->id, $relayId)->afterCommit();
+            if ($inTransaction) {
+                $this->enqueueDirectInTransaction($signingActor, $inboxUrl, $activity, relayId: $relayId);
+            } else {
+                DeliverActivityJob::dispatch($inboxUrl, $activity, $signingActor->id, $relayId)->afterCommit();
+            }
+            $queued = true;
 
             Log::channel('single')->info('federation.delivery_queued', [
                 'inbox' => $inboxUrl,
@@ -618,5 +650,7 @@ final class ActivityDelivery
                 'signing_actor_id' => $signingActor->id,
             ]);
         }
+
+        return $queued;
     }
 }

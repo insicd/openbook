@@ -1,304 +1,259 @@
-# Commenti: modifica Web, Update ActivityPub e risorsa REST
+# Commenti ai post
 
-Data: 8 novembre 2026. Ramo: `comments`.
-Stato: implementato e verificato. Contratto e perimetro approvati.
+## Obiettivo e perimetro
 
-## 1. Obiettivo e perimetro
+I commenti permettono di partecipare a una discussione dal Web, dalle API REST
+e da istanze ActivityPub. Gli stessi servizi mantengono contenuto, struttura
+del thread, menzioni, notifiche e contatori nei diversi percorsi.
 
-Permettere all'autore di modificare i propri commenti dalla UI, pubblicare il
-corrispondente Update ActivityPub e introdurre lettura, creazione, modifica e
-cancellazione REST sotto `/rest/v1/posts/{postId}/comments`.
+Il perimetro comprende commenti ai post, risposte annidate, modifica del testo,
+cancellazione, destinatari federati e recupero dei thread remoti. La modifica
+conserva gli allegati esistenti. La creazione REST accetta testo e padre
+facoltativo. Commenti agli eventi, upload REST indipendente e API dei Mi piace
+ai commenti hanno contratti separati.
 
-Riferimento: `analysis/REST_SERVICE.md`, in particolare entità, scritture,
-paginazione, autorizzazioni e roadmap. La roadmap conferma raccolte figlie di
-Post e, in futuro, Event: non esiste ancora un contratto Comment dettagliato.
-Questo documento definisce il contratto implementato nel ramo.
+Il contratto pubblico completo è in `docs/api/openapi.json` e nelle guide
+`docs/api/clients.md` e `docs/api/clients.it.md`. Questa analisi raccoglie le
+scelte di dominio e le responsabilità interne, in relazione a
+`analysis/REST_SERVICE.md`.
 
-Perimetro confermato dall'utente: solo commenti ai post, modifica del solo
-testo con conservazione degli allegati esistenti e creazione REST inizialmente
-testuale. Modifica Web dei commenti agli eventi e gestione degli allegati sono
-escluse. REST degli eventi, like dei commenti e upload indipendente non sono
-inclusi nella richiesta CRUD dei commenti ai post.
+## Modello e invarianti
 
-Sono presenti modifiche locali preesistenti a changelog, federazione, profilo
-attore e Debugbar. Non appartengono a questo lavoro e non sono state modificate.
+Un `Comment` appartiene a un post radice e può avere un commento padre.
+`post_id` consente di leggere l'intera discussione con una query;
+`parent_comment_id` conserva il collegamento diretto anche nei thread profondi.
+Il limite di indentazione riguarda la presentazione. `inReplyTo` in ActivityPub
+identifica sempre il padre diretto, oppure il post per i commenti di primo livello.
+Le citazioni restano post autonomi con il proprio collegamento al contenuto citato.
 
-## 2. Stato iniziale rilevato durante l'esplorazione
+Il commento conserva autore, testo, lingua, emoji, allegati ordinati, data di
+pubblicazione, eventuale data di modifica e contatori. I commenti remoti hanno
+un URI canonico d'origine. Le copie remote sono aggiornate dalle attività
+verificate del loro autore.
 
-| Area | Stato attuale e conseguenza |
+La visibilità deriva dal post radice e dalla sua community. Le conversazioni
+private sono risorse del sistema messaggi. Le letture dei commenti verificano
+prima l'accesso al post e poi l'appartenenza del commento a quel post.
+
+Il totale del post conta tutti i commenti pubblicati, comprese le risposte
+annidate. Il contatore di un commento conta le sue risposte dirette.
+Creazione e cancellazione aggiornano entrambi i livelli interessati una sola
+volta. La modifica del testo conserva legami, pubblicazione e contatori.
+La migrazione `2026_12_01_000000_recount_post_comments` riallinea i totali dei
+post esistenti contando i commenti pubblicati, con aggiornamenti a lotti.
+
+## Scritture, autorizzazioni e notifiche
+
+`CommentComposer` è il servizio condiviso per creazione e modifica. Le nuove
+creazioni applicano `ContentCreationGuard`, la verifica email e i controlli
+sulle interazioni con autori remoti sospesi. Il padre deve appartenere allo
+stesso post. I controller verificano anche disponibilità e stato del padre.
+
+La modifica acquisisce il lock del commento e verifica autore locale e stato
+pubblicato nella transazione. Aggiorna testo ed `edited_at`, conservando
+identificativo, autore, post, padre, pubblicazione, lingua, emoji e allegati.
+Un salvataggio con testo identico conserva il timestamp ed evita un Update
+federato. L'autore può modificare un proprio commento anche sotto un post remoto.
+
+La sincronizzazione delle menzioni è condivisa fra creazione e modifica.
+Rimuove le menzioni eliminate dal testo, aggiunge quelle nuove ed esclude
+l'autore del commento. Solo le nuove menzioni locali generano una notifica.
+Le notifiche di commento o risposta seguono il destinatario diretto; la logica
+esistente evita che una menzione alla stessa persona duplichi la notifica.
+
+`LocalContentDeleter` e `CommentSoftDeleter` gestiscono la cancellazione,
+svuotano il testo, aggiornano i contatori e producono Delete per il contenuto
+locale. Le risposte pubblicate rimangono leggibili anche se il padre è stato
+cancellato. La UI omette il contenuto del padre cancellato; le API REST
+restituiscono 404 per il suo dettaglio.
+
+La modifica è riservata all'autore. La cancellazione Web conserva le regole
+di amministrazione del Core; REST richiede esplicitamente la proprietà e
+non concede deleghe amministrative. Modifica e cancellazione di contenuti
+esistenti restano disponibili senza una nuova verifica email. La sospensione
+remota limita le nuove interazioni e lascia gestire i propri contenuti esistenti.
+
+## Interfaccia Web
+
+Il menu del commento mostra Modifica prima di Elimina quando la policy lo
+consente, sia sotto il post sia nel thread focalizzato. La pagina di modifica
+riusa il compositore con un contesto Comment esplicito, testo precompilato,
+Salva e Annulla. Il commento aggiornato mostra la data di modifica.
+
+Le route di modifica sono `GET /commenti/{comment}/modifica` e
+`PUT /commenti/{comment}`. I controlli di visibilità e proprietà valgono anche
+per richieste dirette. Il testo deve essere non vuoto e rispettare la lunghezza
+configurata. La modifica riguarda il testo e conserva gli allegati esistenti.
+
+Il modulo di risposta propone l'autore del messaggio e le persone già
+menzionate, escludendo chi sta scrivendo e i duplicati. L'utente può modificare
+il testo proposto. Le menzioni dei commenti vengono caricate insieme per
+mantenere il numero di query indipendente dal numero di moduli visualizzati.
+I commenti importati conservano anche le menzioni di attori remoti già noti,
+così le risposte possono continuare a coinvolgerli.
+
+## Destinatari e consegna ActivityPub
+
+`CommentAudience` calcola i destinatari del commento. Il risultato contiene
+`to`, `cc`, destinatari diretti, autore della collezione di follower e autore
+del messaggio a cui si risponde. `ActivityDelivery::deliverComment` usa questo
+risultato sia nella serializzazione sia nel calcolo delle inbox, per Create,
+Update e Delete.
+
+Per le discussioni ordinarie i destinatari diretti comprendono autore del
+post originale, autore del padre immediato e persone menzionate, escludendo
+chi scrive e i duplicati. L'autore del post radice riceve la risposta anche
+senza una menzione visibile. La Note mantiene una menzione implicita del
+destinatario diretto quando serve a rappresentare la risposta.
+
+La visibilità stabilisce l'audience e la distribuzione.
+
+| Contesto | Audience e consegna |
 | --- | --- |
-| Modello | `Domain/Comments/Comment` contiene post radice, padre facoltativo, autore, testo, lingua, emoji, allegati, contatori e `edited_at`. Quest'ultimo ha già cast datetime, ma non è fillable: il servizio dovrà salvarlo esplicitamente. |
-| Scrittura | `CommentComposer::compose` crea commenti/risposte, allegati, menzioni, notifiche e contatori. Non esiste un metodo di modifica. |
-| Autorizzazione | `CommentPolicy::update` controlla soltanto l'utente dell'autore; va completata con località e stato pubblicato. Nessuna delega di modifica allo staff. La cancellazione Web consente oggi anche l'admin: REST non erediterà questa delega. |
-| Web | `CommentController` ha show/store/destroy; mancano edit/update e relative route e pagina. Il menu è condiviso da dettaglio post e thread focalizzato mediante `comments/_comment.blade.php`. |
-| Composer | `composer/form.blade.php` è condiviso, ma riconosce l'editing soltanto per Post. Anche il bypass del Gate di creazione è legato a editingPost: adattarlo per consentire modifica di contenuti esistenti anche senza verifica email, come previsto dal Core. |
-| ActivityPub in uscita | `NoteSerializer::forComment` emette già `updated`, mantiene `inReplyTo` e costruisce audience dal post e dalla community. `ActivitySerializer::update` accetta già Comment. `ActivityDelivery::deliverContent` gestisce commenti, community private, destinatari diretti e relay; i job sono afterCommit. |
-| ActivityPub in ingresso | `InboxActivityProcessor::handleUpdate` passa dalle normali Note a `RemoteNoteUpserter::upsertComment`. Il percorso di aggiornamento esiste già; `edited_at` remoto usa l'ora locale di aggiornamento e i tag sono collegati solo alla prima creazione. Sono caratteristiche preesistenti, non una ragione per riscrivere l'inbox in questo sprint. |
-| Cancellazione | Riutilizzare `LocalContentDeleter`, che mantiene soft-delete, contatori e Delete federato. Non introdurre un secondo percorso REST. |
-| REST | Nessuna route o risorsa Comment esiste. `Rest/V1/PostController` fornisce il modello per JSON rigoroso, ownership, risposte, cache e Location. |
-| Visibilità | I commenti ereditano quella del post. Riutilizzare `Post::visibleTo`, esclusione delle conversazioni e stato pubblicato; verificare separatamente appartenenza del commento. |
-| Indici | La migrazione iniziale contiene `(post_id, created_at)` e `parent_comment_id`. Non dedurre da questo che i piani della nuova paginazione siano già adeguati. |
+| Pubblico | Public in `to`, follower dell'autore e destinatari diretti in `cc`. |
+| Non elencato | Follower dell'autore in `to`, Public e destinatari diretti in `cc`. |
+| Solo follower | Collezione dei follower e destinatari diretti in `to`. |
+| Diretto | Destinatari diretti, senza distribuzione ai follower. |
+| Community privata | Group, suoi follower e destinatario della risposta diretta; la distribuzione personale resta esclusa. |
 
-## 3. Modifica condivisa e UI
+Una modifica include anche le menzioni della versione immediatamente precedente
+fra i destinatari della consegna. Chi viene rimosso riceve quindi l'Update,
+mentre i tag della nuova Note rappresentano le menzioni attuali.
 
-`CommentComposer::update` implementa la modifica senza duplicarla nei controller.
-Il servizio controlla autore, contenuto locale e pubblicato, acquisisce il lock
-del commento e ripete i controlli sul record corrente nella transazione.
-Aggiorna testo ed `edited_at`, sincronizza le menzioni e conserva autore,
-identificativo, post radice, padre, data originale, lingua, emoji e allegati.
-Non modifica contatori o struttura delle risposte. Un salvataggio con testo
-identico può restituire il commento senza nuovo timestamp o Update.
+`NoteSerializer` rappresenta il commento, `ActivitySerializer` costruisce
+l'attività e `ActivityDelivery` risolve le inbox e accoda gli invii. La stessa
+inbox riceve una sola consegna anche quando è raggiunta attraverso più
+follower o destinatari. I blocchi di dominio e i controlli di visibilità
+restano applicati. Solo i contenuti pubblici seguono il normale inoltro ai relay.
 
-La sincronizzazione delle menzioni deve rimuovere quelle non più presenti,
-aggiungere le nuove e notificare soltanto nuove menzioni locali; non ripetere
-notifiche di commento/risposta. Riutilizzare parser e convenzioni dei post,
-evitando un refactor generale dei servizi per questa sola estensione.
+Le scritture locali accodano le consegne dopo il commit. Il successo della
+richiesta indica che l'operazione è registrata e la consegna predisposta;
+i normali job e retry completano il lavoro, anche con cron su shared hosting.
 
-La UI mostra **Modifica** immediatamente prima di **Elimina**, solo se la
-policy lo consente, anche nel thread focalizzato. È presente una pagina di modifica
-analoga a quella dei post, con testo precompilato, Salva e Annulla/ritorno al
-commento. Riusare il composer esistente con un contesto di editing esplicito
-per Comment, evitando di spacciarlo per Post. Il testo modificato mostra
-l'indicazione di modifica, usando le traduzioni esistenti quando appropriate.
+## Ricezione e inoltro delle risposte
 
-Route Web: `GET /commenti/{comment}/modifica` e
-`PUT /commenti/{comment}`. Autorizzazione e visibilità anche sulle richieste
-dirette, non soltanto sul menu. Validazione della lunghezza configurata e di
-testo non vuoto; nessun input permette di cambiare padre o post.
+L'inbox autentica le attività ricevute. `InboxActivityProcessor` elabora
+Create, Update e Delete usando i servizi di dominio esistenti.
+`RemoteNoteUpserter` salva post e commenti,
+verifica la coerenza di autore e collegamenti e aggiorna i contatori. Le
+modifiche remote mantengono la data di pubblicazione; `edited_at` del commento
+remoto segue il comportamento corrente di importazione.
 
-La verifica email resta necessaria per nuove creazioni, non per modifica o
-cancellazione di contenuti esistenti. Un commento locale su post remoto resta
-modificabile dal suo autore. Nessuna modifica di copie remote.
+`InboxReplyForwarder` distribuisce le risposte pubbliche o non elencate ai
+follower degli autori locali coinvolti nel thread. Include l'autore del post
+radice e quello del padre immediato quando locale. La regola copre quindi
+anche Mario che risponde al commento remoto di Anna sotto un post locale.
+Le inbox vengono deduplicate nell'intera operazione.
 
-## 4. Federazione dell'aggiornamento
+L'inoltro conserva attività, autore, firma originale e destinatari ricevuti.
+Richiede una Linked Data Signature verificabile dell'autore e un thread
+pubblico o non elencato. Le community private e le conversazioni mantengono
+il proprio accesso ristretto. Update e Delete ricevuti seguono gli stessi
+controlli; la nuova creazione viene inoltrata soltanto alla prima importazione.
 
-Invocare `ActivitySerializer::update` e `ActivityDelivery::deliverContent`
-attraverso il servizio, con autore del commento/post a cui si risponde come
-destinatario aggiuntivo, seguendo `compose`. Restano stabili URI della Note,
-autore, `published` e `inReplyTo`; cambia il contenuto e compare `updated`.
-L'audience segue le regole correnti del post, senza parametro REST autonomo
-per la visibilità del commento.
+I job di inoltro vengono scritti nella coda database locale nella stessa
+transazione del commento. Un rollback annulla anche le consegne. L'inbox
+ricevente verifica l'autore indipendentemente dal firmatario HTTP del trasporto,
+tramite firma del documento o recupero verificato all'origine.
 
-Verificare public, unlisted, followers, community private e relay. Nessun
-invio ai relay per contenuti non pubblici, nessun fan-out ai follower personali
-per community private. La consegna segue il normale commit e i normali retry;
-successo HTTP non promette ricezione remota già completata.
+## Recupero dei thread e contatori remoti
 
-La consegna di menzioni e gruppi deve seguire il comportamento del Core:
-non ampliare globalmente i destinatari di tutti i contenuti in questo lavoro.
-Eventuali problemi preesistenti di audience emersi dai test vanno valutati
-prima di estendere il cambiamento.
+Il permalink ActivityPub di un post locale pubblico o non elencato espone
+`replies` come `OrderedCollection`, con totale e collegamento alla prima pagina.
+`PostRepliesCollection` elenca gli URI canonici dei commenti pubblicati,
+incluse le risposte annidate, dai più recenti. Le pagine usano `orderedItems`,
+`partOf`, `next` e `prev`. L'accesso segue la visibilità anonima del post locale.
 
-## 5. Contratto REST
+`RemoteRepliesFetcher` recupera gli oggetti dalle origini e applica i controlli
+di visibilità e appartenenza al thread. Quando lo stesso lotto contiene una
+risposta e il suo padre, importa prima il padre. Il recupero è limitato a
+40 elementi e 5 pagine, con TTL e aggiornamento forzato dal comando Web di
+recupero aggiornamenti. Gli errori remoti lasciano disponibili i dati in cache.
 
-Tutti i percorsi seguenti hanno prefisso `/rest/v1`; Bearer e scope `api`,
-account/Actor attivi, nessuna delega amministrativa. Oggetti e array diretti,
-senza wrapper `data`. Testi disponibili nel Core, senza nuovo rendering HTML.
+Like e condivisioni sono sincronizzati dai totali esposti all'origine. Il
+totale locale costituisce un minimo per le reazioni note all'istanza. La
+raccolta dei commenti e i contatori rappresentano quanto l'istanza conosce;
+la federazione e il recupero limitato possono lasciare una vista parziale.
 
-| Metodo e percorso | Esito |
+## Contratto REST
+
+I percorsi hanno prefisso `/rest/v1`, richiedono Bearer con scope `api` e un
+account/Actor attivo. Risorse e liste sono restituite direttamente.
+
+| Metodo e percorso | Risultato |
 | --- | --- |
-| `GET /posts/{postId}/comments` | 200, lista paginata di commenti pubblicati, incluse risposte di qualsiasi livello. |
-| `POST /posts/{postId}/comments` | 201, Comment e Location del dettaglio. |
-| `GET /posts/{postId}/comments/{commentId}` | 200, singolo Comment. |
-| `PATCH /posts/{postId}/comments/{commentId}` | 200, Comment aggiornato; solo proprio commento locale pubblicato. |
-| `DELETE /posts/{postId}/comments/{commentId}` | 204; solo proprio commento locale pubblicato. Una successiva richiesta restituisce 404, coerentemente con Post. |
+| `GET /posts/{postId}/comments` | 200 con lista piatta paginata di commenti pubblicati. |
+| `POST /posts/{postId}/comments` | 201 con Comment e Location del dettaglio. |
+| `GET /posts/{postId}/comments/{commentId}` | 200 con Comment. |
+| `PATCH /posts/{postId}/comments/{commentId}` | 200 con il proprio commento locale aggiornato. |
+| `DELETE /posts/{postId}/comments/{commentId}` | 204 dopo cancellazione del proprio commento locale. |
 
-### Comment
+### Risorsa e input
 
-| Campo | Tipo | Obbligatorio | Nullable | Significato |
-| --- | --- | --- | --- | --- |
-| `commentId` | string UUID | Sì | No | Identificativo nell'istanza. |
-| `commentUri` | string URI | Sì | No | URI canonico del commento. |
-| `commentPostId` | string UUID | Sì | No | Post radice della discussione. |
-| `commentParentId` | string UUID | Sì | Sì | Commento padre; null per primo livello. Può riferire un commento successivamente cancellato. |
-| `commentAuthor` | PersonReference | Sì | No | Autore, usando la risorsa compatta esistente. |
-| `commentContent` | string | Sì | No | Testo disponibile nel Core; preservare la rappresentazione locale/remota. |
-| `commentPublishedAt` | string date-time | Sì | No | Pubblicazione originale. |
-| `commentEditedAt` | string date-time | No | Sì | Ultima modifica nota; omesso se assente, come Post. |
-| `commentLanguage` | string | No | Sì | Lingua quando disponibile; omissione se assente. |
-| `commentCustomEmojis` | object | No | No | Mappa delle emoji, omessa se vuota. |
-| `commentAttachments` | array di Media | No | No | Allegati in ordine, leggibili anche senza upload REST. |
-| `commentCounters.commentLikesCount` | integer | Sì | No | Conteggio Mi piace disponibile. |
-| `commentCounters.commentRepliesCount` | integer | Sì | No | Conteggio risposte disponibile. |
-| `commentMyInteractions.commentLiked` | boolean | Sì | No | Mi piace del Bearer, annotato senza query per singolo elemento. |
+Comment contiene `commentId`, `commentUri`, `commentPostId`,
+`commentParentId`, `commentAuthor`, `commentContent` e `commentPublishedAt`.
+Il padre è nullable e può riferire un commento successivamente cancellato.
+L'autore usa PersonReference e il contenuto conserva la rappresentazione
+locale o remota disponibile nel Core.
 
-I contenitori `commentCounters` e `commentMyInteractions` sono obbligatori e
-non nullable. Non esportare stato interno, timestamp tecnici o modelli completi.
-I contatori sono quelli disponibili nel Core; la raccolta federata può essere
-parziale e non promette conteggi globali esatti.
+`commentEditedAt`, `commentLanguage`, `commentCustomEmojis` e
+`commentAttachments` sono facoltativi e vengono omessi quando assenti.
+Gli allegati sono risorse Media ordinate. I contenitori `commentCounters`
+e `commentMyInteractions` sono obbligatori e non nullable, con
+`commentLikesCount`, `commentRepliesCount` e `commentLiked`.
 
-### NewComment e PatchComment
+`NewComment` è separato dalla risorsa di risposta. Richiede `commentContent`,
+stringa non vuota con massimo configurato. `commentParentId` è facoltativo e
+nullable; un UUID deve indicare un padre pubblicato dello stesso post.
+`PatchComment` accetta soltanto `commentContent`, obbligatorio. Il JSON è
+rigoroso e le proprietà sconosciute vengono rifiutate. REST crea commenti
+testuali e modifica il testo conservando gli allegati già presenti.
 
-`NewComment` è indipendente dalla risposta: richiede soltanto
-`commentContent` (stringa non vuota, massimo configurato per i commenti).
-`commentParentId` è facoltativo e nullable: omesso/null crea un commento al post,
-UUID crea una risposta a un commento pubblicato dello stesso post.
+### Letture, accesso ed errori
 
-`PatchComment` accetta soltanto `commentContent`, obbligatorio e non nullable.
-Corpo JSON oggetto, proprietà sconosciute rifiutate, nessun cambiamento di padre,
-post, autore, data o visibilità. Nessun upload o sostituzione allegati in questa
-versione concordata; i commenti con allegati restano modificabili nel testo.
+La lista include le risposte a ogni livello. Il client ricostruisce l'albero
+tramite `commentParentId`. `limit` è 20 per impostazione predefinita e arriva
+a 100; `sort` accetta `commentPublishedAt`, `direction` è `asc` o `desc`.
+L'ordine usa data di pubblicazione e ID nella stessa direzione. `after` è
+l'ID dell'ultima voce e deve appartenere alla raccolta visibile e pubblicata.
+Il seguito è esposto dal Link `rel="next"`. La modifica del testo conserva
+la posizione nella lista; le pagine riflettono i dati disponibili al momento.
 
-### Lista, cancellati e refresh remoto
+Ogni operazione risolve il post leggibile e pubblicato prima del commento.
+Risorse assenti, invisibili, appartenenti ad altri post o prive della proprietà
+richiesta restituiscono 404. Padre e ancora non ammissibili negli input danno
+422 senza rivelare dati di altre discussioni. La creazione su post direct dà
+409; le conversazioni private sono escluse dalla risorsa Comment.
 
-Lista piatta, non albero ricorsivo senza limiti; il client ricostruisce
-le relazioni con `commentParentId`. I cancellati non vengono restituiti, ma le
-risposte pubblicate restano disponibili anche quando il padre è cancellato.
-Il dettaglio del padre cancellato dà 404; non esporre testo o allegati cancellati.
+Per i post remoti le letture riusano fetcher e TTL del dettaglio Post e
+ricontrollano la disponibilità dopo il refresh, prima di rispondere o dare 304.
+La cache delle letture è privata, con ETag e `Vary: Authorization`.
+Scritture ed errori usano `no-store`. Gli altri errori seguono le convenzioni
+REST con 400 per JSON malformato, 401 per autenticazione, 403 per permessi,
+415 per tipo di contenuto, 422 per validazione e 429 per limiti di richiesta.
 
-`limit` predefinito 20, massimo 100; `sort=commentPublishedAt`,
-`direction=asc` predefinito oppure `desc`, spareggio per ID nella stessa
-direzione. `after` indica il commentId dell'ultima voce; deve appartenere alla
-raccolta visibile e pubblicata, altrimenti 422, come le raccolte semplici REST.
-Link next standard completo; niente `page` o `cursor`. La modifica del testo
-non sposta la voce. Non promettere uno snapshot immutabile.
+## Responsabilità e verifica
 
-Per post remoto riusare `RemoteRepliesFetcher` e TTL come il dettaglio Post,
-senza un nuovo crawler; ricontrollare disponibilità dopo il refresh e prima
-del 304. Errori remoti mantengono i dati disponibili in cache. L'eventuale
-refresh non garantisce completezza né aggiornamento di ogni commento remoto.
+I controller Web e REST validano input, accesso e appartenenza, invocano i
+servizi condivisi e costruiscono le risposte. `CommentPolicy` applica le
+regole di proprietà. Parser, rendering, allegati e notifiche riusano il Core.
+OpenAPI e guide pubbliche descrivono il contratto esterno in inglese;
+le pagine utente e di federazione mantengono allineate le versioni linguistiche.
 
-## 6. Controller, autorizzazioni ed errori
+La copertura verifica proprietà e visibilità anche sulle richieste dirette,
+preservazione di allegati e metadati, notifiche, contatori, paginazione e cache.
+Per la federazione confronta destinatari del JSON con i job realmente accodati,
+comprese menzioni rimosse, risposte annidate, inbox condivise e rollback.
+Le consegne automatiche sono simulate. L'interoperabilità con server reali
+è una verifica distinta.
 
-`Rest/V1/PostCommentController` espone index/show/store/update/destroy con
-`CommentResource`. La raccolta usa una query limitata a un singolo post, secondo
-lo stesso approccio dei controller REST esistenti.
-Controller sottili: validazione/mapping, autorizzazione, servizi condivisi,
-risposta HTTP. Riutilizzare helper REST di errori e risposte condizionali.
+Le query di lista e recupero sono limitate al post. Gli indici principali
+sono `(post_id, created_at)`, `parent_comment_id` e l'URI canonico. I piani
+MySQL delle query effettive vanno controllati anche dopo l'ancora, in entrambe
+le direzioni. I test SQLite coprono comportamento e migrazioni; il test
+`PostCommentMysqlTest` esercita schemi isolati e controlla EXPLAIN.
 
-Ogni metodo risolve prima il post leggibile e pubblicato, escludendo le
-conversazioni; poi cerca il commento nel perimetro di quel post. UUID invalidi,
-risorse assenti/invisibili, commenti sotto un post diverso e ownership non
-corrispondente danno 404. Nessuna ricerca globale del commento seguita da
-serializzazione prima del controllo del padre.
-
-POST controlla anche appartenenza e stato del commento padre, prima del
-servizio: UUID non ammissibile nel campo di input dà 422 senza dettagli di
-contenuti altrui. `CommentComposer` mantiene ContentCreationGuard e i blocchi
-sulle nuove interazioni con remoti sospesi. PATCH/DELETE controllano ownership
-esplicita, policy, località e stato corrente nella transazione. La sospensione
-remota non diventa automaticamente un divieto di gestione di contenuti esistenti.
-
-Scelta concordata: POST su post direct restituisce 409. Le altre operazioni
-restano subordinate alla visibilità del post; le conversazioni private sono
-sempre escluse dalle API Comment.
-
-Seguire gli errori esistenti: 400 JSON malformato, 401 autenticazione,
-403 divieti di account/verifica email e interazioni, 404 risorsa non disponibile,
-415 formato non JSON, 422 input invalido, 429 throttle. Letture con cache privata,
-ETag, Vary Authorization e 304 solo dopo i controlli; scritture/errori no-store.
-
-## 7. Stadi di implementazione concordati
-
-1. Contratto approvato: solo post, solo testo con allegati conservati, POST
-   direct escluso con 409. Analisi e rimando alla roadmap REST aggiornati.
-2. Servizio condiviso di modifica, policy e test di dominio/federazione.
-3. Menu, pagina di modifica e riuso composer; verifica nei due contesti Web,
-   errori di validazione, annullamento e dimensioni mobile.
-4. Risorsa, raccolta e cinque operazioni REST; test di contratto e autorizzazione.
-5. OpenAPI inglese con Comment/NewComment/PatchComment, campi, vincoli,
-   esempi sintetici e tutte le risposte. Guide API inglese/italiana e guide
-   utente pertinenti aggiornate insieme; changelog dopo lettura della regola.
-6. Piani MySQL effettivi, review completa e suite completa prima della proposta
-   di PR. Il push non rientra nella consegna.
-
-## 8. Verifiche previste e baseline
-
-- Proprietà: autore, altro utente, admin, remoto, cancellato e commento sotto
-  altro post; tentativi diretti oltre alla presenza del menu.
-- Visibilità: public/unlisted/followers, community privata, post cancellato,
-  conversazioni e disponibilità mutata dopo refresh/prima del 304.
-- Creazione/risposte: verifica email, padre estraneo o cancellato, lunghezza,
-  contatori/notifiche e blocchi dei remoti sospesi.
-- Modifica: contatori e legami invariati, allegati conservati, menzioni
-  aggiunte/rimosse, nessuna duplicazione reply/comment notification, salvataggio
-  identico e concorrenza con cancellazione.
-- Federazione: payload Update, URI e published stabili, updated/inReplyTo,
-  destinatario padre, follower/community/relay, nessun job in rollback;
-  verificare anche il percorso di ricezione già presente senza riscriverlo.
-- REST: JSON rigoroso, status/Location, paginazione con timestamp uguali,
-  ancore estranee/cancellate, ETag aggiornato dopo edit, cache e assenza N+1.
-- MySQL: EXPLAIN per lista iniziale e dopo ancora in entrambe le direzioni,
-  lookup padre e ownership; valutare indici sulla query effettiva e dati
-  rappresentativi, senza assumere sufficiente l'indice già presente.
-- Validazione OpenAPI, esempi, corrispondenza route/guide, traduzioni e review
-  del diff; suite completa alla fine dell'implementazione.
-
-Baseline eseguita durante l'esplorazione, senza modifiche applicative:
-
-```sh
-APP_CONFIG_CACHE=/tmp/openbook-comments-analysis-config.php php vendor/bin/phpunit tests/Feature/Comments tests/Feature/Rest/PostMutationTest.php tests/Feature/Federation/RemoteNoteUpserterTest.php
-```
-
-Esito: **51 test, 409 asserzioni, tutti superati**, PHP 8.5.12, PHPUnit 11.5.57.
-Non è stata eseguita la suite completa, né EXPLAIN MySQL o interoperabilità live:
-la nuova implementazione e le nuove query non esistono ancora.
-
-## 9. Implementazione e verifiche del ramo
-
-Implementati servizio condiviso, autorizzazione, route e pagina Web, menu e
-indicazione di modifica; cinque operazioni REST con CommentResource,
-paginazione, visibilità/ownership, ETag e validazione rigorosa. Aggiornati
-OpenAPI (Comment/NewComment/PatchComment), guide API e utente inglese/italiana,
-federazione, traduzioni inglese/italiana/finlandese e changelog.
-Nessuna nuova migrazione o dipendenza applicativa.
-
-Verifiche concluse:
-
-- Nuovi test Web/REST/federazione: proprietà, preservazione degli allegati,
-  notifiche e menzioni, contatori, risposte annidate, direct, email verificata,
-  cookie senza Bearer, cache, paginazione e numero di query indipendente dal
-  numero di commenti. Le consegne sono simulate, con verifica del payload e
-  del flag afterCommit; non è una prova di interoperabilità live.
-- Browser: menu Modifica prima di Elimina, testo precompilato, annullamento e
-  salvataggio con CSRF/PUT, nessun upload nel modulo; 1280 e 375 pixel, con e
-  senza JavaScript. Screenshot ispezionati; nessun overflow o errore JavaScript.
-  La fixture usa viste, CSS e script reali con SQLite isolato; i POST del browser
-  sono intercettati, mentre la persistenza è coperta dai test HTTP PHPUnit.
-- OpenAPI valida e 502 esempi validi; tutte le cinque route corrispondono alla
-  specifica. Gli schemi precedenti restano invariati.
-- MySQL locale 26.10.0: test opt-in `PostCommentMysqlTest`, schema casuale creato,
-  migrato e rimosso nel finally; 12000 commenti su 10 post. EXPLAIN delle query
-  realmente eseguite dalle route conferma `comments_post_id_created_at_index`
-  per liste e paginazione asc/desc, `PRIMARY` per lookup/ownership/padre;
-  nessuna scansione completa o filesort per le liste. **1 test, 44 asserzioni**.
-  Nessuna modifica agli indici necessaria. Nessuna istanza MariaDB separata.
-
-Comandi riproducibili aggiuntivi:
-
-```sh
-APP_CONFIG_CACHE=/tmp/openbook-comments-tests-config.php php vendor/bin/phpunit tests/Feature/Comments/CommentUpdateTest.php tests/Feature/Rest/PostCommentTest.php
-OPENBOOK_TEST_COMMENTS_MYSQL=1 APP_CONFIG_CACHE=/tmp/openbook-comments-mysql-config.php php vendor/bin/phpunit tests/Feature/Rest/PostCommentMysqlTest.php
-node tests/Browser/comments.cjs
-```
-
-Il test MySQL legge OPENBOOK_TEST_MYSQL_HOST/PORT/USERNAME/PASSWORD e richiede
-un account autorizzato a creare/rimuovere solo lo schema temporaneo. Il test
-browser richiede Playwright disponibile e un browser compatibile; opzionale
-BROWSER_EXECUTABLE_PATH, come gli altri test browser del progetto.
-
-Esito finale: **2433 test, 19103 asserzioni, 132 skipped, nessun errore o
-fallimento** nella suite completa. Nuovi test mirati: **19 test, 170 asserzioni**;
-verifica MySQL separata: **1 test, 44 asserzioni**. Pint e diff --check superati.
-Review completa del cambiamento senza problemi bloccanti individuati; modifiche
-preesistenti conservate. Cache route locale ricostruita (era presente una cache
-precedente senza le nuove route). Il push non rientra nella consegna.
-
-Limiti: nessuna prova di consegna con un server federato reale; nessuna istanza
-MariaDB separata. I 132 test condizionali saltati restano esclusi dal risultato
-eseguito e non sono dichiarati verificati.
-
-## 10. Review prima del commit
-
-Rivisto l'intero insieme non committato, comprese le modifiche preesistenti a
-emoji nei campi dei profili remoti e configurazione/test della Debugbar.
-Controllati ownership senza delega admin nelle API, associazione post/commento,
-visibilità prima di dati/304, transazioni e stato pubblicato, allegati e
-notifiche, escaping del contenuto remoto e disattivazione Debugbar fuori da
-local/debug. Nessun problema bloccante o refactor aggiuntivo necessario.
-
-Confronto OpenAPI: tutti i percorsi e gli schemi precedenti sono invariati;
-le aggiunte sono limitate alle due forme di percorso e ai tre schemi concordati.
-La cache degli autori proposta durante l'analisi delle query duplicate non è
-stata introdotta, secondo la decisione dell'utente: il caricamento corrente
-raggruppa già gli autori e non esegue query per ciascun commento.
+I comandi e i requisiti delle verifiche Web, REST, MySQL e browser sono in
+`development/testing.md` e `development/testing.it.md`. Le suite pertinenti
+sono `tests/Feature/Comments`, `tests/Feature/Rest/PostCommentTest.php` e i
+test di federazione per audience, inbox, negoziazione e recupero delle risposte.

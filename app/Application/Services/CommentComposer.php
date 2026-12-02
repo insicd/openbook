@@ -6,11 +6,9 @@ use App\Domain\Comments\Comment;
 use App\Domain\Comments\CommentAttachment;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\ContentParser;
-use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Delivery\ActivityDelivery;
-use App\Federation\Serialization\ActivitySerializer;
 use App\Infrastructure\Media\MediaUploader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +20,8 @@ use InvalidArgumentException;
  * profondita' configurato (OPENBOOK_COMMENT_MAX_DEPTH) e' un limite di
  * visualizzazione, non di scrittura: la struttura ad albero reale viene
  * sempre preservata, come richiesto dal design. Se l'autore e' locale, il
- * commento viene anche consegnato come "Create" ai destinatari federati
- * appropriati, con l'autore del post/commento padre come destinatario
- * diretto aggiuntivo (cosi' viene notificato anche se non segue chi risponde).
- * La Note federata include anche una Mention implicita di quell'autore
- * (tag + HTML), senza scriverla nel body ne' notificarla in-app: su
- * Openbook reply e citazione restano distinte.
+ * commento viene consegnato attraverso ActivityDelivery::deliverComment,
+ * che condivide l'audience tra rappresentazione ActivityPub e inbox remote.
  */
 final class CommentComposer
 {
@@ -90,40 +84,30 @@ final class CommentComposer
             }
 
             $this->notifyThread($comment, $post, $author, $parent);
-            $this->attachMentions($comment, $author);
+            $this->syncMentions($comment, $author);
 
             return $comment;
         });
 
         if ($author->isLocal()) {
-            $comment->load('mentions.actor', 'post.community.actor', 'parent.actor', 'media');
-            $repliedToAuthor = $parent !== null ? $parent->actor : $post->actor;
-
-            $this->delivery->deliverContent($comment, ActivitySerializer::create($comment), [$repliedToAuthor]);
+            $this->delivery->deliverComment($comment, 'Create');
         }
 
         return $comment;
     }
 
-    private function attachMentions(Comment $comment, Actor $author): void
+    private function syncMentions(Comment $comment, Actor $author): void
     {
-        $mentionedActors = $this->contentParser->extractMentionedActors($comment->body);
-
+        $mentionedActors = $this->contentParser->extractMentionedActors($comment->body)
+            ->filter(fn (Actor $actor): bool => $actor->id !== $author->id)->unique('id');
+        $comment->mentions()->whereNotIn('actor_id', $mentionedActors->pluck('id'))->delete();
         foreach ($mentionedActors as $actor) {
-            if ($actor->id === $author->id) {
-                continue;
-            }
-
-            Mention::query()->create([
-                'mentionable_type' => $comment->getMorphClass(),
-                'mentionable_id' => $comment->id,
-                'actor_id' => $actor->id,
-            ]);
-
-            if ($actor->isLocal() && $actor->isPerson()) {
+            $mention = $comment->mentions()->firstOrCreate(['actor_id' => $actor->id]);
+            if ($mention->wasRecentlyCreated && $actor->isLocal() && $actor->isPerson()) {
                 $this->notificationCreator->notify($actor, Notification::TYPE_MENTION, $author, $comment);
             }
         }
+        $comment->unsetRelation('mentions');
     }
 
     public function update(Actor $author, Comment $comment, string $body): Comment
@@ -139,22 +123,12 @@ final class CommentComposer
                 return $comment;
             }
 
-            $previousIds = $comment->mentions()->pluck('actor_id');
+            $previousRecipients = $comment->mentions()->with('actor')->get()->pluck('actor')->filter();
             $comment->forceFill(['body' => $body, 'edited_at' => now()])->save();
-            $mentionedActors = $this->contentParser->extractMentionedActors($body)
-                ->filter(fn (Actor $actor) => $actor->id !== $author->id)->unique('id');
-            $comment->mentions()->whereNotIn('actor_id', $mentionedActors->pluck('id'))->delete();
-            foreach ($mentionedActors as $actor) {
-                $comment->mentions()->firstOrCreate(['actor_id' => $actor->id]);
-                if (! $previousIds->contains($actor->id) && $actor->isLocal() && $actor->isPerson()) {
-                    $this->notificationCreator->notify($actor, Notification::TYPE_MENTION, $author, $comment);
-                }
-            }
+            $this->syncMentions($comment, $author);
 
             $comment->load('actor', 'mentions.actor', 'post.community.actor', 'post.actor', 'parent.actor', 'media');
-            $this->delivery->deliverContent($comment, ActivitySerializer::update($comment), [
-                $comment->parent?->actor ?? $comment->post->actor,
-            ]);
+            $this->delivery->deliverComment($comment, 'Update', $previousRecipients);
 
             return $comment;
         });

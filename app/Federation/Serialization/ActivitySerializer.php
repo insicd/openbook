@@ -12,6 +12,7 @@ use App\Domain\Reactions\Like;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorUrls;
+use App\Federation\Delivery\CommentAudience;
 use Illuminate\Support\Str;
 
 /**
@@ -330,7 +331,7 @@ final class ActivitySerializer
     /**
      * @return array<string, mixed>
      */
-    public static function create(Post|Comment|Event|EventComment $object): array
+    public static function create(Post|Comment|Event|EventComment $object, ?CommentAudience $commentAudience = null): array
     {
         if ($object instanceof Event) {
             $event = EventSerializer::serialize($object);
@@ -353,7 +354,7 @@ final class ActivitySerializer
             return self::activityForNote('Create', $note);
         }
 
-        $note = $object instanceof Post ? NoteSerializer::forPost($object) : NoteSerializer::forComment($object);
+        $note = $object instanceof Post ? NoteSerializer::forPost($object) : NoteSerializer::forComment($object, $commentAudience);
 
         return [
             '@context' => self::CONTEXT,
@@ -376,7 +377,7 @@ final class ActivitySerializer
      *
      * @return array<string, mixed>
      */
-    public static function update(Post|Comment|Event|EventComment $object): array
+    public static function update(Post|Comment|Event|EventComment $object, ?CommentAudience $commentAudience = null): array
     {
         if ($object instanceof Event) {
             $event = EventSerializer::serialize($object);
@@ -399,7 +400,7 @@ final class ActivitySerializer
             return self::activityForNote('Update', $note);
         }
 
-        $note = $object instanceof Post ? NoteSerializer::forPost($object) : NoteSerializer::forComment($object);
+        $note = $object instanceof Post ? NoteSerializer::forPost($object) : NoteSerializer::forComment($object, $commentAudience);
 
         return [
             '@context' => self::CONTEXT,
@@ -443,7 +444,7 @@ final class ActivitySerializer
     /**
      * @return array<string, mixed>
      */
-    public static function delete(Post|Comment|Event|EventComment $object): array
+    public static function delete(Post|Comment|Event|EventComment $object, ?CommentAudience $commentAudience = null): array
     {
         $tombstone = match (true) {
             $object instanceof Event => EventSerializer::tombstone($object),
@@ -452,12 +453,15 @@ final class ActivitySerializer
             default => NoteSerializer::tombstoneForComment($object),
         };
 
+        $audience = $object instanceof Comment ? ($commentAudience ?? CommentAudience::forComment($object)) : null;
+
         return [
             '@context' => self::CONTEXT,
             'id' => $tombstone['id'].'/elimina',
             'type' => 'Delete',
             'actor' => $object->actor->activityPubId(),
-            'to' => [NoteSerializer::PUBLIC_STREAM],
+            'to' => $audience?->to ?? [NoteSerializer::PUBLIC_STREAM],
+            'cc' => $audience?->cc ?? [],
             'object' => $tombstone,
         ];
     }

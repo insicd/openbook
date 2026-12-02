@@ -209,7 +209,7 @@ class PostController extends Controller
 
         $comments = Comment::query()
             ->where('post_id', $post->id)
-            ->with(['actor.user.profile', 'media.thumbnail', 'parent.actor.user.profile'])
+            ->with(['actor.user.profile', 'media.thumbnail', 'parent.actor.user.profile', 'mentions.actor'])
             ->orderBy('created_at')
             ->get();
 

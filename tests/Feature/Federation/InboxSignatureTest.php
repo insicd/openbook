@@ -4,6 +4,7 @@ namespace Tests\Feature\Federation;
 
 use App\Application\Services\PollResultsProcessor;
 use App\Application\Services\PostComposer;
+use App\Domain\Comments\Comment;
 use App\Domain\Federation\Relay;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
@@ -17,6 +18,7 @@ use App\Infrastructure\Security\HttpSignatureSigner;
 use App\Infrastructure\Security\KeyPair;
 use App\Infrastructure\Security\LinkedData\LinkedDataSignature;
 use App\Infrastructure\Security\RsaKeyPairGenerator;
+use App\Jobs\Federation\DeliverActivityJob;
 use App\Jobs\Federation\ProcessInboxActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -573,6 +575,117 @@ class InboxSignatureTest extends TestCase
             'activity_type' => 'Create',
         ]);
         Http::assertNotSent(fn ($request) => $request->url() === $activityId);
+    }
+
+    #[DataProvider('replyForwardingScenarios')]
+    public function test_replies_are_forwarded_only_with_public_audience_and_an_original_signature(string $scenario): void
+    {
+        $rootOwner = $this->createFullAccount('rootowner');
+        $parentAuthor = $this->createFullAccount('parentauthor');
+        $remote = $this->createRemoteActor('carol', overrides: ['remote_suspended' => $scenario === 'suspended-author']);
+        $remote->key->update([
+            'public_key' => $this->remoteKeyPair->publicKey,
+            'private_key' => $this->remoteKeyPair->privateKey,
+        ]);
+        $recipient = $this->createRemoteActor('reader', 'recipient.example');
+        $sameInbox = $this->createRemoteActor('reader2', 'recipient.example');
+        $pending = $this->createRemoteActor('pending', 'pending.example');
+        $rootFollower = $this->createRemoteActor('rootreader', 'root.example');
+        if ($scenario === 'shared-followers') {
+            $rootFollower->endpoints->update(['shared_inbox' => $recipient->deliveryInboxUrl()]);
+        }
+        foreach ([$remote, $recipient, $sameInbox, $pending, $rootFollower] as $follower) {
+            Follow::query()->create([
+                'follower_id' => $follower->id,
+                'following_id' => ($follower->is($rootFollower) ? $rootOwner : $parentAuthor)->actor->id,
+                'status' => $follower->is($pending) ? Follow::STATUS_PENDING : Follow::STATUS_ACCEPTED,
+                'requested_at' => now(),
+            ]);
+        }
+
+        $post = Post::query()->create([
+            'actor_id' => $rootOwner->actor->id,
+            'body' => 'Thread',
+            'status' => Post::STATUS_PUBLISHED,
+            'visibility' => $scenario === 'restricted-root' ? Post::VISIBILITY_FOLLOWERS : Post::VISIBILITY_PUBLIC,
+            'published_at' => now(),
+        ]);
+        $parentActor = $scenario === 'remote-parent' ? $this->createRemoteActor('anna', 'anna.example') : $parentAuthor->actor;
+        $parent = Comment::query()->create([
+            'post_id' => $post->id,
+            'actor_id' => $parentActor->id,
+            'uri' => $parentActor->isLocal() ? null : $parentActor->uri.'/comments/parent',
+            'body' => 'Local parent',
+            'status' => Comment::STATUS_PUBLISHED,
+        ]);
+        $uri = $remote->uri.'/statuses/reply';
+        $activity = [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $uri.'/activity',
+            'type' => 'Create',
+            'actor' => $remote->uri,
+            'object' => [
+                'id' => $uri,
+                'type' => 'Note',
+                'attributedTo' => $remote->uri,
+                'inReplyTo' => NoteSerializer::commentUri($parent),
+                'content' => '<p>Initial reply</p>',
+                'to' => [$remote->endpoints->followers],
+                'cc' => $scenario === 'restricted-reply' ? [] : [NoteSerializer::PUBLIC_STREAM],
+            ],
+        ];
+        $update = array_replace($activity, ['id' => $uri.'/update', 'type' => 'Update']);
+        $update['object']['content'] = '<p>Edited reply</p>';
+        $delete = array_replace($activity, ['id' => $uri.'/delete', 'type' => 'Delete', 'object' => $uri]);
+        if ($scenario === 'blind-recipient') {
+            $activity['object']['bcc'] = [$pending->uri];
+        }
+        $processor = app(InboxActivityProcessor::class);
+        $forward = in_array($scenario, ['forward', 'remote-parent', 'shared-followers'], true);
+        foreach ($forward ? [$activity, $update, $delete] : [$activity] as $index => $event) {
+            $signed = $scenario === 'unsigned' ? $event : app(LinkedDataSignature::class)->sign($event, $remote);
+            if ($scenario === 'invalid-signature') {
+                $signed['signature']['signatureValue'] = base64_encode('invalid signature');
+            }
+            $request = $this->signedActivityParts('/inbox', $signed, $remote->uri, $this->remoteKeyPair);
+            $this->postSigned($request)->assertAccepted();
+            $this->postSigned($request)->assertAccepted();
+            $receipt = InboxItem::query()->where('remote_activity_uri', $event['id'])->sole();
+            (new ProcessInboxActivityJob($receipt->id))->handle($processor);
+            $deliveries = $scenario === 'forward' ? 2 : 1;
+            Queue::assertPushed(DeliverActivityJob::class, $forward ? ($index + 1) * $deliveries : 0);
+            if (! $forward) {
+                continue;
+            }
+            if ($scenario !== 'remote-parent') {
+                Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity === $signed
+                    && $job->signingActorId === $rootOwner->actor->id
+                    && $job->inboxUrl === $recipient->endpoints->shared_inbox);
+            }
+            Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity === $signed
+                && $job->inboxUrl === $rootFollower->endpoints->shared_inbox);
+        }
+
+        if ($scenario === 'restricted-reply') {
+            $this->assertDatabaseMissing('comments', ['uri' => $uri]);
+        } else {
+            $this->assertSame($forward ? Comment::STATUS_DELETED : Comment::STATUS_PUBLISHED, Comment::query()->where('uri', $uri)->sole()->status);
+        }
+    }
+
+    public static function replyForwardingScenarios(): array
+    {
+        return [
+            'original unlisted reply, edit and deletion' => ['forward'],
+            'Mario replies to remote Anna under a local post' => ['remote-parent'],
+            'root and parent followers share an inbox' => ['shared-followers'],
+            'HTTP signature only' => ['unsigned'],
+            'invalid document signature' => ['invalid-signature'],
+            'followers-only reply' => ['restricted-reply'],
+            'followers-only root' => ['restricted-root'],
+            'suspended author' => ['suspended-author'],
+            'private addressing in the original document' => ['blind-recipient'],
+        ];
     }
 
     public function test_a_forwarded_activity_signed_by_an_accepted_relay_records_its_transport(): void

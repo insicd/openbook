@@ -6216,7 +6216,7 @@
       "post": {
         "operationId": "createPost",
         "summary": "Create a post with optional attachments",
-        "description": "Creates a post as the authenticated user. Send application/json for text-only creation, or multipart/form-data with a JSON post part and referenced file parts for images, audio or enabled video. Only postContent and postVisibility are required in NewPost. Each attachment references one distinct file part by name; unreferenced or missing files are rejected. Array order determines attachment order. Read GET /instance and its instanceUploadLimits before uploading. Media types, count and size follow instance limits; video additionally follows the instance's duration and processing constraints. File content types are checked independently of filenames and declared MIME types. Image/audio submissions are published immediately; submissions containing video are accepted for deferred publication as a whole, including any other attachments. HTTP 201 returns the full Post without feed context and confirms local publication, not delivery to every remote server. HTTP 202 returns PostPublication and a Location to monitor; it does not confirm publication. Hashtags and mentions follow website publishing; only local accounts and known remote accounts are resolved. Repeating POST can create another post or publication, including after a lost response. Requires Bearer authentication, an active account and verified email.",
+        "description": "Creates a post as the authenticated user. Send application/json for creation without attachments, or multipart/form-data with a JSON post part and referenced file parts for images, audio or enabled video. Only postContent and postVisibility are required in NewPost. Each attachment references one distinct file part by name; missing or repeated references are rejected. Unreferenced file parts and unknown properties are ignored. Array order determines attachment order. Read GET /instance and its instanceUploadLimits before uploading. Media types, count and size follow instance limits; video additionally follows the instance's duration and processing constraints. File content types are checked independently of filenames and declared MIME types. Image/audio submissions are published immediately; submissions containing video are accepted for deferred publication as a whole, including any other attachments. HTTP 201 returns the full Post without feed context and confirms local publication, not delivery to every remote server. HTTP 202 returns PostPublication and a Location to monitor; it does not confirm publication. Hashtags and mentions follow website publishing; only local accounts and known remote accounts are resolved. Repeating POST can create another post or publication, including after a lost response. Requires Bearer authentication, an active account and verified email.",
         "tags": [
           "Posts"
         ],
@@ -6872,7 +6872,7 @@
       "patch": {
         "operationId": "patchPost",
         "summary": "Edit a simple post",
-        "description": "Partially edits a published local post owned by the authenticated user. Send a PatchPost JSON object containing postContent, postVisibility, or both. Supplied values follow the same constraints as NewPost. Omitted properties are preserved, including any existing title, content warning and language. This initial version supports only posts without attachments, location, polls, communities or quotes, and with a public, unlisted or followers audience. Unsupported posts return 409 without changes. The response is the updated Post without feed context. Hashtags, mentions, notifications and federation follow website editing. Staff privileges do not permit editing other users' posts through this API. Requires an authenticated active account.",
+        "description": "Partially edits a published local post owned by the authenticated user. Send a nonempty PatchPost JSON object. Recognized properties are postContent and postVisibility; unknown properties are ignored. If no recognized properties are supplied, the post is returned unchanged without marking it as edited or sending notifications or federation updates. Supplied values follow the same constraints as NewPost. Omitted properties are preserved, including any existing title, content warning and language. This initial version supports only posts without attachments, location, polls, communities or quotes, and with a public, unlisted or followers audience. Unsupported posts return 409 without changes. The response is the updated Post without feed context. Hashtags, mentions, notifications and federation follow website editing. Staff privileges do not permit editing other users' posts through this API. Requires an authenticated active account.",
         "tags": [
           "Posts"
         ],
@@ -7055,7 +7055,7 @@
             }
           },
           "422": {
-            "description": "The patch is empty, is not an object, contains unsupported properties, or supplies invalid values.",
+            "description": "The patch is empty, is not an object, or supplies invalid values for recognized properties.",
             "headers": {
               "Cache-Control": {
                 "description": "Errors are not stored.",
@@ -11045,8 +11045,8 @@
       },
       "NewPost": {
         "type": "object",
-        "description": "Input for creating a post. Only postContent and postVisibility are required. JSON requests are text-only and must omit postAttachments. Multipart requests carry this object in the post part and may reference binary file parts through postAttachments. Input requirements are independent from the response Post.",
-        "additionalProperties": false,
+        "description": "Input for creating a post. Only postContent and postVisibility are required. JSON requests do not process postAttachments. Unknown properties are ignored, including nested properties. Multipart requests carry this object in the post part and may reference binary file parts through postAttachments. Input requirements are independent from the response Post.",
+        "additionalProperties": true,
         "required": [
           "postContent",
           "postVisibility"
@@ -11073,6 +11073,38 @@
               "followers"
             ],
             "description": "The audience of the new post. Must be provided explicitly. Direct posts are not supported by this initial creation schema."
+          },
+          "postAttributes": {
+            "type": "object",
+            "description": "Optional creation attributes. Omission or an empty object creates a post without a location.",
+            "additionalProperties": true,
+            "properties": {
+              "postLocation": {
+                "type": "object",
+                "description": "Optional coordinates used to select a nearby city. Both coordinates must be JSON numbers. The post stores and returns the city's name, region, country and coordinates rather than the submitted GPS point. If no nearby city is available, the post is created without a location. Supported in both JSON and multipart requests, including video submissions. Null is not accepted.",
+                "additionalProperties": true,
+                "required": [
+                  "locationLatitude",
+                  "locationLongitude"
+                ],
+                "properties": {
+                  "locationLatitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90,
+                    "description": "Latitude in decimal degrees.",
+                    "example": 60.1708
+                  },
+                  "locationLongitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Longitude in decimal degrees.",
+                    "example": 24.9375
+                  }
+                }
+              }
+            }
           },
           "postAttachments": {
             "type": "array",
@@ -11109,9 +11141,9 @@
       },
       "PatchPost": {
         "type": "object",
-        "description": "Partial input for editing a simple post. Each property is optional, but at least one must be provided. Omitted properties retain their values; null values are not accepted.",
+        "description": "Partial input for editing a simple post. Each property is optional, but the object must not be empty. Unknown properties are ignored; an object containing only unknown properties leaves the post unchanged. Omitted properties retain their values; null values are not accepted for recognized properties.",
         "minProperties": 1,
-        "additionalProperties": false,
+        "additionalProperties": true,
         "properties": {
           "postContent": {
             "type": "string",
@@ -11574,8 +11606,8 @@
       },
       "NewPostAttachment": {
         "type": "object",
-        "description": "Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier.",
-        "additionalProperties": false,
+        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier.",
+        "additionalProperties": true,
         "required": [
           "filePart"
         ],
@@ -11586,7 +11618,7 @@
             "not": {
               "const": "post"
             },
-            "description": "Case-sensitive name of one binary file part in this request. The name post is reserved. Each file must be referenced exactly once. Existing media IDs, URLs and nested file arrays are not accepted."
+            "description": "Case-sensitive name of one binary file part in this request. The name post is reserved. A file part cannot be referenced more than once; unreferenced files are ignored. Existing media IDs, URLs and nested file arrays are not accepted."
           },
           "mediaAltText": {
             "type": [

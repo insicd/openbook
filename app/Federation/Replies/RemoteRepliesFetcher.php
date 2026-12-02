@@ -6,13 +6,14 @@ use App\Application\Services\DeliverySource;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
-use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Fetch\FederationFetchSigner;
+use App\Federation\Inbox\InboxReplyForwarder;
 use App\Federation\Inbox\RemoteNoteUpserter;
 use App\Federation\Inbox\RemotePostObject;
 use App\Federation\Posts\RemoteReactionCountSync;
 use App\Federation\Resolution\ObjectResolver;
 use App\Federation\Support\ActivityPubTimestamp;
+use App\Federation\Support\ActivityPubUri;
 use App\Federation\Support\JsonLdLanguage;
 use App\Infrastructure\Security\Http\SafeHttpClient;
 use App\Infrastructure\Security\Http\SsrfViolationException;
@@ -44,7 +45,6 @@ final class RemoteRepliesFetcher
     public function __construct(
         private readonly SafeHttpClient $httpClient,
         private readonly RemoteNoteUpserter $noteUpserter,
-        private readonly RemoteActorResolver $remoteActorResolver,
         private readonly ObjectResolver $objects,
         private readonly FederationFetchSigner $fetchSigner,
     ) {}
@@ -113,9 +113,7 @@ final class RemoteRepliesFetcher
             'items' => count($items),
         ]);
 
-        foreach ($items as $item) {
-            $this->ingestItem($item, $post, $signingActor);
-        }
+        $this->ingestItems($items, $post, $signingActor);
     }
 
     /**
@@ -170,6 +168,9 @@ final class RemoteRepliesFetcher
         } elseif (is_array($replies)) {
             $direct = $this->pageItems($replies);
             $this->appendItems($collected, $direct);
+            if (count($collected) >= self::MAX_ITEMS) {
+                return array_values(array_slice($collected, 0, self::MAX_ITEMS));
+            }
 
             $first = $replies['first'] ?? null;
 
@@ -192,8 +193,11 @@ final class RemoteRepliesFetcher
         while ($page !== null && $pages < self::MAX_PAGES && count($collected) < self::MAX_ITEMS) {
             $pages++;
             $this->appendItems($collected, $this->pageItems($page));
+            if (count($collected) >= self::MAX_ITEMS) {
+                break;
+            }
 
-            $next = $page['next'] ?? null;
+            $next = $page['next'] ?? $page['first'] ?? null;
 
             if (is_array($next)) {
                 $page = $this->materializePage($next, $signingActor, $visited);
@@ -209,7 +213,7 @@ final class RemoteRepliesFetcher
             $page = $this->fetchDocument($next, $signingActor);
         }
 
-        return array_slice($collected, 0, self::MAX_ITEMS);
+        return array_values(array_slice($collected, 0, self::MAX_ITEMS));
     }
 
     /**
@@ -239,13 +243,19 @@ final class RemoteRepliesFetcher
     }
 
     /**
-     * @param  list<array<string, mixed>|string>  $collected
+     * @param  array<string, array<string, mixed>|string>  $collected
      * @param  list<array<string, mixed>|string>  $items
      */
     private function appendItems(array &$collected, array $items): void
     {
         foreach ($items as $item) {
-            $collected[] = $item;
+            $id = ActivityPubUri::id($item);
+            if ($id === null && is_array($item)) {
+                $id = ActivityPubUri::id($item['object'] ?? null);
+            }
+            if ($id !== null) {
+                $collected[ActivityPubUri::normalize($id)] ??= $item;
+            }
         }
     }
 
@@ -302,10 +312,38 @@ final class RemoteRepliesFetcher
         return $response->json();
     }
 
-    /**
-     * @param  array<string, mixed>|string  $item
-     */
-    private function ingestItem(array|string $item, Post $post, ?Actor $signingActor): void
+    /** @param list<array<string, mixed>|string> $items */
+    private function ingestItems(array $items, Post $post, ?Actor $signingActor): void
+    {
+        $notes = [];
+        foreach ($items as $item) {
+            $note = $this->fetchReplyNote($item, $post, $signingActor);
+            if ($note !== null && ($id = ActivityPubUri::id($note['id'] ?? null)) !== null) {
+                $notes[ActivityPubUri::normalize($id)] ??= $note;
+            }
+        }
+
+        // A parent can appear after its children, including on another page.
+        $ingest = function (string $id) use (&$ingest, &$notes, $post): void {
+            $note = $notes[$id] ?? null;
+            if ($note === null) {
+                return;
+            }
+            unset($notes[$id]);
+
+            $parent = RemotePostObject::inReplyToTarget($note);
+            if ($parent !== null) {
+                $ingest(ActivityPubUri::normalize($parent));
+            }
+            $this->ingestNote($note, $post);
+        };
+
+        foreach (array_keys($notes) as $id) {
+            $ingest($id);
+        }
+    }
+
+    private function fetchReplyNote(array|string $item, Post $post, ?Actor $signingActor): ?array
     {
         $note = is_string($item) ? $this->fetchDocument($item, $signingActor) : $item;
 
@@ -316,13 +354,18 @@ final class RemoteRepliesFetcher
                 'item' => is_string($item) ? $item : ($item['id'] ?? null),
             ]);
 
-            return;
+            return null;
         }
 
         if (RemotePostObject::hasType($note['type'] ?? null, 'Create') && is_array($note['object'] ?? null)) {
-            $note = JsonLdLanguage::inherit($note['object'], $note);
+            return JsonLdLanguage::inherit($note['object'], $note);
         }
 
+        return $note;
+    }
+
+    private function ingestNote(array $note, Post $post): void
+    {
         if (! RemotePostObject::hasType($note['type'] ?? null, 'Note') || RemotePostObject::isPollVote($note)) {
             Log::channel('single')->info('federation.replies.skip', [
                 'post_uri' => $post->uri,
@@ -335,8 +378,8 @@ final class RemoteRepliesFetcher
         }
 
         $noteUri = is_string($note['id'] ?? null) ? $note['id'] : null;
-        $inReplyTo = $this->objectUri($note['inReplyTo'] ?? null);
-        $attributedTo = $this->actorUri($note['attributedTo'] ?? null);
+        $inReplyTo = RemotePostObject::inReplyToTarget($note);
+        $attributedTo = RemotePostObject::primaryAuthorUri($note['attributedTo'] ?? null);
 
         if ($noteUri === null || $noteUri === '' || $inReplyTo === null || $inReplyTo === '' || $attributedTo === null) {
             Log::channel('single')->info('federation.replies.skip', [
@@ -369,22 +412,9 @@ final class RemoteRepliesFetcher
             }
         }
 
-        [$parentPost, $parentComment] = $this->resolveParents($inReplyTo, $post);
-
-        if ($parentPost === null && $parentComment === null) {
-            Log::channel('single')->info('federation.replies.skip', [
-                'post_uri' => $post->uri,
-                'reason' => 'unrelated_in_reply_to',
-                'item' => $noteUri,
-                'in_reply_to' => $inReplyTo,
-            ]);
-
-            return;
-        }
-
         $visibility = $this->noteUpserter->visibilityFromAudience($note);
 
-        if (! in_array($visibility, [Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED], true)) {
+        if (! InboxReplyForwarder::isPublicVisibility($visibility)) {
             Log::channel('single')->info('federation.replies.skip', [
                 'post_uri' => $post->uri,
                 'reason' => 'not_public',
@@ -398,14 +428,10 @@ final class RemoteRepliesFetcher
         // ObjectResolver riconosce anche alias locali (/@user, /users/user).
         $actor = $this->objects->resolveActor($attributedTo);
 
-        if ($actor === null) {
-            $actor = $this->remoteActorResolver->resolveByUri($attributedTo);
-        }
-
-        if ($actor === null || $actor->isLocal()) {
+        if ($actor === null || $actor->isLocal() || ! $actor->isActive()) {
             Log::channel('single')->info('federation.replies.skip', [
                 'post_uri' => $post->uri,
-                'reason' => $actor?->isLocal() ? 'local_actor' : 'actor_unresolved',
+                'reason' => 'actor_unavailable',
                 'item' => $noteUri,
                 'attributed_to' => $attributedTo,
             ]);
@@ -413,87 +439,38 @@ final class RemoteRepliesFetcher
             return;
         }
 
-        $body = RemotePostObject::body($note);
+        $parent = $this->resolveParent($inReplyTo, $post);
+        if ($parent === null) {
+            Log::channel('single')->info('federation.replies.skip', [
+                'post_uri' => $post->uri,
+                'reason' => 'unrelated_in_reply_to',
+                'item' => $noteUri,
+                'in_reply_to' => $inReplyTo,
+            ]);
+
+            return;
+        }
 
         $this->noteUpserter->upsertComment(
             $note,
             $noteUri,
             $actor,
-            $body,
-            $parentPost,
-            $parentComment,
+            RemotePostObject::body($note),
+            $parent instanceof Post ? $parent : null,
+            $parent instanceof Comment ? $parent : null,
             notifyMentions: false,
         );
     }
 
-    /**
-     * @return array{0: ?Post, 1: ?Comment}
-     */
-    private function resolveParents(string $inReplyTo, Post $post): array
+    private function resolveParent(string $inReplyTo, Post $post): Post|Comment|null
     {
-        if ($this->sameObjectUri($inReplyTo, (string) $post->uri)) {
-            return [$post, null];
+        if (ActivityPubUri::same($inReplyTo, (string) $post->uri)) {
+            return $post;
         }
 
-        $parentComment = Comment::query()
-            ->where('post_id', $post->id)
-            ->where(function ($query) use ($inReplyTo) {
-                $query->where('uri', $inReplyTo)
-                    ->orWhere('uri', rtrim($inReplyTo, '/'))
-                    ->orWhere('uri', $inReplyTo.'/');
-            })
-            ->first();
+        $parentComment = $this->objects->resolveComment($inReplyTo);
 
-        if ($parentComment !== null) {
-            return [null, $parentComment];
-        }
-
-        return [null, null];
-    }
-
-    private function objectUri(mixed $value): ?string
-    {
-        if (is_string($value) && $value !== '') {
-            return $value;
-        }
-
-        if (is_array($value) && is_string($value['id'] ?? null) && $value['id'] !== '') {
-            return $value['id'];
-        }
-
-        return null;
-    }
-
-    private function actorUri(mixed $attributedTo): ?string
-    {
-        if (is_string($attributedTo) && $attributedTo !== '') {
-            return $attributedTo;
-        }
-
-        if (! is_array($attributedTo)) {
-            return null;
-        }
-
-        if (is_string($attributedTo['id'] ?? null) && $attributedTo['id'] !== '') {
-            return $attributedTo['id'];
-        }
-
-        $first = $attributedTo[0] ?? null;
-
-        if (is_string($first) && $first !== '') {
-            return $first;
-        }
-
-        if (is_array($first) && is_string($first['id'] ?? null) && $first['id'] !== '') {
-            return $first['id'];
-        }
-
-        return null;
-    }
-
-    private function sameObjectUri(string $a, string $b): bool
-    {
-        return rtrim($a, '/') === rtrim($b, '/');
+        return $parentComment?->post_id === $post->id ? $parentComment : null;
     }
 
     private function isCollectionType(mixed $type): bool

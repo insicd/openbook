@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rest;
 
 use App\Domain\Accounts\User;
+use App\Domain\Locations\GeoCity;
 use App\Domain\Posts\PendingPostPublication;
 use App\Domain\Posts\Post;
 use App\Infrastructure\Media\Media;
@@ -102,6 +103,20 @@ SH;
             ->assertCreated()->assertJsonPath('postContent', 'Lake walk')->assertJsonPath('postVisibility', 'public');
     }
 
+    public function test_unresolved_location_does_not_prevent_publication_with_attachments(): void
+    {
+        $this->upload([
+            'postAttributes' => ['postLocation' => ['locationLatitude' => 0, 'locationLongitude' => 0]],
+            'postAttachments' => [['filePart' => 'image']],
+        ], ['image' => UploadedFile::fake()->image('lake.jpg')])->assertCreated()
+            ->assertJsonPath('postAttributes.postLocation', null)
+            ->assertJsonPath('postAttachments.0.mediaMimeType', 'image/jpeg');
+        $this->assertDatabaseCount('posts', 1);
+        $this->assertDatabaseCount('post_locations', 0);
+        $this->assertDatabaseCount('post_publication_queue', 0);
+        $this->assertDatabaseCount('media', 1);
+    }
+
     public function test_multipart_images_preserve_json_order_alt_text_and_visibility(): void
     {
         $response = $this->upload(['postVisibility' => 'followers', 'postAttachments' => [
@@ -135,7 +150,7 @@ SH;
     public function test_json_objects_and_file_references_are_strictly_validated(): void
     {
         foreach ([null, (object) [], 'image', [null], [[]], [['filePart' => 'missing']],
-            [['filePart' => 'image'], ['filePart' => 'image']], [['filePart' => 'image', 'extra' => 1]],
+            [['filePart' => 'image'], ['filePart' => 'image']],
             [['filePart' => 'post']], [['filePart' => 'image.nested']], [['filePart' => 'image[0]']],
             [['filePart' => 'image', 'mediaAltText' => str_repeat('x', 1001)]],
             [['filePart' => 'image', 'mediaAltText' => 5]],
@@ -145,9 +160,6 @@ SH;
         }
         $this->upload(['postAttachments' => [['filePart' => 'image']]],
             ['image' => [UploadedFile::fake()->image('lake.jpg')]])->assertUnprocessable();
-        $this->upload([], ['unreferenced' => UploadedFile::fake()->image('lake.jpg')])->assertUnprocessable();
-        $this->upload([], [], ['visibility' => 'public'])->assertUnprocessable();
-        $this->upload(['images' => []])->assertUnprocessable();
         $this->post('/rest/v1/posts', ['post' => '{invalid'], ['Content-Type' => 'multipart/form-data'])->assertBadRequest();
         $this->post('/rest/v1/posts', ['post' => '[]'], ['Content-Type' => 'multipart/form-data'])->assertUnprocessable();
         $this->post('/rest/v1/posts', [], ['Content-Type' => 'multipart/form-data'])->assertUnprocessable();
@@ -155,6 +167,20 @@ SH;
         $this->assertDatabaseCount('media', 0);
         $this->assertDatabaseCount('post_publication_queue', 0);
         Queue::assertNothingPushed();
+    }
+
+    public function test_unknown_multipart_fields_and_unreferenced_files_are_ignored(): void
+    {
+        $response = $this->upload([
+            'futureField' => true, 'images' => ['ignored'],
+            'postAttachments' => [['filePart' => 'image', 'mediaAltText' => 'Lake', 'futureMetadata' => true]],
+        ], ['image' => UploadedFile::fake()->image('lake.jpg'),
+            'unreferenced' => UploadedFile::fake()->createWithContent('ignored.txt', 'ignored')],
+            ['visibility' => 'direct', 'futureFormField' => 'ignored'])->assertCreated()
+            ->assertJsonPath('postVisibility', 'public')->assertJsonCount(1, 'postAttachments')
+            ->assertJsonPath('postAttachments.0.mediaAltText', 'Lake');
+        $this->assertDatabaseCount('media', 1);
+        $this->assertSame(1, Post::findOrFail($response->json('postId'))->media()->count());
     }
 
     public function test_existing_media_limits_and_actual_file_types_are_enforced_before_publication(): void
@@ -240,10 +266,19 @@ SH;
     public function test_video_and_mixed_attachments_are_staged_then_published_and_remain_readable(): void
     {
         $this->enableVideo();
-        $response = $this->upload(['postContent' => '', 'postVisibility' => 'followers', 'postAttachments' => [
-            ['filePart' => 'image', 'mediaAltText' => 'A lake'], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
-        ]], ['video' => $this->video(), 'image' => UploadedFile::fake()->image('lake.jpg')])->assertStatus(202);
+        GeoCity::create([
+            'geoname_id' => 658225, 'name' => 'Helsinki', 'ascii_name' => 'Helsinki',
+            'latitude' => 60.1695, 'longitude' => 24.9354, 'latitude_bucket' => 60, 'longitude_bucket' => 24,
+            'country_code' => 'FI', 'country_name' => 'Finland', 'admin1_name' => 'Uusimaa',
+            'feature_code' => 'PPLC', 'population' => 658864, 'catalog_batch' => 'test',
+        ]);
+        $response = $this->upload(['postContent' => '', 'postVisibility' => 'followers',
+            'postAttributes' => ['postLocation' => ['locationLatitude' => 60.1708, 'locationLongitude' => 24.9375]], 'postAttachments' => [
+                ['filePart' => 'image', 'mediaAltText' => 'A lake'], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
+            ]], ['video' => $this->video(), 'image' => UploadedFile::fake()->image('lake.jpg')])->assertStatus(202);
         $publication = PendingPostPublication::query()->sole();
+        $this->assertSame(658225, $publication->payload['location_id']);
+        $this->assertArrayNotHasKey('postAttributes', $publication->payload);
         $response->assertExactJson(['postPublicationId' => $publication->id, 'postPublicationStatus' => 'pending', 'postId' => null])
             ->assertHeader('Location', route('rest.v1.postPublication.show', $publication->id));
         $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
@@ -260,6 +295,9 @@ SH;
             'postPublicationId' => $publication->id, 'postPublicationStatus' => 'published', 'postId' => $publication->post_id,
         ]);
         $this->getJson('/rest/v1/posts/'.$publication->post_id)->assertOk()->assertJsonPath('postContent', '')
+            ->assertJsonPath('postAttributes.postLocation.locationName', 'Helsinki')
+            ->assertJsonPath('postAttributes.postLocation.locationLatitude', 60.1695)
+            ->assertJsonPath('postAttributes.postLocation.locationLongitude', 24.9354)
             ->assertJsonPath('postVisibility', 'followers')->assertJsonPath('postAttachments.0.mediaAltText', 'A lake')
             ->assertJsonPath('postAttachments.1.mediaAltText', 'Waves');
         $this->assertSame([], Storage::disk('local')->allFiles('post-publication'));

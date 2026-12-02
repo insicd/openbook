@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rest\V1;
 use App\Application\Queries\FeedCursor;
 use App\Application\Queries\FeedQuery;
 use App\Application\Services\LocalContentDeleter;
+use App\Application\Services\NearestCityFinder;
 use App\Application\Services\PostComposer;
 use App\Application\Services\PostSubmission;
 use App\Application\Services\ReactionManager;
@@ -32,11 +33,11 @@ final class PostController extends Controller
     use RespondsWithConditionalRest;
     use ValidatesRestInput;
 
-    public function store(StorePostRequest $request, PostSubmission $submission): Response
+    public function store(StorePostRequest $request, PostSubmission $submission, NearestCityFinder $cities): Response
     {
         $author = $request->user()->actor;
         try {
-            $post = $submission->submit($author, $request->publicationData());
+            $post = $submission->submit($author, $request->publicationData($cities));
         } catch (\InvalidArgumentException|ValidationException) {
             $this->invalid(['postAttachments' => ['The attachments could not be accepted.']]);
         }
@@ -71,6 +72,10 @@ final class PostController extends Controller
                 || $post->media()->exists() || $post->location()->exists() || $post->poll()->exists(),
                 409,
             );
+
+            if ($values === []) {
+                return $post;
+            }
 
             return $composer->update($request->user()->actor, $post, [
                 'body' => $values['postContent'] ?? $post->body,
@@ -132,9 +137,6 @@ final class PostController extends Controller
         $errors = $validator->errors()->toArray();
         if ($partial && $data === []) {
             $errors['body'] = ['At least one property must be supplied.'];
-        }
-        foreach (array_diff(array_keys($data), ['postContent', 'postVisibility']) as $field) {
-            $errors[$field] = ['This field is not supported.'];
         }
         if ($errors !== []) {
             $this->invalid($errors);

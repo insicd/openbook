@@ -56,7 +56,7 @@
 
     $titleValue = old('title', $isEditing ? $editingPost->title : '');
     $cwValue = old('content_warning', $isEditing ? $editingPost->content_warning : '');
-    $bodyValue = old('body', $isEditing ? $editingPost->body : ($editingComment?->body ?? ''));
+    $bodyValue = old('body', $isEditing ? $editingPost->body : ($editingComment?->body ?? ($initialBody ?? '')));
     $visibilityValue = old('visibility', $isEditing ? $editingPost->visibility : $defaultVisibility);
     $locationIdValue = old('location_id', $isEditing ? $editingPost->location?->geo_city_id : null);
     $locationLabelValue = old('location_label', $isEditing ? $editingPost->location?->label() : '');

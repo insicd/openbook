@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rest\V1;
 
+use App\Application\Services\NearestCityFinder;
 use App\Domain\Posts\Post;
 use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Requests\Posts\AttachmentRules;
@@ -60,11 +61,15 @@ final class StorePostRequest extends FormRequest
                 'regex:/\S/u',
                 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
+            'postAttributes' => ['sometimes', 'array'],
+            'postAttributes.postLocation' => ['sometimes', 'array', 'required_array_keys:locationLatitude,locationLongitude'],
+            'postAttributes.postLocation.locationLatitude' => ['required_with:postAttributes.postLocation', 'numeric:strict', 'between:-90,90'],
+            'postAttributes.postLocation.locationLongitude' => ['required_with:postAttributes.postLocation', 'numeric:strict', 'between:-180,180'],
         ];
         if ($this->multipart) {
             $rules += [
                 'postAttachments' => ['sometimes', 'array', 'list', 'max:'.(int) config('openbook.media.max_attachments_per_post')],
-                'postAttachments.*' => ['required', 'array:filePart,mediaAltText'],
+                'postAttachments.*' => ['required', 'array'],
                 'postAttachments.*.filePart' => ['required', 'string', 'regex:/^[A-Za-z][A-Za-z0-9]{0,63}$/D', 'not_in:post', 'distinct:strict'],
                 'postAttachments.*.mediaAltText' => ['nullable', 'string', 'max:1000'],
             ];
@@ -80,15 +85,14 @@ final class StorePostRequest extends FormRequest
             if (is_string($content) && $content !== '' && ! preg_match('/\S/u', $content)) {
                 $validator->errors()->add('postContent', 'The text must not consist only of whitespace.');
             }
-            $allowed = $this->multipart ? ['postContent', 'postVisibility', 'postAttachments'] : ['postContent', 'postVisibility'];
-            foreach (array_diff(array_keys($this->postData), $allowed) as $key) {
-                $validator->errors()->add((string) $key, 'This field is not supported.');
+            foreach (['postAttributes' => $this->payload->postAttributes ?? null,
+                'postAttributes.postLocation' => $this->payload->postAttributes->postLocation ?? null] as $field => $value) {
+                if ($value !== null && ! $value instanceof \stdClass) {
+                    $validator->errors()->add($field, 'This field must be a JSON object.');
+                }
             }
             if (! $this->multipart) {
                 return;
-            }
-            foreach (array_diff(array_keys($this->request->all()), ['post']) as $key) {
-                $validator->errors()->add((string) $key, 'Unexpected form field.');
             }
             $attachments = $this->payload->postAttachments ?? [];
             if (! is_array($attachments)) {
@@ -96,7 +100,6 @@ final class StorePostRequest extends FormRequest
 
                 return;
             }
-            $references = [];
             foreach ($attachments as $index => $attachment) {
                 $field = 'postAttachments.'.$index;
                 if (! $attachment instanceof \stdClass) {
@@ -108,7 +111,6 @@ final class StorePostRequest extends FormRequest
                 if (! is_string($name) || ! preg_match('/^[A-Za-z][A-Za-z0-9]{0,63}$/D', $name) || $name === 'post') {
                     continue;
                 }
-                $references[] = $name;
                 $file = $this->allFiles()[$name] ?? null;
                 // Validate under the public field path, without accepting file data in JSON.
                 $fileValidator = validator(['file' => $file], ['file' => ['required', ...AttachmentRules::file()]]);
@@ -116,16 +118,18 @@ final class StorePostRequest extends FormRequest
                     $validator->errors()->add($field.'.filePart', $error);
                 }
             }
-            foreach (array_diff(array_keys($this->allFiles()), $references) as $key) {
-                $validator->errors()->add((string) $key, 'The file is not referenced by postAttachments.');
-            }
         });
     }
 
     /** Map only validated public inputs to the existing publication pipeline. */
-    public function publicationData(): array
+    public function publicationData(NearestCityFinder $cities): array
     {
         $values = $this->validated();
+        $coordinates = $values['postAttributes']['postLocation'] ?? null;
+        $city = null;
+        if ($coordinates !== null) {
+            $city = $cities->find((float) $coordinates['locationLatitude'], (float) $coordinates['locationLongitude']);
+        }
         $files = [];
         $altTexts = [];
         foreach ($values['postAttachments'] ?? [] as $attachment) {
@@ -134,7 +138,7 @@ final class StorePostRequest extends FormRequest
         }
 
         return ['body' => $values['postContent'], 'visibility' => $values['postVisibility'],
-            'images' => $files, 'alt_texts' => $altTexts];
+            'images' => $files, 'alt_texts' => $altTexts, 'location_id' => $city?->geoname_id];
     }
 
     protected function failedValidation(ValidatorContract $validator): void
