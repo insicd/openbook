@@ -6,6 +6,21 @@ La federazione permette a un account Openbook di seguire e interagire con
 account di altri server compatibili con ActivityPub. Ogni server conserva le
 proprie regole, tempi di elaborazione e funzioni disponibili.
 
+## Aprire un post remoto dal suo URL
+
+Incolla l'URL di un post remoto nel campo di ricerca di Openbook e invia la
+ricerca per aprirlo sulla tua istanza. Se non sono già noti, Openbook recupera
+l'autore e il post. Sono supportati post pubblici e non elencati. L'operazione
+non segue automaticamente l'autore e non importa tutta la sua timeline.
+
+I link a copie su altre istanze vengono verificati sul post originale.
+Le risposte a thread pubblici o non elencati si aprono come commenti,
+recuperando quando serve una catena limitata di genitori. La ricerca non importa contenuti riservati.
+Contenuti mancanti o bloccati producono un errore di ricerca. I contenuti già
+noti mantengono identità e permessi di lettura. La ricerca non ripristina
+contenuti cancellati e non invia notifiche di menzione o attività federate. La normale pagina del post può recuperare
+le risposte e i contatori disponibili.
+
 ## Hashtag federati
 
 Openbook invia gli hashtag come link nel contenuto e come elementi strutturati

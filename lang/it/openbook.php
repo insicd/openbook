@@ -462,7 +462,7 @@ return [
     'search' => [
         'title' => 'Cerca',
         'placeholder' => 'Parola chiave, utente@dominio, oppure URL di un sito/feed',
-        'help' => 'Cerca profili gia\' noti all\'istanza (persone, bot, feed RSS, community), post pubblici in cache, commenti, eventi e hashtag. Inserisci un indirizzo federato (es. persona@altraistanza.social), oppure l\'URL di un sito o di un feed RSS/Atom per seguirlo come contatto. I suggerimenti mentre digiti restano su profili e hashtag; Invio cerca anche nel testo dei post.',
+        'help' => 'Cerca profili gia\' noti all\'istanza (persone, bot, feed RSS, community), post pubblici in cache, commenti, eventi e hashtag. Inserisci un indirizzo federato (es. persona@altraistanza.social), oppure l\'URL di un sito o di un feed RSS/Atom per seguirlo come contatto. I suggerimenti mentre digiti restano su profili e hashtag; Invio cerca anche nel testo dei post. Incolla l’URL di un post remoto per importarlo e aprirlo su questa istanza.',
         'submit' => 'Cerca',
         'people' => 'Persone',
         'applications' => 'Account automatici',
@@ -480,6 +480,7 @@ return [
             'too_short' => 'Inserisci almeno :min caratteri.',
             'local_not_found' => 'Nessun account locale trovato con questo indirizzo.',
             'remote_not_found' => 'Nessun account trovato a questo indirizzo, o il server remoto non risponde.',
+            'post_not_found' => 'Il post remoto non è disponibile o non può essere aperto su questa istanza.',
             'feed_not_found' => 'Nessun feed RSS/Atom trovato a questo URL.',
         ],
     ],

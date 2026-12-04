@@ -462,7 +462,7 @@ return [
     'search' => [
         'title' => 'Search',
         'placeholder' => 'Keyword, user@domain, or site/feed URL',
-        'help' => 'Find profiles already known to this instance (people, bots, RSS feeds, communities), cached public posts, comments, events, and hashtags. Enter a federated address (e.g. person@otherinstance.social), or a site/RSS/Atom feed URL to follow it as a contact. Typing suggestions stay on profiles and hashtags; submitting also searches post text.',
+        'help' => 'Find profiles already known to this instance (people, bots, RSS feeds, communities), cached public posts, comments, events, and hashtags. Enter a federated address (e.g. person@otherinstance.social), or a site/RSS/Atom feed URL to follow it as a contact. Typing suggestions stay on profiles and hashtags; submitting also searches post text. Paste a remote post URL to import it and open it on this instance.',
         'submit' => 'Search',
         'people' => 'People',
         'applications' => 'Automated accounts',
@@ -480,6 +480,7 @@ return [
             'too_short' => 'Enter at least :min characters.',
             'local_not_found' => 'No local account found with this address.',
             'remote_not_found' => 'No account found at this address, or the remote server is not responding.',
+            'post_not_found' => 'The remote post is unavailable or cannot be opened on this instance.',
             'feed_not_found' => 'No RSS/Atom feed found at this URL.',
         ],
     ],

@@ -442,7 +442,7 @@ return [
     'search' => [
         'title' => 'Haku',
         'placeholder' => 'Hakusana, käyttäjä@palvelin tai sivuston/syötteen URL',
-        'help' => 'Hae tälle palvelimelle jo tuttuja profiileja (ihmiset, botit, RSS-syötteet, yhteisöt), välimuistissa olevia julkisia julkaisuja, kommentteja, tapahtumia ja aihetunnisteita. Anna federoitu osoite (esim. käyttäjä@toinen.palvelin) tai sivuston/RSS-/Atom-syötteen URL seurataksesi sitä kontaktina. Kirjoittaessa ehdotetaan profiileja ja aihetunnisteita; lähettäminen hakee myös julkaisujen tekstistä.',
+        'help' => 'Hae tälle palvelimelle jo tuttuja profiileja (ihmiset, botit, RSS-syötteet, yhteisöt), välimuistissa olevia julkisia julkaisuja, kommentteja, tapahtumia ja aihetunnisteita. Anna federoitu osoite (esim. käyttäjä@toinen.palvelin) tai sivuston/RSS-/Atom-syötteen URL seurataksesi sitä kontaktina. Kirjoittaessa ehdotetaan profiileja ja aihetunnisteita; lähettäminen hakee myös julkaisujen tekstistä. Liitä etäjulkaisun URL-osoite tuodaksesi julkaisun ja avataksesi sen tällä palvelimella.',
         'submit' => 'Hae',
         'people' => 'Ihmiset',
         'applications' => 'Automaattiset tilit',
@@ -460,6 +460,7 @@ return [
             'too_short' => 'Kirjoita vähintään :min merkkiä.',
             'local_not_found' => 'Tällä osoitteella ei löytynyt paikallista tiliä.',
             'remote_not_found' => 'Tällä osoitteella ei löytynyt tiliä tai etäpalvelin ei vastaa.',
+            'post_not_found' => 'Etäjulkaisu ei ole saatavilla tai sitä ei voi avata tällä palvelimella.',
             'feed_not_found' => 'Tästä osoitteesta ei löytynyt RSS-/Atom-syötettä.',
         ],
     ],
