@@ -8,11 +8,14 @@ use App\Domain\Feeds\FeedActorRegistrar;
 use App\Domain\Feeds\FeedDiscoverer;
 use App\Domain\Feeds\FeedImporter;
 use App\Domain\Posts\Hashtag;
+use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorResolver;
 use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Events\RemoteEventUrlResolver;
 use App\Federation\Inbox\RemoteNoteDocumentFetcher;
+use App\Federation\Inbox\RemotePostObject;
+use App\Federation\Posts\RemotePostUrlResolver;
 use App\Http\Support\FederatedHandleParser;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,9 +28,8 @@ use Throwable;
 /**
  * Motore di ricerca interno, con percorsi distinti:
  *
- * 1. URL http(s): prima il Fediverso (documento Actor, poi WebFinger dal
- *    path tipo `/@utente`, poi link HTML `application/activity+json`);
- *    solo se non e' un profilo AP si passa al feed RSS/Atom (Friendica).
+ * 1. URL http(s): prima il Fediverso (profili, eventi e post, anche tramite
+ *    link HTML alternate); poi WebFinger per i profili e feed RSS/Atom.
  * 2. Indirizzo federato (`utente@dominio`, `acct:...`): risoluzione locale
  *    o via WebFinger + {@see RemoteActorResolver}.
  * 3. Parola chiave: profili noti (persone, bot, feed, community) e
@@ -41,6 +43,7 @@ class SearchController extends Controller
     public function __construct(
         private readonly RemoteActorResolver $resolver,
         private readonly RemoteEventUrlResolver $eventResolver,
+        private readonly RemotePostUrlResolver $postResolver,
         private readonly RemoteNoteDocumentFetcher $activityPubDocuments,
         private readonly LocalActorResolver $localActors,
         private readonly LocalSearchQuery $localSearch,
@@ -108,23 +111,16 @@ class SearchController extends Controller
 
     private function resolveHttpUrl(string $url, ?Actor $viewer): RedirectResponse
     {
+        $cached = $this->postResolver->resolveCached($url, $viewer);
+        if ($cached !== null) {
+            return redirect()->route($cached instanceof Post ? 'posts.show' : 'comments.show', $cached);
+        }
+
         $document = $this->activityPubDocuments->fetchDocument($url, $viewer);
-        $actor = $this->resolver->resolveFetchedDocument($document, $url);
-
-        if ($actor !== null) {
-            return redirect()->to($actor->profileUrl());
-        }
-
-        $event = $this->eventResolver->resolveFetchedDocument($document, $viewer);
-
-        if ($event !== null) {
-            return redirect()->route('events.show', $event);
-        }
-
-        $actor = $this->resolveActivityPubFromUrl($url);
-
-        if ($actor !== null) {
-            return redirect()->to($actor->profileUrl());
+        $response = $this->redirectForActivityPubDocument($document, $url, $viewer)
+            ?? $this->resolveActivityPubFromUrl($url, $viewer);
+        if ($response !== null) {
+            return $response;
         }
 
         try {
@@ -152,33 +148,51 @@ class SearchController extends Controller
         }
     }
 
-    /**
-     * Fallback per URL HTML di profili Mastodon/Lemmy/ecc.: prova il loro
-     * handle oppure il link alternate ActivityPub prima del feed RSS.
-     */
-    private function resolveActivityPubFromUrl(string $url): ?Actor
+    /** @param array<string, mixed>|null $document */
+    private function redirectForActivityPubDocument(?array $document, string $url, ?Actor $viewer): ?RedirectResponse
     {
-        $handle = FederatedHandleParser::parse($url);
-
-        if ($handle !== null && $this->shouldResolveHandleFromUrl($url, $handle)) {
-            $actor = $this->lookupHandle($handle);
-
-            if ($actor !== null) {
-                return $actor;
+        $actor = $this->resolver->resolveFetchedDocument($document, $url);
+        if ($actor !== null) {
+            return redirect()->to($actor->profileUrl());
+        }
+        $event = $this->eventResolver->resolveFetchedDocument($document, $viewer);
+        if ($event !== null) {
+            return redirect()->route('events.show', $event);
+        }
+        if ($document !== null && RemotePostObject::unwrap($document) !== null) {
+            $post = $this->postResolver->resolveFetchedDocument($document, $url, $viewer);
+            if ($post !== null) {
+                return redirect()->route($post instanceof Post ? 'posts.show' : 'comments.show', $post);
             }
-
-            try {
-                $alternate = $this->feedDiscoverer->activityPubAlternateUrl($url);
-
-                if ($alternate !== null && strcasecmp($alternate, $url) !== 0) {
-                    return $this->resolver->resolveByUri($alternate);
-                }
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+            throw ValidationException::withMessages(['q' => __('openbook.search.errors.post_not_found')]);
         }
 
         return null;
+    }
+
+    private function resolveActivityPubFromUrl(string $url, ?Actor $viewer): ?RedirectResponse
+    {
+        $handle = FederatedHandleParser::parse($url);
+        if ($handle === null || ! $this->shouldResolveHandleFromUrl($url, $handle)) {
+            return null;
+        }
+        try {
+            $alternate = $this->feedDiscoverer->activityPubAlternateUrl($url);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            $alternate = null;
+        }
+
+        if ($alternate !== null && $alternate !== $url) {
+            $response = $this->redirectForActivityPubDocument($this->activityPubDocuments->fetchDocument($alternate, $viewer), $alternate, $viewer);
+            if ($response !== null) {
+                return $response;
+            }
+        }
+        $actor = $this->lookupHandle($handle);
+
+        return $actor !== null ? redirect()->to($actor->profileUrl()) : null;
     }
 
     /**

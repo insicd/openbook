@@ -6,6 +6,21 @@ Federation lets an Openbook account follow and interact with accounts on other
 ActivityPub-compatible servers. Each server has its own rules, processing times
 and available features.
 
+## Open a remote post from its URL
+
+Paste a remote post URL into Openbook's search field and submit it to open the
+post on your instance. Openbook retrieves the author and post when they are not
+yet known. Public and unlisted posts are supported. This does not follow the
+author automatically or import their entire timeline.
+
+Links to copies on other servers are verified against the original post.
+Replies in public or unlisted threads open as comments, retrieving a limited
+chain of parents when needed. Restricted content is not imported through search. Missing or
+blocked content produces a search error. Known content keeps its existing
+identity and reading permissions. Searching does not restore deleted content
+or send mention notifications and federation activities. The usual post view
+can retrieve available replies and counters.
+
 ## Federated hashtags
 
 Openbook sends hashtags as links in the content and as structured `tag`

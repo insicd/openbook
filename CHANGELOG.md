@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- **Post remoti dalla ricerca per URL**: incollando il link di un post Mastodon
+  o ActivityPub, Openbook recupera autore e contenuto e apre la copia locale.
+  I link alle risposte aprono il commento nel thread, rispettando visibilità
+  e blocchi dell’istanza.
 - **Posizione nei nuovi post via REST**: l'app può inviare latitudine e longitudine
   facoltative. OpenBook associa la città vicina e salva nome, regione, paese e
   coordinate della città, anche nei post con allegati e video. Se non trova una

@@ -259,3 +259,39 @@ La suite completa eseguita con SQLite in memoria ha dato 1.097 test passati,
 la risposta del feed non contiene l'etichetta "Altro..." attesa dal test.
 Il test riguarda il rendering dell'estratto dei post e non percorre la
 ricerca modificata. I test mirati di ricerca e moderazione passano.
+
+
+## Apertura di un post remoto tramite URL
+
+La ricerca esplicita per URL deve aprire un post già noto oppure recuperare il
+post remoto e il suo autore. Il recupero riusa il client HTTP sicuro, il resolver
+degli attori e `RemoteNoteUpserter`; non simula una consegna inbox e non genera
+notifiche di menzione o nuovi inoltri. La ricerca mentre si digita resta locale.
+
+Il documento può essere restituito dall'URL HTML, da un link ActivityPub alternate
+o da una copia su un'altra istanza. In quest'ultimo caso il contenuto viene
+riletto dall'URI canonico. ID e autore devono appartenere alla stessa origine;
+blocchi, sospensioni e visibilità vengono verificati prima dell'apertura.
+Si importano soltanto contenuti pubblici o non elencati. I record già noti
+mantengono identità e stato: la ricerca non ripubblica contenuti cancellati.
+
+Le risposte vengono conservate come commenti nel thread. Se necessario si
+recuperano fino a cinque oggetti nella catena dei genitori, interrompendo cicli
+e riferimenti non disponibili. Non si aggiungono code di attesa o record orfani.
+Un documento riconosciuto come post ma non importabile restituisce un errore
+specifico della ricerca, senza essere reinterpretato come feed RSS.
+Il link ActivityPub dichiarato nella pagina precede la risoluzione di un handle
+ricavato dal percorso. Il riconoscimento del documento è condiviso fra URL
+diretti e link alternate; la scoperta dei feed conserva il percorso esistente.
+I controlli su audience e thread pubblici riusano le stesse funzioni di
+`InboxReplyForwarder` usate dal recupero delle risposte, comprese le esclusioni
+per conversazioni e community private.
+
+La risoluzione delle collezioni conserva i propri criteri più restrittivi
+(elementi pubblici di primo livello e URI esatto). La scrittura di post,
+commenti, allegati e metadati resta comune in `RemoteNoteUpserter`.
+
+La verifica MySQL del percorso su un post remoto già noto usa
+`posts_uri_unique` per la risoluzione dell'URI, la chiave primaria di `posts`
+per la visibilità e `follows_follower_id_following_id_unique` per il follow.
+Non sono necessarie migrazioni o nuovi indici.
