@@ -24,6 +24,9 @@ upload or management endpoints.
 | Instance | `GET /rest/v1/instance` | Get instance metadata |
 | Search | `GET /rest/v1/search` | Search supported entities |
 | Hashtag | `GET /rest/v1/hashtags/{tag}/posts` | List posts associated with a hashtag |
+| Follow | `GET /rest/v1/hashtags/{tag}/follow` | Get your hashtag follow state |
+| Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Follow a hashtag |
+| Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Unfollow a hashtag |
 | Me | `GET /rest/v1/me` | Get the authenticated user |
 | Me | `GET /rest/v1/me/posts` | List posts published by the authenticated user |
 | Person | `GET /rest/v1/persons/{personId}` | Get a person |
@@ -285,15 +288,20 @@ deleted posts return 404. Admins cannot mutate other users' posts.
 | --- | --- | --- |
 | Like | 201 on creation, 204 if already present | 204 even when already absent |
 | Manual announce | 201 on activation, 204 if already active | 204 even when already absent on a visible post |
-| Follow | 201 with Follow on creation, 200 with Follow if existing | 204 even when absent on an available Person |
+| Follow | 201 with Follow on creation, 200 with Follow if existing | 204 even when absent for an available Person or a valid hashtag |
 
 These operations require no body. Follow contains only `followStatus`:
-none, pending or accepted. GET returns 200 even for none. Direction is always
+none, pending or accepted. GET returns 200 even for none. For profiles, the direction is
 authenticated user → Person in the path. Rejection/withdrawal returns to none.
 Open local identities and feeds are accepted immediately; protected locals and
 remote non-feed identities may stay pending until acceptance. PUT may retry
 pending remote delivery without duplicating the relation. Self-follow and
 inactive targets refused by the operation return 422.
+
+Hashtag follows are local and immediate. Only `none` and `accepted` are possible.
+For a valid unknown name, GET returns 200 with `none` and DELETE returns 204.
+Neither creates the hashtag. PUT creates it if needed and returns `accepted`,
+with a Location header on creation of the follow. Invalid names return 404.
 
 New announces require public/unlisted posts outside private communities.
 Visible but non-announceable content returns 403. An existing announce can be
@@ -390,7 +398,7 @@ PKCE support cannot complete this flow automatically.
 ## Planned extensions
 
 Planned extensions include Community and Event resources,
-hashtag catalogs, detail and follow, and search for additional entities.
+hashtag catalogs and details, and search for additional entities.
 Changing post attachments, polls, quotes, messaging and further settings
 still need dedicated contracts.
 

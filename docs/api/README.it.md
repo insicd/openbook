@@ -24,6 +24,9 @@ senza endpoint autonomi di upload o gestione.
 | Instance | `GET /rest/v1/instance` | Metadati statici dell’istanza |
 | Search | `GET /rest/v1/search` | Ricerca tra le entità supportate |
 | Hashtag | `GET /rest/v1/hashtags/{tag}/posts` | Elenco dei post associati a un hashtag |
+| Follow | `GET /rest/v1/hashtags/{tag}/follow` | Stato del proprio follow di un hashtag |
+| Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Segui un hashtag |
+| Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
 | Person | `GET /rest/v1/persons/{personId}` | Dettaglio del profilo |
@@ -295,15 +298,21 @@ DELETE /posts/{postId} elimina solo propri post locali: 204; post già eliminato
 | --- | --- | --- |
 | Mi piace | 201 alla creazione, 204 se già presente | 204 anche se già assente |
 | Rilancio manuale | 201 all’attivazione, 204 se già attivo | 204 anche se già assente su un post leggibile |
-| Follow | 201 con Follow alla creazione, 200 con Follow se esistente | 204 anche se già assente su una Person disponibile |
+| Follow | 201 con Follow alla creazione, 200 con Follow se esistente | 204 anche se già assente per una Person disponibile o un hashtag valido |
 
 Queste operazioni non richiedono body. Follow contiene solo `followStatus`:
-none, pending o accepted. GET restituisce 200 anche per none; la direzione è
-sempre utente autenticato → Person nel percorso. Rifiuto/ritiro tornano a none.
+none, pending o accepted. GET restituisce 200 anche per none; per i profili la direzione è
+utente autenticato → Person nel percorso. Rifiuto/ritiro tornano a none.
 Locali aperti e Feed sono accettati subito; locali protetti e remoti non Feed
 possono restare pending fino alla conferma. PUT può ritentare la richiesta
 remota pendente, senza duplicare la relazione. Self-follow/target non attivi
 rifiutati dal servizio danno 422.
+
+Il follow di un hashtag è locale e immediato. Gli unici stati sono `none` e
+`accepted`. Per un nome valido sconosciuto GET restituisce 200 con `none` e
+DELETE restituisce 204. Nessuno dei due crea il tag. PUT lo crea se necessario
+e restituisce `accepted`, con header Location alla creazione del follow.
+I nomi non validi restituiscono 404.
 
 Nuovi rilanci richiedono post public/unlisted fuori da community private.
 Contenuti leggibili ma non rilanciabili danno 403. Il rilancio esistente può
@@ -403,7 +412,7 @@ Se il client non supporta PKCE, non completa il flusso automaticamente.
 ## Estensioni previste
 
 Le estensioni previste comprendono le risorse Community ed Event,
-catalogo, dettaglio e follow degli hashtag e ricerca di altre entità. Modifica
+catalogo e dettaglio degli hashtag e ricerca di altre entità. Modifica
 degli allegati dei post, sondaggi, citazioni, messaggistica e ulteriori
 impostazioni richiedono contratti dedicati.
 
