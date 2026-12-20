@@ -40,6 +40,9 @@ indiscriminata dei modelli, chiavi o campi privati.
 | --- | --- | --- |
 | Instance | `GET /rest/v1/instance` | Metadati statici dell’istanza |
 | Search | `GET /rest/v1/search` | Ricerca tra le entità supportate |
+| Hashtag | `GET /rest/v1/hashtags/{tag}` | Dettaglio di un hashtag noto |
+| Hashtag | `GET /rest/v1/me/hashtags` | Elenco dei propri hashtag seguiti |
+| Hashtag | `GET /rest/v1/hashtags/trending` | Hashtag in tendenza |
 | Hashtag | `GET /rest/v1/hashtags/{tag}/posts` | Post associati a un hashtag |
 | Follow | `GET /rest/v1/hashtags/{tag}/follow` | Stato del proprio follow di un hashtag |
 | Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Segui un hashtag |
@@ -528,9 +531,9 @@ di ambiente per il supporto autenticato.
 | Comment | Commenti ai post: estensione su `comments`, con raccolta e dettaglio sotto `/posts/{postId}/comments`, Comment/NewComment/PatchComment e ownership. Analisi e verifiche in [COMMENTS](COMMENTS.md). `/events/{eventId}/comments` rimane futuro. |
 | Community | Catalogo/dettaglio, posts/followers, follow e /me/communities (ownership, non moderazione). |
 | Event | Catalogo/dettaglio, /me/events; follow «mi interessa» separato da participation «parteciperò», followers e participants. Definire Event e Location estesa. |
-| Hashtag | Raccolta dei post sotto `/hashtags/{tag}/posts`. Follow locale disponibile. Restano da aggiungere catalogo e dettaglio. |
+| Hashtag | Raccolta dei post sotto `/hashtags/{tag}/posts`. Follow locale disponibile. Dettaglio, seguiti, ricerca e tendenze. Catalogo escluso per dimensioni. |
 | Media e post complessi | Allegati multipart e monitoraggio/annullamento tramite PostPublication proposti in [Allegati REST](REST_POST_ATTACHMENTS.md); niente upload indipendente /media. Modifica allegati, sondaggi/citazioni e altri oggetti restano successivi. |
-| Ricerca | `GET /search` supporta la ricerca dei profili. Restano da aggiungere le altre entità ricercabili. |
+| Ricerca | `GET /search` supporta la ricerca di profili e hashtag. Restano da aggiungere le altre entità ricercabili. |
 | Impostazioni | Contratti ancora da discutere. |
 
 Le liste generali future useranno relationship con valori multipli in OR e
@@ -575,6 +578,30 @@ la ricerca per sottostringa ha scandito gli actor per mantenere il match su
 username, nome e bio del Web.
 
 ## 12. Hashtag
+
+Obiettivo: aprire il dettaglio, ritrovare i propri tag e scoprire altri tag
+senza enumerare il catalogo. Nessuna nuova tabella o dipendenza.
+
+1. Hashtag espone hashtagName canonico e followStatus (none o accepted).
+   GET /hashtags/{tag} richiede un tag noto, altrimenti 404 come per i post.
+2. GET /me/hashtags include anche i tag senza post. Ordine alfabetico crescente,
+   after sul nome canonico, limit 20/100 e Link. Ancora non più seguita: 422.
+3. GET /search aggiunge hashtags, con la ricerca locale del web. type=hashtag
+   o type=profile limita la risposta alla sezione richiesta.
+4. GET /hashtags/trending riusa la classifica web completa, con hashtagUsageCount
+   solo in questa risposta. La rotta statica precede il dettaglio, per il tag
+   omonimo si usa /hashtags/%23trending. Nessun parametro di classifica.
+
+Stato personale caricato in blocco e rivalidazione privata dopo autenticazione.
+MySQL locale (EXPLAIN): dettaglio su hashtags_name_unique, seguiti sulla
+PRIMARY di hashtag_follows per attore e lookup dei tag sulla PRIMARY, con
+ordinamento dei seguiti. La ricerca per sottostringa su circa 54.000 tag
+scansiona hashtags_name_unique con filesort. Selezionare solo id e name
+evita la scansione delle righe complete. La classifica web usa range su
+posts_visibility_status_published_at_index ed events_trending_idx, PRIMARY
+su entrambe le associazioni e sui tag. Aggregazione e ordinamento richiedono
+una tabella temporanea e filesort.
+
 
 La sotto-risorsa `/hashtags/{tag}/follow` riusa Follow e la preferenza locale
 del web tramite HashtagFollowService. Non genera attività federate. Per un nome

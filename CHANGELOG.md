@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- **Hashtag nelle API REST**: dettaglio, elenco paginato dei tag seguiti
+  e classifica delle tendenze come sul web. La ricerca senza filtro include
+  profili e hashtag. Con `type=hashtag` o `type=profile` si ottiene una sola
+  sezione. Ogni hashtag include lo stato di follow dell’utente.
 - **Follow degli hashtag via REST**: i client possono consultare lo stato,
   seguire e smettere di seguire un hashtag con GET, PUT e DELETE su
   `/rest/v1/hashtags/{tag}/follow`. Come sul web, è possibile seguire

@@ -14,7 +14,7 @@ Non è un’API Mastodon né una rappresentazione ActivityPub. La preparazione o
 
 ## Funzionalità disponibili
 
-Sono rappresentate Instance, Me, Person, PersonReference, Follow, Post, Comment e Collection.
+Sono rappresentate Instance, Me, Person, PersonReference, Follow, Hashtag, Post, Comment e Collection.
 NewPost e PatchPost descrivono gli input dei post; PatchFollowRequest accetta
 le richieste ricevute. Media e Location sono oggetti già incorporati nei Post,
 senza endpoint autonomi di upload o gestione.
@@ -23,6 +23,9 @@ senza endpoint autonomi di upload o gestione.
 | --- | --- | --- |
 | Instance | `GET /rest/v1/instance` | Metadati statici dell’istanza |
 | Search | `GET /rest/v1/search` | Ricerca tra le entità supportate |
+| Hashtag | `GET /rest/v1/hashtags/{tag}` | Dettaglio di un hashtag noto |
+| Hashtag | `GET /rest/v1/me/hashtags` | Elenco dei propri hashtag seguiti |
+| Hashtag | `GET /rest/v1/hashtags/trending` | Hashtag in tendenza |
 | Hashtag | `GET /rest/v1/hashtags/{tag}/posts` | Elenco dei post associati a un hashtag |
 | Follow | `GET /rest/v1/hashtags/{tag}/follow` | Stato del proprio follow di un hashtag |
 | Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Segui un hashtag |
@@ -111,6 +114,7 @@ non quote residue dell'account o garanzie di successo di un particolare upload.
 | Raccolta | Confine e dimensione | Ordine |
 | --- | --- | --- |
 | Follower, seguiti e richieste ricevute | `after` = ultimo personId; `limit` 20 predefinito, massimo 100 | `sort=personId`; `direction=asc` predefinita o `desc` |
+| `/me/hashtags` | `after` = ultimo hashtagName, `limit` 20/100 | `sort=hashtagName`, `direction=asc` |
 | `/me/posts`, `/posts?engine=world` e `/hashtags/{tag}/posts` | `after` = ultimo postId; `limit` 20/100 | `sort=postPublishedAt`; `direction=desc` |
 | `/posts?engine=timeline` | `after` + `afterAt`; `limit` 20/100 | `sort=postTimelineAt`; `direction=desc` |
 | `/persons/{personId}/posts` | `after` + `afterAt`; dimensione pagina configurata per il Web, `limit` non ammesso | `sort=postTimelineAt`; `direction=desc` |
@@ -123,6 +127,19 @@ Nei gruppi la data di ordinamento del profilo è quella di pubblicazione.
 Per World, `/me/posts` e i post di un hashtag l’ancora deve essere ancora
 disponibile nella raccolta. Con `422`, il client riparte dalla prima pagina.
 La navigazione non è uno snapshot immutabile.
+
+Un `Hashtag` contiene il nome canonico `hashtagName` e il proprio `followStatus`
+(`none` o `accepted`). Il dettaglio restituisce 404 per nomi sconosciuti o non
+validi. L’elenco `/me/hashtags` include i tag seguiti anche senza post. Seguire
+il Link alla pagina successiva. Se il tag di riferimento non è più seguito,
+la risposta è 422 e si riparte dalla prima pagina.
+
+`/hashtags/trending` restituisce in un unico array i primi 100 tag della
+classifica web, ordinati per `hashtagUsageCount` decrescente e poi per nome.
+Il conteggio compare solo in questa lista. Comprende post ed eventi pubblici
+e non elencati noti all’istanza nel periodo configurato (sette giorni di
+default), con le regole di moderazione del web. Per il dettaglio del tag
+#trending usare `/hashtags/%23trending`.
 
 Per i percorsi hashtag si usa il nome canonico minuscolo senza `#`, come in
 `/rest/v1/hashtags/fotografia/posts`. La risposta è un array di `Post` con i
@@ -187,11 +204,15 @@ stato di lettura delle notifiche è distinto da quello delle conversazioni.
 
 `GET /rest/v1/search?q=alex` restituisce un array per ogni tipo di entità
 cercato. Il parametro facoltativo `type` limita la ricerca a un tipo di entità.
-Il primo tipo supportato, `profile`, restituisce un array `profiles` di
-`PersonReference`. Include persone, bot, feed e community ricercabili già noti
-all’istanza, compresi i profili remoti. Si può cercare per nome, username o
-handle. Se la ricerca dei profili non trova corrispondenze, la risposta è
-`{"profiles":[]}`.
+Senza filtro la risposta include sia `profiles` sia `hashtags`. Ogni sezione
+senza corrispondenze contiene un array vuoto. Il limite vale per sezione.
+
+- `type=profile` restituisce solo `profiles` come elenco di `PersonReference`.
+  La ricerca per nome, username o handle include persone, bot, feed e community
+  già noti all’istanza, anche remoti.
+- `type=hashtag` restituisce solo `hashtags` come elenco di `Hashtag`. Ad esempio
+  `/rest/v1/search?q=%23foto&type=hashtag` trova i nomi che contengono foto.
+  La corrispondenza esatta precede gli altri risultati in ordine alfabetico.
 
 Il termine di ricerca è obbligatorio. Lunghezza minima e limite dei risultati
 sono decisi dall’istanza. I valori predefiniti sono due caratteri e dieci
@@ -411,10 +432,9 @@ Se il client non supporta PKCE, non completa il flusso automaticamente.
 
 ## Estensioni previste
 
-Le estensioni previste comprendono le risorse Community ed Event,
-catalogo e dettaglio degli hashtag e ricerca di altre entità. Modifica
-degli allegati dei post, sondaggi, citazioni, messaggistica e ulteriori
-impostazioni richiedono contratti dedicati.
+Le estensioni previste comprendono le risorse Community ed Event e la ricerca
+di altre entità. Modifica degli allegati dei post, sondaggi, citazioni,
+messaggistica e ulteriori impostazioni richiedono contratti dedicati.
 
 ## Verifica email
 

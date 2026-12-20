@@ -10,10 +10,10 @@ final class CollectionPage
 
     private readonly ?string $nextAfter;
 
-    public function __construct(Collection $rows, int $limit)
+    public function __construct(Collection $rows, int $limit, string $cursorField = 'id')
     {
         $this->items = $rows->take($limit)->values();
-        $this->nextAfter = $rows->count() > $limit ? $this->items->last()->id : null;
+        $this->nextAfter = $rows->count() > $limit ? $this->items->last()->getAttribute($cursorField) : null;
     }
 
     public function nextUrl(string $url, array $query = []): ?string

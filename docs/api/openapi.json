@@ -871,7 +871,7 @@
       "get": {
         "operationId": "search",
         "summary": "Search entities",
-        "description": "Searches for matching entities. Results are grouped by entity type and ordered by relevance within each group. The instance limits the number of results (ten by default). Results are not paginated. Authentication and search visibility checks precede conditional responses.",
+        "description": "Searches profiles and hashtags by default. With type, only the matching section is returned. Each section has its own result limit (ten by default), without pagination. Authentication and visibility checks precede conditional responses.",
         "tags": [
           "Search"
         ],
@@ -894,7 +894,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "profile"
+                "profile",
+                "hashtag"
               ]
             }
           },
@@ -937,9 +938,6 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "profiles"
-                  ],
                   "properties": {
                     "profiles": {
                       "type": "array",
@@ -947,8 +945,27 @@
                       "items": {
                         "$ref": "#/components/schemas/PersonReference"
                       }
+                    },
+                    "hashtags": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Hashtag"
+                      },
+                      "description": "Known tags containing the term, ignoring a leading number sign. Exact matches come first, followed by alphabetical order."
                     }
-                  }
+                  },
+                  "anyOf": [
+                    {
+                      "required": [
+                        "profiles"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "hashtags"
+                      ]
+                    }
+                  ]
                 },
                 "example": {
                   "profiles": [
@@ -957,6 +974,12 @@
                       "personUsername": "alex",
                       "personDomain": "social.example",
                       "personName": "Alex Example"
+                    }
+                  ],
+                  "hashtags": [
+                    {
+                      "hashtagName": "alexandra",
+                      "followStatus": "none"
                     }
                   ]
                 }
@@ -1049,6 +1072,345 @@
                   "type": "about:blank",
                   "title": "Forbidden",
                   "status": 403
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/hashtags": {
+      "get": {
+        "operationId": "listMyHashtags",
+        "summary": "List hashtags you follow",
+        "description": "Includes followed hashtags with no posts. Results are ordered by ascending name. An empty list returns []. Restart from the first page if the anchor is no longer followed.",
+        "tags": [
+          "Hashtag"
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Last canonical hashtagName from the previous page. The hashtag must still be followed. Follow the next Link."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Maximum number of entries."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hashtagName"
+              ]
+            },
+            "description": "Alphabetical order by hashtag name."
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc"
+              ]
+            },
+            "description": "Ascending only."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "An entity tag from a previous response. Send it to revalidate a cached representation.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your followed hashtags in alphabetical order.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hashtag"
+                  }
+                },
+                "example": [
+                  {
+                    "hashtagName": "photography",
+                    "followStatus": "accepted"
+                  }
+                ]
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged and still accessible.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "422": {
+            "description": "Invalid pagination, ordering or unavailable anchor.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hashtags/trending": {
+      "get": {
+        "operationId": "listTrendingHashtags",
+        "summary": "List trending hashtags",
+        "description": "Returns up to 100 hashtags ranked by usage count descending, then name ascending. Uses the website’s configured period (seven days by default) and moderation settings. Counts public and unlisted posts and events known to the instance. Each result includes hashtagUsageCount. No pagination.",
+        "tags": [
+          "Hashtag"
+        ],
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "An entity tag from a previous response. Send it to revalidate a cached representation.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked hashtags with usage counts, or an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hashtag"
+                  }
+                },
+                "example": [
+                  {
+                    "hashtagName": "photography",
+                    "followStatus": "accepted",
+                    "hashtagUsageCount": 23
+                  }
+                ]
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged and still accessible.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/hashtags/{tag}": {
+      "get": {
+        "operationId": "getHashtag",
+        "summary": "Get a hashtag",
+        "description": "Returns a known hashtag and your follow state, even when there are no posts. For the tag named trending, use /hashtags/%23trending because /hashtags/trending returns the ranking.",
+        "tags": [
+          "Hashtag"
+        ],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "description": "The canonical hashtag name, lowercase and without the number sign. The server normalizes case and strips a leading percent-encoded number sign.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "photography"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "An entity tag from a previous response. Send it to revalidate a cached representation.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested hashtag and your follow state.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hashtag"
+                },
+                "example": {
+                  "hashtagName": "photography",
+                  "followStatus": "accepted"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged and still accessible.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          },
+          "404": {
+            "description": "The hashtag name is invalid or the hashtag is unknown to the instance.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Errors are not stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404
                 }
               }
             }
@@ -11565,6 +11927,41 @@
             "maxRequestBytes": 67108864
           }
         }
+      },
+      "Hashtag": {
+        "type": "object",
+        "required": [
+          "hashtagName",
+          "followStatus"
+        ],
+        "properties": {
+          "hashtagName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Canonical lowercase name without the number sign. Letters, numbers and underscores are allowed."
+          },
+          "followStatus": {
+            "type": "string",
+            "enum": [
+              "none",
+              "accepted"
+            ],
+            "description": "Whether the authenticated user follows this hashtag."
+          },
+          "hashtagUsageCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Only returned in the trending list. Number of uses on posts and events in the instance’s trending window."
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "hashtagName": "photography",
+            "followStatus": "accepted"
+          }
+        ]
       },
       "Follow": {
         "type": "object",

@@ -42,9 +42,9 @@ class SearchTest extends TestCase
             array_column($response->json('profiles'), 'personId'),
         );
 
-        $this->get('/rest/v1/search?q=garden&type=profile')->assertOk()->assertExactJson($response->json());
+        $this->get('/rest/v1/search?q=garden&type=profile')->assertOk()->assertExactJson(['profiles' => $response->json('profiles')]);
         $this->get('/rest/v1/search?q='.rawurlencode('@gardenbot@social.example'))->assertOk()
-            ->assertExactJson(['profiles' => [[
+            ->assertExactJson(['hashtags' => [], 'profiles' => [[
                 'personId' => $bot->id,
                 'personUsername' => 'gardenbot',
                 'personDomain' => 'social.example',
@@ -67,7 +67,7 @@ class SearchTest extends TestCase
             'is_private' => true,
         ]);
 
-        $this->get('/rest/v1/search?q=garden')->assertOk()->assertExactJson(['profiles' => []]);
+        $this->get('/rest/v1/search?q=garden')->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => []]);
     }
 
     public function test_community_avatars_are_loaded_in_a_single_query(): void
@@ -119,7 +119,7 @@ class SearchTest extends TestCase
         $this->withHeader('If-None-Match', $etag)->get($url)->assertNotModified();
 
         $person->update(['discoverable' => false]);
-        $this->get($url)->assertOk()->assertExactJson(['profiles' => []]);
+        $this->get($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => []]);
         $this->withoutHeader('Authorization')->get($url)->assertUnauthorized()
             ->assertHeader('WWW-Authenticate', 'Bearer');
     }

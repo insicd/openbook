@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class PopularHashtagsQuery
 {
+    public const PAGE_LIMIT = 100;
+
     public const SIDEBAR_LIMIT = 5;
 
     private const SIDEBAR_CACHE_KEY = 'popular_hashtags:sidebar:v1';
