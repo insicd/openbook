@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- In Admin → Applicazioni gli amministratori possono confrontare i post
+  pubblici per app, piattaforma e versione dichiarate negli ultimi 7, 30 o
+  90 giorni, con conteggi separati per autori locali e remoti.
 - Il dettaglio web del post mostra in piccolo l’applicazione di origine
   e l’eventuale piattaforma, per esempio «Pubblicato tramite ImagoBook (iOS)».
 - OpenBook invia e riceve l’applicazione di origine dei post tramite

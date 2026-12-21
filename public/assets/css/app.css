@@ -4525,6 +4525,58 @@ a.ob-post__menu-item {
   margin-top: 1rem;
 }
 
+.ob-generators {
+  margin: 1.25rem 0 0.75rem;
+  overflow-x: auto;
+}
+
+.ob-generators .ob-admin-filters {
+  margin: 0 0 1.25rem;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.ob-generators .ob-field {
+  margin: 0;
+  flex: 0 1 14rem;
+  min-width: 0;
+}
+
+.ob-generators table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ob-generators :is(th, td) {
+  padding: 0.8rem 0.5rem;
+  border-bottom: 1px solid var(--ob-color-border);
+  text-align: right;
+}
+
+.ob-generators th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+  width: 50%;
+}
+
+.ob-generators thead,
+.ob-generators .ob-field__help {
+  color: var(--ob-color-text-muted);
+  font-size: 0.875rem;
+}
+
+.ob-generators .ob-field__help {
+  display: block;
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .ob-generators { padding: 1rem; }
+  .ob-generators .ob-field { flex: 1 1 12rem; }
+  .ob-generators :is(th, td) { padding: 0.7rem 0.25rem; }
+}
+
 .ob-admin-search input[type="search"] {
   flex: 1 1 220px;
   min-width: 0;

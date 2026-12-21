@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\DatabaseMaintenanceController as AdminDatabaseMai
 use App\Http\Controllers\Admin\DomainBlockController as AdminDomainBlockController;
 use App\Http\Controllers\Admin\ModerationSettingsController;
 use App\Http\Controllers\Admin\ObjectStorageController;
+use App\Http\Controllers\Admin\PostGeneratorController;
 use App\Http\Controllers\Admin\QueueController as AdminQueueController;
 use App\Http\Controllers\Admin\RelayController as AdminRelayController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
@@ -304,6 +305,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/utenti/{user}/disabilita', [AdminUserController::class, 'disable'])->name('users.disable');
 
         Route::middleware('admin')->group(function () {
+            Route::get('/applicazioni', PostGeneratorController::class)->name('generators.index');
+
             Route::post('/utenti/{user}/promuovi-moderatore', [AdminUserController::class, 'promoteModerator'])->name('users.promote_moderator');
             Route::post('/utenti/{user}/rimuovi-moderatore', [AdminUserController::class, 'demoteModerator'])->name('users.demote_moderator');
             Route::post('/utenti/{user}/promuovi-admin', [AdminUserController::class, 'promoteAdmin'])->name('users.promote_admin');

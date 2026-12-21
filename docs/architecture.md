@@ -176,6 +176,18 @@ Trending shows hashtags recently used in local public or unlisted content.
 Home and World require JavaScript to load their feeds. Profiles, communities
 and hashtag pages also provide pagination links with JavaScript disabled.
 
+## Publishing applications
+
+Only administrators can access the Applications report. It uses the public
+post filters from `StatsQuery` and counts posts with generator metadata by
+publication date over the last 7, 30 (default) or 90 days. Group by application,
+platform or the full application/platform/version combination. Missing values
+remain visible. Version breakdowns stay outside the general stats datasets.
+
+Counts are split by author origin. Remote counts cover only posts known to
+this instance. Applications self-report these values and a post count cannot
+be used to infer installations.
+
 ## Stats
 
 The **Stats** link in the footers opens a page for signed-in users, with no

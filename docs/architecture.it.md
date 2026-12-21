@@ -185,6 +185,19 @@ pubblici o non elencati. La Home e Mondo richiedono JavaScript per caricare i fe
 Profili, community e pagine degli hashtag offrono anche link di paginazione
 quando JavaScript è disabilitato.
 
+## Applicazioni di origine dei post
+
+Solo gli amministratori possono accedere alla pagina Applicazioni. La pagina
+usa i filtri di `StatsQuery` sui post pubblici e conta quelli con dati di
+origine pubblicati negli ultimi 7, 30 (predefinito) o 90 giorni. Si può
+raggruppare per applicazione, per piattaforma o per combinazione di applicazione,
+piattaforma e versione. I valori mancanti restano visibili. Il dettaglio delle
+versioni resta escluso dai dati delle statistiche generali.
+
+I conteggi distinguono i post degli autori locali da quelli degli autori
+remoti, limitatamente ai post presenti sull’istanza. Le applicazioni dichiarano
+questi dati e il numero di post non consente di stimare le installazioni.
+
 ## Stats
 
 Il link **Stats** nei footer apre una pagina riservata agli utenti autenticati,

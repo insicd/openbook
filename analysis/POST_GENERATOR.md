@@ -67,7 +67,7 @@ stesse autorizzazioni del post e prevenire query per singola riga nelle liste.
   dimensioni passano da scansione della tabella con tabella temporanea
   a scansione del solo indice. Per una finestra temporale con distinzione
   locale/remoto il piano parte invece dai post e usa la chiave primaria
-  del generatore. Ripetere la verifica sulle query definitive dello sprint 5.
+  del generatore. I risultati delle query definitive sono riportati in fondo.
 
 ## Federazione
 
@@ -117,5 +117,23 @@ attori o rendering HTML dei valori ricevuti.
    Senza nome omettere la dicitura. Nessuna versione, tooltip o voce in timeline.
 5. **Statistiche amministrative**. Contare i post per software, piattaforma
    e versione, distinguendo autori locali e remoti. Rendere esplicita la
-   natura dichiarativa dei dati. Definire filtri e intervalli nello sprint
-   e verificare accesso amministrativo, conteggi e piani MySQL.
+   natura dichiarativa dei dati. Verificare accesso, conteggi e piani MySQL.
+
+## Statistiche amministrative
+
+- Pagina dedicata in Admin → Applicazioni, riservata agli amministratori.
+  Il dettaglio delle versioni resta fuori dai dataset delle statistiche generali.
+- Periodo mobile di 7, 30 (predefinito) o 90 giorni, per data di pubblicazione.
+  Riutilizzare i filtri di `StatsQuery` sui post pubblici, incluse le esclusioni
+  per moderazione e community private. Contare solo i post con un generatore.
+- Mostrare il totale per applicazione, per piattaforma oppure per combinazione
+  applicazione/piattaforma/versione. Distinguere le stringhe esatte e mostrare
+  esplicitamente i campi mancanti. Separare i post per origine locale o remota
+  dell’autore in base a `actors.is_local`. Per i remoti la copertura dipende dai post
+  presenti sull’istanza. Le quantità misurano post, non utenti o installazioni.
+- Una sola aggregazione su richiesta, ordinata per numero di post e poi per
+  campi del gruppo. Pagine da 25 righe senza conteggio aggiuntivo dei gruppi.
+- Con 30.000 post sintetici, MySQL ha usato la chiave primaria di
+  `posts_generator` per il join in tutte le nove combinazioni di periodo e
+  raggruppamento. L’indice composito utile per i conteggi globali non è stato
+  scelto per queste query filtrate per periodo.

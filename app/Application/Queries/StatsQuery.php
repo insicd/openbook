@@ -12,9 +12,32 @@ use PDO;
 
 final class StatsQuery
 {
+    public const GENERATOR_GROUPS = [
+        'software' => ['software'],
+        'platform' => ['platform'],
+        'version' => ['software', 'platform', 'version'],
+    ];
+
     private ?Connection $statsConnection = null;
 
     public function __construct(private readonly StatsPostFilter $filter) {}
+
+    public function postGenerators(CarbonImmutable $from, CarbonImmutable $to, string $group): Builder
+    {
+        $query = $this->posts($from, $to)
+            ->join('posts_generator as g', 'g.post_id', '=', 'p.id')
+            ->selectRaw('COUNT(*) AS total, SUM(CASE WHEN a.is_local = 1 THEN 1 ELSE 0 END) AS local_count')
+            ->orderByDesc('total');
+
+        // Keep distinct app names and versions separate under case/accent-insensitive MySQL collations.
+        $mysql = $query->getConnection() instanceof MySqlConnection;
+        foreach (self::GENERATOR_GROUPS[$group] as $field) {
+            $value = $mysql ? "CAST(g.$field AS BINARY)" : "g.$field";
+            $query->selectRaw("$value AS $field")->groupByRaw($value)->orderByRaw($value);
+        }
+
+        return $query;
+    }
 
     public function rhythm(CarbonImmutable $from, CarbonImmutable $to): Collection
     {
