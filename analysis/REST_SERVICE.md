@@ -698,4 +698,7 @@ conversazione. Una notifica sconosciuta o di un altro destinatario dà `404`.
 L’app riceve il testo localizzato del Web in forma semplice, il profilo che
 ha generato la notifica quando disponibile e un riferimento strutturato al
 post, al commento o al profilo di destinazione quando consultabile via REST.
+Per le [notifiche delle conversazioni](REST_CONVERSATIONS.md#6-notifiche)
+la destinazione è la coppia `conversationId` e `messageId`. Il riferimento
+`notificationShare` è distinto e dipende dall’accesso attuale al contenuto.
 Le altre notifiche rimangono leggibili anche senza una destinazione nativa.

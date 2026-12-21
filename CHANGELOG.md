@@ -79,6 +79,10 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e
+  `contentShared`, `notificationTarget` usa `conversationId` e `messageId`
+  al posto di `postId`. Le condivisioni includono `notificationShare` solo
+  finché il destinatario può accedere al contenuto.
 - La Home e la timeline REST includono i post e i rilanci già visibili degli
   account con richiesta di follow in attesa. I post riservati ai follower
   restano accessibili solo dopo l'accettazione.

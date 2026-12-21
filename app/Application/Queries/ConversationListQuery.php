@@ -11,17 +11,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Elenco conversazioni e messaggi per la UI chat.
+ * Conversazioni, messaggi e riferimenti visibili al partecipante.
  */
 final class ConversationListQuery
 {
     public function forActor(Actor $viewer, int $perPage = 30): LengthAwarePaginator
     {
-        return Conversation::query()
-            ->where(function ($query) use ($viewer) {
-                $query->where('participant_low_id', $viewer->id)
-                    ->orWhere('participant_high_id', $viewer->id);
-            })
+        return $this->participantConversations($viewer)
             ->whereNotNull('last_message_at')
             ->with([
                 'participantLow.user.profile',
@@ -113,6 +109,23 @@ final class ConversationListQuery
                 ->where('status', Actor::STATUS_ACTIVE)->where('remote_suspended', false),
             'quotedEvent' => fn ($query) => $query->where('status', '!=', Event::STATUS_DELETED)->visibleTo($viewer),
         ];
+    }
+
+    public function notificationTargets(Builder $messages, Actor $viewer): Builder
+    {
+        return $messages->select(['id', 'conversation_id', 'visibility',
+            'quoted_post_id', 'quoted_actor_id', 'quoted_event_id', 'quoted_hashtag_id'])
+            ->where('visibility', Post::VISIBILITY_DIRECT)
+            ->where('status', Post::STATUS_PUBLISHED)
+            ->whereIn('conversation_id', $this->participantConversations($viewer)->select('id'));
+    }
+
+    private function participantConversations(Actor $viewer): Builder
+    {
+        return Conversation::query()->where(function (Builder $query) use ($viewer) {
+            $query->where('participant_low_id', $viewer->id)
+                ->orWhere('participant_high_id', $viewer->id);
+        });
     }
 
     private function messageQuery(Conversation $conversation): Builder

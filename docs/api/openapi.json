@@ -2568,6 +2568,21 @@
                       "postId": "01900000-0000-7000-8000-000000000002",
                       "commentId": "01900000-0000-7000-8000-000000000003"
                     }
+                  },
+                  {
+                    "notificationId": "01900000-0000-7000-8000-000000000004",
+                    "notificationType": "contentShared",
+                    "notificationCreatedAt": "2026-11-30T08:30:00Z",
+                    "notificationRead": false,
+                    "notificationMessage": "Alex shared something with you privately.",
+                    "notificationTarget": {
+                      "conversationId": "01900000-0000-7000-8000-000000000005",
+                      "messageId": "01900000-0000-7000-8000-000000000006"
+                    },
+                    "notificationShare": {
+                      "shareType": "hashtag",
+                      "hashtagName": "photography"
+                    }
                   }
                 ]
               }
@@ -10905,6 +10920,85 @@
           }
         }
       },
+      "Share": {
+        "description": "One shared item. Use shareType to select the corresponding identifier. A hashtag identifies the tag itself.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "postId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "post"
+              },
+              "postId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "personId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "person"
+              },
+              "personId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "eventId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "event"
+              },
+              "eventId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "hashtagName"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "hashtag"
+              },
+              "hashtagName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Canonical lowercase name without the number sign. Letters, numbers and underscores are allowed."
+              }
+            }
+          }
+        ]
+      },
       "Notification": {
         "type": "object",
         "required": [
@@ -10921,7 +11015,7 @@
           },
           "notificationType": {
             "type": "string",
-            "description": "Lower camel case event type, such as comment, followRequest or collectionIncluded. Display the message for unfamiliar types.",
+            "description": "Lower camel case event type. Text messages use directMessage and update one notification per conversation. Each recognised share uses contentShared, including shares with text. Display the message for unfamiliar types.",
             "example": "comment"
           },
           "notificationCreatedAt": {
@@ -10941,10 +11035,10 @@
           },
           "notificationActor": {
             "$ref": "#/components/schemas/PersonReference",
-            "description": "The profile that caused the notification, when available."
+            "description": "The profile that caused the notification, when available. For contentShared this is the sender, even when sharing someone else’s profile."
           },
           "notificationTarget": {
-            "description": "The accessible destination for a post, comment or profile notification. Omitted when there is no supported destination.",
+            "description": "Accessible destination, omitted when unavailable. For directMessage and contentShared use conversationId and messageId. A message ID cannot be used to retrieve a post.",
             "oneOf": [
               {
                 "type": "object",
@@ -10975,8 +11069,30 @@
                     "format": "uuid"
                   }
                 }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "conversationId",
+                  "messageId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "conversationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "messageId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
               }
             ]
+          },
+          "notificationShare": {
+            "$ref": "#/components/schemas/Share",
+            "description": "Only present for contentShared while the recipient can access the shared item. The conversation destination can remain available after access changes."
           }
         }
       },

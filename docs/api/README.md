@@ -184,7 +184,7 @@ and follow the `Link` header, which supplies the `after` anchor for the next
 page. An unavailable anchor returns `422`.
 
 Each entry includes its type, date, read state and plain-text message. The
-actor and a post, comment or profile destination are included when available.
+actor and destination are included when available.
 `GET /rest/v1/me/notifications/unread-count` returns `notificationUnreadCount`
 for the badge. Both GETs support `If-None-Match` and leave read state unchanged.
 
@@ -192,6 +192,29 @@ Send `{"notificationRead": true}` with `PATCH /rest/v1/me/notifications` to
 mark all notifications as read, or append `/{notificationId}` to mark just one.
 A successful request returns `204`. Notification read state is separate from
 conversation read state.
+
+### Private messages and shares
+
+**Breaking change.** For `directMessage` and `contentShared`, read
+`notificationTarget.conversationId` and `notificationTarget.messageId`
+instead of `notificationTarget.postId`. The destination is omitted if
+the conversation or message is unavailable.
+
+Text messages update one notification per conversation. Each recognised
+share produces a separate `contentShared` notification, even with text.
+`notificationActor` identifies the sender. To open the shared item directly,
+use `notificationShare` when present.
+
+| `shareType` | Field | Destination |
+| --- | --- | --- |
+| `post` | `postId` | `GET /rest/v1/posts/{postId}` |
+| `person` | `personId` | `GET /rest/v1/persons/{personId}` |
+| `event` | `eventId` | Event details are unavailable in REST v1 |
+| `hashtag` | `hashtagName` | `GET /rest/v1/hashtags/{tag}` |
+
+If access changes, the server can omit `notificationShare` while keeping the
+conversation destination. Discard any previously cached reference. Clients
+that show only shares should mark individual notifications as read.
 
 ## Search
 

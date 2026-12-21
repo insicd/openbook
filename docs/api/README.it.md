@@ -190,7 +190,7 @@ pagina successiva. Se l’ancora non è disponibile, la risposta è `422`.
 
 Ogni voce include il tipo, la data, lo stato di lettura e il testo. Quando
 disponibili, include anche il profilo che ha generato la notifica e la
-destinazione, che può essere un post, un commento o un profilo.
+destinazione.
 `GET /rest/v1/me/notifications/unread-count` restituisce `notificationUnreadCount`
 per il badge. Entrambi i GET supportano `If-None-Match` e lasciano intatto lo
 stato di lettura.
@@ -199,6 +199,29 @@ Invia `{"notificationRead": true}` con `PATCH /rest/v1/me/notifications` per
 segnare tutte le notifiche come lette, oppure aggiungi `/{notificationId}` al
 percorso per segnarne una sola. Una richiesta riuscita restituisce `204`. Lo
 stato di lettura delle notifiche è distinto da quello delle conversazioni.
+
+### Messaggi privati e condivisioni
+
+**Modifica incompatibile.** Per `directMessage` e `contentShared` usa
+`notificationTarget.conversationId` e `notificationTarget.messageId` al
+posto di `notificationTarget.postId`. La destinazione viene omessa se
+la conversazione o il messaggio non sono disponibili.
+
+I messaggi di testo aggiornano una notifica per conversazione. Ogni
+condivisione riconosciuta genera una notifica `contentShared` distinta,
+anche se accompagnata da testo. `notificationActor` identifica il mittente.
+Per aprire direttamente il contenuto usa `notificationShare`, se presente.
+
+| `shareType` | Campo | Destinazione |
+| --- | --- | --- |
+| `post` | `postId` | `GET /rest/v1/posts/{postId}` |
+| `person` | `personId` | `GET /rest/v1/persons/{personId}` |
+| `event` | `eventId` | Il dettaglio evento non è disponibile in REST v1 |
+| `hashtag` | `hashtagName` | `GET /rest/v1/hashtags/{tag}` |
+
+Se cambia l’accesso, il server può omettere `notificationShare` mantenendo
+la destinazione della chat. Scarta eventuali riferimenti precedenti in cache.
+Se mostri solo le condivisioni, segna come lette le singole notifiche.
 
 ## Ricerca
 

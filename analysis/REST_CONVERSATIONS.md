@@ -1,6 +1,7 @@
 # Conversazioni private nelle API REST
 
-**Stato** — Decisioni per il primo rilascio, ancora da implementare.
+**Stato** — Implementati gli sprint 1–6, incluse le notifiche REST.
+Gli endpoint di invio, lettura e storico restano pianificati.
 Il contratto pubblicato resta [OpenAPI](../docs/api/openapi.json).
 Valgono le [convenzioni REST del progetto](REST_SERVICE.md).
 
@@ -217,10 +218,12 @@ ritirare un link già consegnato a un’istanza remota nel corpo del messaggio.
 Due invii dello stesso contenuto generano due notifiche distinte.
 Una riconsegna dello stesso messaggio federato non deve duplicarle.
 
-Per entrambi i tipi sostituire `notificationTarget.postId` con
-`conversationId` e `messageId` in `notificationTarget`. La modifica
-incompatibile è approvata. Il vecchio ID identifica il messaggio privato
-e il dettaglio REST dei post restituisce `404`. Aggiornare OpenAPI e le guide.
+Per entrambi i tipi `notificationTarget` contiene `conversationId` e
+`messageId` al posto di `postId`. La modifica incompatibile è approvata.
+Il dettaglio REST dei post esclude i messaggi privati. Il server carica
+le destinazioni di chat in blocco verificando la partecipazione e lo
+stato del messaggio. Se la destinazione non è disponibile omette anche
+`notificationShare`.
 
 Il campo `notificationShare` identifica il contenuto solo
 quando è accessibile. `notificationActor` identifica chi condivide, anche
