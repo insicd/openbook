@@ -36,6 +36,7 @@ use App\Federation\Support\ActivityPubBoolean;
 use App\Federation\Support\ActivityPubTimestamp;
 use App\Federation\Support\ActivityPubUri;
 use App\Federation\Support\JsonLdLanguage;
+use App\Federation\Support\ObjectLink;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -67,6 +68,7 @@ final class InboxActivityProcessor
         private readonly AnnounceManager $announceManager,
         private readonly RemoteActorResolver $remoteActorResolver,
         private readonly RemoteNoteUpserter $noteUpserter,
+        private readonly DirectMessageShareResolver $messageShares,
         private readonly RemoteNoteDocumentFetcher $noteDocumentFetcher,
         private readonly InboxReplyForwarder $replyForwarder,
         private readonly CommentSoftDeleter $commentSoftDeleter,
@@ -1286,17 +1288,22 @@ final class InboxActivityProcessor
 
         if ($this->shouldStoreAsConversationMessage($note, $parentPost, $parentComment, $inboxTarget)) {
             return DB::transaction(function () use ($note, $noteUri, $author, $body, $publishedAt, $conversationThreadParent, $postSource) {
+                $link = ObjectLink::fromNote($note);
                 $post = $this->noteUpserter->upsertPost(
                     $note,
                     $noteUri,
                     $author,
                     $body,
                     $publishedAt,
+                    resolveQuote: $link === null,
                     directMessageThreadParent: $conversationThreadParent,
                     source: $postSource,
                     trackDelivery: false,
                     receivedVia: PostReceivedVia::inbox($postSource),
                 );
+                if ($post !== null && ($post->wasRecentlyCreated || $post->wasChanged())) {
+                    $this->messageShares->sync($post, $author, $link, RemotePostObject::quoteUri($note));
+                }
 
                 return $post !== null ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
             });

@@ -156,6 +156,19 @@ I contenuti di alcuni servizi dipendono dalle loro modalità di federazione:
 per esempio Threads rende disponibili i post ricevuti dopo il follow quando
 l’account ha abilitato la condivisione sul Fediverso.
 
+## Condivisioni nei messaggi privati
+
+Quando condividi un post, un profilo o un evento in chat, Openbook invia un
+link leggibile e un riferimento [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/)
+al contenuto originale. Il link a un profilo remoto punta al server di origine.
+Condividere un profilo non aggiunge quella persona alla conversazione.
+
+In ricezione, Openbook può mostrare una scheda per messaggio. Se l’oggetto
+è sconosciuto, il server prova a recuperarlo dall’origine. Se il riferimento
+è ambiguo, non è disponibile o non hai accesso, resta il testo inviato.
+La condivisione non modifica i permessi di lettura. Altri software possono
+mostrare soltanto il link.
+
 ## Profili remoti
 
 I campi del profilo, la biografia e le immagini sono aggiornati dalle informazioni

@@ -150,6 +150,18 @@ blocks access, the image may become unavailable. Content from some services
 depends on their federation behavior: for example, Threads makes posts received
 after following available when the account has enabled Fediverse sharing.
 
+## Sharing in private messages
+
+When you share a post, profile or event in a chat, Openbook sends a readable
+link and a [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) reference
+to the original object. Remote profile links point to the original server.
+Sharing a profile does not add that person to the conversation.
+
+On receipt, Openbook can show one card per message. If the object is unknown,
+the server tries to fetch it from its origin. If the reference is ambiguous,
+unavailable or inaccessible to you, the original message text remains.
+Sharing does not change read permissions. Other software may show only the link.
+
 ## Remote profiles
 
 Profile fields, biography and images are updated from information published by

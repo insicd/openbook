@@ -3,11 +3,13 @@
 namespace Tests\Feature\Messaging;
 
 use App\Application\Services\ConversationResolver;
+use App\Application\Services\FollowManager;
 use App\Application\Services\MessageComposer;
 use App\Application\Services\PostComposer;
 use App\Domain\Messaging\Conversation;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
+use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -89,6 +91,27 @@ class SharePostToUserTest extends TestCase
             ]);
     }
 
+    public function test_sharing_a_followers_only_post_does_not_expose_it_to_a_non_follower(): void
+    {
+        Queue::fake();
+        $alice = $this->createFullAccount('alice');
+        $bob = $this->createFullAccount('bob');
+        $carlo = $this->createFullAccount('carlo');
+        app(FollowManager::class)->follow($alice->actor, $carlo->actor);
+        $post = app(PostComposer::class)->compose($carlo->actor, [
+            'body' => 'Solo per chi segue Carlo',
+            'visibility' => Post::VISIBILITY_FOLLOWERS,
+        ]);
+        $thread = app(ConversationResolver::class)->findOrCreate($alice->actor, $bob->actor);
+        $this->actingAs($alice)->postJson(route('messages.store', $thread), [
+            'body' => 'Ciao Bob', 'quoted_post_id' => $post->id,
+        ])->assertCreated()->assertJsonPath('message.quote_html', fn ($html) => str_contains($html, $post->body));
+
+        $this->actingAs($bob)->get(route('posts.show', $post))->assertNotFound();
+        $this->get(route('messages.show', $thread))->assertOk()->assertSee('Ciao Bob')->assertDontSee($post->body);
+        $this->getJson(route('messages.feed', $thread))->assertOk()->assertJsonPath('messages.0.quote_html', '');
+    }
+
     public function test_a_private_message_can_cite_a_post_without_counting_as_a_public_share(): void
     {
         Queue::fake();
@@ -114,6 +137,10 @@ class SharePostToUserTest extends TestCase
         $message = Post::query()->where('conversation_id', $conversation->id)->first();
         $this->assertNotNull($message);
         $this->assertSame($original->id, $message->quoted_post_id);
+        $note = NoteSerializer::forPost($message);
+        $this->assertSame(NoteSerializer::postUri($original), $note['quoteUrl']);
+        $this->assertSame('Link', $note['tag'][1]['type']);
+        $this->assertSame($note['quoteUrl'], $note['tag'][1]['href']);
         $this->assertSame(0, $original->fresh()->announces_count);
         $this->assertDatabaseMissing('notifications', [
             'type' => Notification::TYPE_QUOTE,

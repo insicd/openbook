@@ -6,8 +6,8 @@ use App\Federation\Actors\Actor;
 
 /**
  * Profilo da condividere in un messaggio privato: Person attivo (locale o
- * remoto in cache). Il destinatario riceve il link alla pagina Openbook
- * ({@see Actor::profileUrl()}), non l'URI ActivityPub originale.
+ * remoto in cache). La scheda web usa la pagina locale, la federazione
+ * identifica il profilo tramite il suo URI ActivityPub.
  */
 final class QuotedActorResolver
 {

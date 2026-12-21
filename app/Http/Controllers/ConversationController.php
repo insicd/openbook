@@ -75,7 +75,7 @@ class ConversationController extends Controller
 
         $conversation->load(['participantLow.user.profile', 'participantHigh.user.profile']);
         $other = $conversation->otherParticipant($viewer);
-        $messages = $this->conversations->messagesFor($conversation);
+        $messages = $this->conversations->messagesFor($conversation, $viewer);
 
         $this->readTracker->markRead($conversation, $viewer, $messages->last());
 
@@ -275,19 +275,9 @@ class ConversationController extends Controller
             $quotedEvent,
         );
 
-        $post->load([
-            'actor.user.profile',
-            'quotedPost.actor.user.profile',
-            'quotedPost.community.actor',
-            'quotedPost.media.thumbnail',
-            'quotedPost.hashtags',
-            'quotedActor.user.profile',
-            'quotedEvent.actor.user.profile',
-            'quotedEvent.location',
-            'quotedEvent.media.thumbnail',
-        ]);
-
         if ($request->expectsJson()) {
+            $post->load($this->conversations->messageRelations($viewer));
+
             return response()->json([
                 'message' => $this->messagePresenter->toArray($post, $viewer),
             ], 201);
@@ -319,7 +309,7 @@ class ConversationController extends Controller
         $afterId = $request->query('after');
         $afterId = is_string($afterId) && $afterId !== '' ? $afterId : null;
 
-        $messages = $this->conversations->messagesAfter($conversation, $afterId);
+        $messages = $this->conversations->messagesAfter($conversation, $viewer, $afterId);
 
         if ($afterId === null || $messages->isNotEmpty()) {
             $this->readTracker->markRead($conversation, $viewer, $messages->last());

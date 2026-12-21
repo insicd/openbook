@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Domain\Events\Event;
 use App\Domain\Messaging\Conversation;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
@@ -14,21 +15,6 @@ use Illuminate\Support\Collection;
  */
 final class ConversationListQuery
 {
-    /**
-     * @var list<string>
-     */
-    private const MESSAGE_RELATIONS = [
-        'actor.user.profile',
-        'quotedPost.actor.user.profile',
-        'quotedPost.community.actor',
-        'quotedPost.media.thumbnail',
-        'quotedPost.hashtags',
-        'quotedActor.user.profile',
-        'quotedEvent.actor.user.profile',
-        'quotedEvent.location',
-        'quotedEvent.media.thumbnail',
-    ];
-
     public function forActor(Actor $viewer, int $perPage = 30): LengthAwarePaginator
     {
         return Conversation::query()
@@ -49,10 +35,10 @@ final class ConversationListQuery
     /**
      * @return Collection<int, Post>
      */
-    public function messagesFor(Conversation $conversation, int $limit = 100): Collection
+    public function messagesFor(Conversation $conversation, Actor $viewer, int $limit = 100): Collection
     {
         return $this->messageQuery($conversation)
-            ->with(self::MESSAGE_RELATIONS)
+            ->with($this->messageRelations($viewer))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit($limit)
@@ -62,7 +48,7 @@ final class ConversationListQuery
     public function latestMessagePreview(Conversation $conversation): ?Post
     {
         return $this->messageQuery($conversation)
-            ->with(['actor.user.profile', 'quotedEvent'])
+            ->with('actor.user.profile')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->first();
@@ -73,10 +59,10 @@ final class ConversationListQuery
      *
      * @return Collection<int, Post>
      */
-    public function messagesAfter(Conversation $conversation, ?string $afterMessageId = null, int $limit = 50): Collection
+    public function messagesAfter(Conversation $conversation, Actor $viewer, ?string $afterMessageId = null, int $limit = 50): Collection
     {
         $query = $this->messageQuery($conversation)
-            ->with(self::MESSAGE_RELATIONS)
+            ->with($this->messageRelations($viewer))
             ->orderBy('created_at')
             ->orderBy('id');
 
@@ -104,6 +90,20 @@ final class ConversationListQuery
         }
 
         return $latest->id.'@'.$latest->created_at->timestamp;
+    }
+
+    /** @return array<int|string, string|\Closure> */
+    public function messageRelations(Actor $viewer): array
+    {
+        return [
+            'actor.user.profile',
+            'quotedPost' => fn ($query) => $query->availableTo($viewer)
+                ->with(['actor.user.profile', 'community.actor', 'media.thumbnail', 'hashtags']),
+            'quotedActor' => fn ($query) => $query->where('type', Actor::TYPE_PERSON)
+                ->where('status', Actor::STATUS_ACTIVE)->where('remote_suspended', false)->with('user.profile'),
+            'quotedEvent' => fn ($query) => $query->where('status', '!=', Event::STATUS_DELETED)->visibleTo($viewer)
+                ->with(['actor.user.profile', 'location', 'media.thumbnail']),
+        ];
     }
 
     private function messageQuery(Conversation $conversation): Builder

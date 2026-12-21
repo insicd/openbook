@@ -11,6 +11,7 @@ use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorUrls;
 use App\Federation\Delivery\CommentAudience;
 use App\Federation\Replies\PostRepliesCollection;
+use App\Federation\Support\ObjectLink;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -43,23 +44,10 @@ final class NoteSerializer
             $post->setRelation('actor', $actor);
         }
 
-        if ($post->quotedPost !== null) {
-            $quotedUri = self::postUri($post->quotedPost);
-            // Fallback testuale per client che non conoscono quoteUrl: il link
-            // all'originale resta leggibile anche senza supporto nativo alle citazioni.
-            $content .= '<p><a href="'.e($quotedUri).'">'.e($quotedUri).'</a></p>';
-        }
-
-        if ($post->quotedActor !== null) {
-            // Pagina profilo su questa istanza (non l'URI ActivityPub remoto),
-            // cosi' il destinatario puo' seguire da Openbook.
-            $profileUrl = $post->quotedActor->profileUrl();
-            $content .= '<p><a href="'.e($profileUrl).'">'.e($profileUrl).'</a></p>';
-        }
-
-        if ($post->quotedEvent !== null) {
-            $eventUrl = route('events.show', $post->quotedEvent);
-            $content .= '<p><a href="'.e($eventUrl).'">'.e($eventUrl).'</a></p>';
+        $objectLink = self::sharedObject($post);
+        if ($objectLink !== null) {
+            $url = e($objectLink->label);
+            $content .= '<p><a href="'.$url.'">'.$url.'</a></p>';
         }
 
         $groupActors = self::groupActorsForPost($post);
@@ -150,6 +138,10 @@ final class NoteSerializer
             ];
         }
 
+        if ($post->isDirectMessage() && $objectLink !== null) {
+            $tags[] = $objectLink->tag();
+        }
+
         if ($tags !== []) {
             $note['tag'] = $tags;
         }
@@ -169,6 +161,28 @@ final class NoteSerializer
         }
 
         return $note;
+    }
+
+    private static function sharedObject(Post $post): ?ObjectLink
+    {
+        if ($post->quotedPost !== null) {
+            $uri = self::postUri($post->quotedPost);
+
+            return new ObjectLink($uri, $uri);
+        }
+
+        if ($post->quotedActor !== null) {
+            $actor = $post->quotedActor;
+            $uri = $actor->activityPubId();
+
+            return new ObjectLink($uri, $actor->isLocal() ? $actor->profileUrl() : $uri);
+        }
+
+        if ($post->quotedEvent !== null) {
+            return new ObjectLink($post->quotedEvent->uri, route('events.show', $post->quotedEvent));
+        }
+
+        return null;
     }
 
     /**

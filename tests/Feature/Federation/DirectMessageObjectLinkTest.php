@@ -1,0 +1,205 @@
+<?php
+
+namespace Tests\Feature\Federation;
+
+use App\Domain\Accounts\User;
+use App\Domain\Events\Event;
+use App\Domain\Moderation\DomainBlock;
+use App\Domain\Posts\Post;
+use App\Federation\Actors\Actor;
+use App\Federation\Inbox\InboxActivityProcessor;
+use App\Federation\Inbox\InboxItem;
+use App\Federation\Serialization\NoteSerializer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesRemoteActors;
+use Tests\TestCase;
+
+class DirectMessageObjectLinkTest extends TestCase
+{
+    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
+
+    private User $recipient;
+
+    private Actor $sender;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+        Http::preventStrayRequests();
+        $this->recipient = $this->createFullAccount('recipient');
+        $this->sender = $this->createRemoteActor('sender');
+    }
+
+    private function link(string $uri): array
+    {
+        return ['type' => 'Link', 'href' => $uri, 'mediaType' => 'application/activity+json'];
+    }
+
+    private function receive(string $uri, array $overrides = []): Post
+    {
+        $id = $this->sender->uri.'/statuses/'.fake()->uuid();
+        $note = array_replace([
+            'id' => $id, 'type' => 'Note', 'attributedTo' => $this->sender->uri,
+            'to' => [$this->recipient->actor->uri], 'published' => now()->toAtomString(),
+            'content' => '<p>Guarda</p><p><a href="'.$uri.'">'.$uri.'</a></p>',
+            'tag' => [$this->link($uri)],
+        ], $overrides);
+        $activity = [
+            'id' => $id.'/activity', 'type' => 'Create', 'actor' => $this->sender->uri,
+            'to' => $note['to'], 'object' => $note,
+        ];
+        $item = InboxItem::create([
+            'is_shared' => false, 'remote_activity_uri' => $activity['id'], 'activity_type' => 'Create',
+            'actor_uri' => $this->sender->uri, 'payload' => json_encode($activity, JSON_THROW_ON_ERROR),
+            'signature_valid' => true, 'status' => InboxItem::STATUS_PENDING, 'received_at' => now(),
+        ]);
+        $this->assertSame(InboxItem::STATUS_PROCESSED, app(InboxActivityProcessor::class)->process($item));
+
+        return Post::where('uri', $id)->sole();
+    }
+
+    public function test_a_profile_link_is_not_a_mention_and_is_rendered_from_the_local_cache(): void
+    {
+        Http::fake();
+        $profile = $this->createRemoteActor('carol', 'other.example');
+        $url = 'https://other.example/@carol';
+        $message = $this->receive($url, ['tag' => [
+            ['type' => 'Mention', 'href' => $this->recipient->actor->uri],
+            ['type' => 'Link', 'href' => $profile->uri, 'name' => $url,
+                'mediaType' => 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'],
+        ]]);
+        $this->assertSame('Guarda', $message->body);
+        $this->assertSame($profile->id, $message->quoted_actor_id);
+        $this->assertSame([$this->recipient->actor->id], $message->mentions->pluck('actor_id')->all());
+        $this->actingAs($this->recipient)->get(route('messages.show', $message->conversation))
+            ->assertOk()->assertSee($profile->profileUrl(), false);
+        Http::assertNothingSent();
+    }
+
+    public function test_unknown_profiles_events_and_posts_are_fetched_from_their_origin(): void
+    {
+        $person = 'https://social.example/users/carol';
+        $event = 'https://social.example/events/1';
+        $post = 'https://social.example/posts/2';
+        $public = ['attributedTo' => $person, 'to' => [NoteSerializer::PUBLIC_STREAM], 'published' => now()->toAtomString()];
+        Http::fake([
+            $person => Http::response(['type' => 'Person', 'id' => $person, 'preferredUsername' => 'carol',
+                'inbox' => $person.'/inbox', 'publicKey' => ['id' => $person.'#main-key', 'owner' => $person,
+                    'publicKeyPem' => '-----BEGIN PUBLIC KEY-----test-----END PUBLIC KEY-----']]),
+            $event => Http::response(['type' => 'Event', 'id' => $event, 'name' => 'Meetup', 'startTime' => now()->addDay()->toAtomString()] + $public),
+            $post => Http::response(['type' => 'Note', 'id' => $post, 'content' => '<p>Originale</p>'] + $public),
+        ]);
+
+        $this->assertSame($person, $this->receive($person, ['tag' => $this->link($person)])->quotedActor?->uri);
+        $this->assertSame($event, $this->receive($event)->quotedEvent?->uri);
+        $this->assertSame($post, $this->receive($post, ['quoteUrl' => $post])->quotedPost?->uri);
+        $this->assertSame($post, $this->receive($post)->quotedPost?->uri);
+        Http::assertSentCount(3);
+    }
+
+    public function test_only_a_standalone_fallback_is_removed_when_a_share_is_resolved(): void
+    {
+        $profile = $this->createFullAccount('carol')->actor;
+        $uri = $profile->activityPubId();
+        $onlyLink = $this->receive($uri, ['content' => '<p><a href="'.$uri.'">'.$uri.'</a></p>']);
+        $this->assertSame($profile->id, $onlyLink->quoted_actor_id);
+        $this->assertSame('', $onlyLink->body);
+
+        $text = 'RE: guarda '.$uri.' quando puoi';
+        $inline = $this->receive($uri, ['content' => '<p>'.$text.'</p>']);
+        $this->assertSame($profile->id, $inline->quoted_actor_id);
+        $this->assertSame($text, $inline->body);
+    }
+
+    public function test_a_private_message_never_grants_access_to_the_linked_content(): void
+    {
+        Http::fake();
+        $author = $this->createFullAccount('author')->actor;
+        $post = Post::create(['actor_id' => $author->id, 'body' => 'Testo riservato', 'visibility' => 'public',
+            'status' => 'published', 'published_at' => now()]);
+        $uri = NoteSerializer::postUri($post);
+        $first = $this->receive($uri);
+        $this->assertSame($post->id, $first->quoted_post_id);
+        $post->update(['visibility' => 'followers']);
+        $second = $this->receive($uri, ['quoteUrl' => $uri]);
+        $this->assertNull($second->quoted_post_id);
+        $this->assertStringContainsString($uri, $second->body);
+        $this->assertNull($this->receive($first->uri)->quoted_post_id);
+        $event = Event::create(['actor_id' => $author->id, 'uri' => 'https://openbook.test/eventi/1',
+            'name' => 'Segreto', 'status' => 'scheduled', 'visibility' => 'direct', 'start_at' => now()->addDay()]);
+        $this->assertNull($this->receive($event->uri)->quoted_event_id);
+
+        $this->actingAs($this->recipient)->get(route('messages.show', $first->conversation))
+            ->assertOk()->assertDontSee('Testo riservato');
+        $this->getJson(route('messages.feed', $first->conversation))->assertOk()
+            ->assertJsonPath('messages.0.quote_html', '')->assertDontSee('Testo riservato');
+        Http::assertNothingSent();
+    }
+
+    public function test_unresolved_or_misleading_links_keep_the_original_text(): void
+    {
+        $url = 'https://other.example/events/1';
+        $wrong = 'https://other.example/events/2';
+        Http::fake([
+            $url => Http::response(['type' => 'Event', 'id' => $wrong, 'name' => 'Fake',
+                'attributedTo' => $this->sender->uri, 'startTime' => now()->toAtomString(), 'to' => [NoteSerializer::PUBLIC_STREAM]]),
+            $wrong => Http::response('', 404),
+        ]);
+        foreach ([$url, $wrong] as $uri) {
+            $message = $this->receive($uri);
+            $this->assertNull($message->quoted_event_id);
+            $this->assertStringContainsString($uri, $message->body);
+        }
+        $this->assertDatabaseCount('events', 0);
+        Http::assertSentCount(2);
+    }
+
+    public function test_redirects_and_foreign_event_attributions_cannot_supply_a_card(): void
+    {
+        $uri = 'https://other.example/events/1';
+        $redirect = 'https://other.example/redirect';
+        Http::fake([
+            $redirect => Http::response('', 302, ['Location' => $uri]),
+            $uri => Http::response(['type' => 'Event', 'id' => $uri, 'name' => 'Fake',
+                'attributedTo' => $this->sender->uri, 'startTime' => now()->toAtomString(), 'to' => [NoteSerializer::PUBLIC_STREAM]]),
+        ]);
+        foreach ([$redirect, $uri] as $link) {
+            $this->assertStringContainsString($link, $this->receive($link)->body);
+        }
+        $this->assertDatabaseCount('events', 0);
+        Http::assertSentCount(2);
+    }
+
+    public function test_ambiguous_unqualified_and_blocked_links_do_not_trigger_requests(): void
+    {
+        Http::fake();
+        DomainBlock::create(['domain' => 'blocked.example']);
+        $uri = 'https://other.example/users/carol';
+        $other = 'https://other.example/users/dana';
+        foreach ([
+            [$this->link($uri), $this->link($other)],
+            [['type' => 'Link', 'mediaType' => 'text/html', 'href' => $uri]],
+            [['type' => 'Link', 'mediaType' => 'application/activity+json', 'href' => ['invalid']]],
+        ] as $tags) {
+            $this->assertStringContainsString($uri, $this->receive($uri, ['tag' => $tags])->body);
+        }
+        $this->assertNull($this->receive('https://blocked.example/users/carol')->quoted_actor_id);
+        $this->assertNull($this->receive($uri, ['quoteUrl' => $other])->quoted_actor_id);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_public_note_with_an_object_link_does_not_import_a_message_share(): void
+    {
+        Http::fake();
+        $uri = 'https://other.example/users/carol';
+        $post = $this->receive($uri, ['to' => [NoteSerializer::PUBLIC_STREAM], 'cc' => [$this->recipient->actor->uri]]);
+        $this->assertNull($post->conversation_id);
+        $this->assertNull($post->quoted_actor_id);
+        $this->assertStringContainsString($uri, $post->body);
+        Http::assertNothingSent();
+    }
+}

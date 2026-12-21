@@ -38,6 +38,12 @@ final class RemoteEventObject
     }
 
     /** @param array<string, mixed> $document */
+    public static function primaryAuthorUri(array $document): ?string
+    {
+        return self::creatorUri($document) ?? RemotePostObject::actorUris($document['attributedTo'] ?? null)[0] ?? null;
+    }
+
+    /** @param array<string, mixed> $document */
     public static function creatorUri(array $document): ?string
     {
         return self::actorUri($document['actor'] ?? null);

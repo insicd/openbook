@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- **Condivisioni nei messaggi privati federati**. Openbook invia e riconosce
+  i riferimenti FEP-e232 a post, profili ed eventi. Il destinatario vede la
+  scheda se può accedere al contenuto. Per i profili remoti il link nel
+  messaggio punta al server di origine.
 - **Hashtag nelle API REST**: dettaglio, elenco paginato dei tag seguiti
   e classifica delle tendenze come sul web. La ricerca senza filtro include
   profili e hashtag. Con `type=hashtag` o `type=profile` si ottiene una sola
@@ -80,6 +84,8 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- La chat verifica i permessi di chi legge prima di mostrare le schede
+  dei contenuti condivisi, anche dopo un cambio di visibilità.
 - **Commenti federati**. Le istanze possono recuperare il thread di un post
   OpenBook tramite la collezione ActivityPub `replies`, dalle risposte più
   recenti. Il totale include le risposte federate annidate e la migrazione

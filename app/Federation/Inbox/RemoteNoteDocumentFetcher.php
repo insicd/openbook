@@ -42,7 +42,7 @@ final class RemoteNoteDocumentFetcher
      *
      * @return array<string, mixed>|null
      */
-    public function fetchDocument(string $uri, ?Actor $signingActor = null): ?array
+    public function fetchDocument(string $uri, ?Actor $signingActor = null, bool $followRedirects = true): ?array
     {
         if ($this->domainBlocks->isBlockedUrl($uri)) {
             return null;
@@ -51,7 +51,7 @@ final class RemoteNoteDocumentFetcher
         $signingActor ??= $this->fetchSigner->resolve();
 
         try {
-            $response = $this->httpClient->get($uri, ['Accept' => 'application/activity+json'], $signingActor);
+            $response = $this->httpClient->get($uri, ['Accept' => 'application/activity+json'], $signingActor, $followRedirects);
         } catch (SsrfViolationException) {
             return null;
         } catch (\Throwable) {

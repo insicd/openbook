@@ -181,7 +181,7 @@ class Post extends Model
     }
 
     /**
-     * Post citato (quote): presente solo sulle citazioni create localmente.
+     * Post citato o condiviso in un messaggio, anche tramite federazione.
      * nullOnDelete in migration: se l'originale sparisce, la citazione resta
      * come post autonomo senza card annidata.
      */
@@ -196,8 +196,7 @@ class Post extends Model
     }
 
     /**
-     * Profilo citato in un messaggio diretto: pagina locale Openbook
-     * ({@see Actor::profileUrl()}), non l'URI ActivityPub remoto.
+     * Profilo condiviso in un messaggio diretto, risolto sull'istanza locale.
      */
     public function quotedActor(): BelongsTo
     {
