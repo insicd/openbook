@@ -14,7 +14,7 @@ Mastodon API nor an ActivityPub representation. Deployment preparation is descri
 
 ## Supported operations
 
-Entities cover Instance, Me, Person, PersonReference, Follow, Post, Comment and Collection.
+Entities cover Instance, Me, Person, PersonReference, Follow, Hashtag, Post, Comment and Collection.
 NewPost and PatchPost define post inputs; PatchFollowRequest accepts incoming
 requests. Media and Location are already embedded in Post, without standalone
 upload or management endpoints.
@@ -23,7 +23,13 @@ upload or management endpoints.
 | --- | --- | --- |
 | Instance | `GET /rest/v1/instance` | Get instance metadata |
 | Search | `GET /rest/v1/search` | Search supported entities |
+| Hashtag | `GET /rest/v1/hashtags/{tag}` | Get a known hashtag |
+| Hashtag | `GET /rest/v1/me/hashtags` | List your followed hashtags |
+| Hashtag | `GET /rest/v1/hashtags/trending` | List trending hashtags |
 | Hashtag | `GET /rest/v1/hashtags/{tag}/posts` | List posts associated with a hashtag |
+| Follow | `GET /rest/v1/hashtags/{tag}/follow` | Get your hashtag follow state |
+| Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Follow a hashtag |
+| Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Unfollow a hashtag |
 | Me | `GET /rest/v1/me` | Get the authenticated user |
 | Me | `GET /rest/v1/me/posts` | List posts published by the authenticated user |
 | Person | `GET /rest/v1/persons/{personId}` | Get a person |
@@ -107,6 +113,7 @@ not remaining account quota or a guarantee that a particular upload will succeed
 | Collection | Boundary and size | Order |
 | --- | --- | --- |
 | Followers, following and incoming requests | `after` = last personId; `limit` defaults to 20, maximum 100 | `sort=personId`; `direction=asc` default, or `desc` |
+| `/me/hashtags` | `after` = last hashtagName, `limit` 20/100 | `sort=hashtagName`, `direction=asc` |
 | `/me/posts`, `/posts?engine=world`, and `/hashtags/{tag}/posts` | `after` = last postId; `limit` 20/100 | `sort=postPublishedAt`; `direction=desc` |
 | `/posts?engine=timeline` | `after` + `afterAt`; `limit` 20/100 | `sort=postTimelineAt`; `direction=desc` |
 | `/persons/{personId}/posts` | `after` + `afterAt`; configured website page size; `limit` is not accepted | `sort=postTimelineAt`; `direction=desc` |
@@ -119,6 +126,17 @@ Group profile order uses publication time. World, `/me/posts`, and hashtag
 post lists require the reference to remain available in the collection.
 Otherwise `422` means restart from the first page. Pagination is not an
 immutable snapshot.
+
+A `Hashtag` has a canonical `hashtagName` and your `followStatus` (`none` or
+`accepted`). Detail returns 404 for an unknown or invalid name. The list at
+`/me/hashtags` includes followed tags without posts. Follow the next Link.
+Restart from the first page on 422 if the anchor is no longer followed.
+
+`/hashtags/trending` returns the website’s top 100 tags as a single array,
+ordered by descending `hashtagUsageCount`, then name. Only this list includes
+the count. It covers public and unlisted posts and events known to the instance
+over the configured period (seven days by default), with the website’s moderation
+settings. Use `/hashtags/%23trending` for the detail of the literal tag #trending.
 
 Use the canonical lowercase name without `#` in hashtag paths, for example
 `/rest/v1/hashtags/photography/posts`. This returns a `Post` array with the
@@ -179,11 +197,14 @@ conversation read state.
 
 `GET /rest/v1/search?q=alex` returns one array per entity type searched.
 The optional `type` parameter restricts the search to one entity type.
-The first supported type, `profile`, returns a `profiles` array of
-`PersonReference` entries. It covers searchable people, applications, feeds
-and groups already known to the instance, including remote profiles. You can
-search by name, username or handle. With no profile matches, the response is
-`{"profiles":[]}`.
+By default the response contains both `profiles` and `hashtags`. Each section
+is an empty array when there are no matches. The limit applies per section.
+
+- `type=profile` returns only `profiles` as `PersonReference` entries. Search
+  known people, applications, feeds and groups by name, username or handle.
+- `type=hashtag` returns only `hashtags` as `Hashtag` entries. For example,
+  `/rest/v1/search?q=%23photo&type=hashtag` finds names containing photo.
+  An exact match comes first, then the remaining names in alphabetical order.
 
 The query is required. The instance sets the minimum query length and result
 limit. The defaults are two characters and ten results. This operation returns
@@ -285,15 +306,20 @@ deleted posts return 404. Admins cannot mutate other users' posts.
 | --- | --- | --- |
 | Like | 201 on creation, 204 if already present | 204 even when already absent |
 | Manual announce | 201 on activation, 204 if already active | 204 even when already absent on a visible post |
-| Follow | 201 with Follow on creation, 200 with Follow if existing | 204 even when absent on an available Person |
+| Follow | 201 with Follow on creation, 200 with Follow if existing | 204 even when absent for an available Person or a valid hashtag |
 
 These operations require no body. Follow contains only `followStatus`:
-none, pending or accepted. GET returns 200 even for none. Direction is always
+none, pending or accepted. GET returns 200 even for none. For profiles, the direction is
 authenticated user → Person in the path. Rejection/withdrawal returns to none.
 Open local identities and feeds are accepted immediately; protected locals and
 remote non-feed identities may stay pending until acceptance. PUT may retry
 pending remote delivery without duplicating the relation. Self-follow and
 inactive targets refused by the operation return 422.
+
+Hashtag follows are local and immediate. Only `none` and `accepted` are possible.
+For a valid unknown name, GET returns 200 with `none` and DELETE returns 204.
+Neither creates the hashtag. PUT creates it if needed and returns `accepted`,
+with a Location header on creation of the follow. Invalid names return 404.
 
 New announces require public/unlisted posts outside private communities.
 Visible but non-announceable content returns 403. An existing announce can be
@@ -389,8 +415,8 @@ PKCE support cannot complete this flow automatically.
 
 ## Planned extensions
 
-Planned extensions include Community and Event resources,
-hashtag catalogs, detail and follow, and search for additional entities.
+Planned extensions include Community and Event resources and search for
+additional entities.
 Changing post attachments, polls, quotes, messaging and further settings
 still need dedicated contracts.
 

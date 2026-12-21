@@ -243,7 +243,7 @@ final class LocalSearchQuery
     /**
      * @return Collection<int, Hashtag>
      */
-    private function hashtags(string $normalizedTerm, int $limit): Collection
+    public function hashtags(string $normalizedTerm, int $limit): Collection
     {
         if ($normalizedTerm === '') {
             return collect();
@@ -252,6 +252,7 @@ final class LocalSearchQuery
         $pattern = $this->likePattern($normalizedTerm);
 
         return Hashtag::query()
+            ->select(['id', 'name'])
             ->where(function ($query) use ($pattern) {
                 $this->whereContains($query, 'name', $pattern);
             })

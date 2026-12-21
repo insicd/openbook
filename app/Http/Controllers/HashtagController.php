@@ -26,7 +26,7 @@ class HashtagController extends Controller
     public function index(): View
     {
         $this->popularHashtags->invalidateSidebar();
-        $hashtags = $this->popularHashtags->top(100);
+        $hashtags = $this->popularHashtags->top(PopularHashtagsQuery::PAGE_LIMIT);
         $this->popularHashtags->primeSidebar($hashtags);
         $viewerActorId = auth()->user()?->actor?->id;
         $followedHashtagIds = $viewerActorId !== null

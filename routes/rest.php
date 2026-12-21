@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Rest\V1\CollectionController;
 use App\Http\Controllers\Rest\V1\FollowRequestController;
+use App\Http\Controllers\Rest\V1\HashtagController;
+use App\Http\Controllers\Rest\V1\HashtagFollowController;
 use App\Http\Controllers\Rest\V1\HashtagPostController;
 use App\Http\Controllers\Rest\V1\InstanceController;
 use App\Http\Controllers\Rest\V1\MeController;
@@ -25,7 +27,13 @@ Route::get('/me/notifications', [NotificationController::class, 'index'])->name(
 Route::get('/me/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('rest.v1.me.notifications.unread-count');
 Route::patch('/me/notifications', [NotificationController::class, 'read'])->name('rest.v1.me.notifications.read-all');
 Route::patch('/me/notifications/{notificationId}', [NotificationController::class, 'read'])->name('rest.v1.me.notifications.read');
+Route::get('/me/hashtags', [HashtagController::class, 'mine'])->name('rest.v1.me.hashtags');
+Route::get('/hashtags/trending', [HashtagController::class, 'trending'])->name('rest.v1.hashtags.trending');
+Route::get('/hashtags/{tag}', [HashtagController::class, 'show'])->name('rest.v1.hashtags.show');
 Route::get('/hashtags/{tag}/posts', [HashtagPostController::class, 'index'])->name('rest.v1.hashtags.posts');
+Route::get('/hashtags/{tag}/follow', [HashtagFollowController::class, 'show'])->name('rest.v1.hashtags.follow.show');
+Route::put('/hashtags/{tag}/follow', [HashtagFollowController::class, 'store'])->name('rest.v1.hashtags.follow.store');
+Route::delete('/hashtags/{tag}/follow', [HashtagFollowController::class, 'destroy'])->name('rest.v1.hashtags.follow.destroy');
 Route::get('/posts', [PostController::class, 'index'])->name('rest.v1.posts.index');
 Route::post('/posts', [PostController::class, 'store'])->name('rest.v1.posts.store');
 Route::get('/posts/{postId}', [PostController::class, 'show'])->name('rest.v1.posts.show');
