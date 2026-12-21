@@ -5,6 +5,7 @@ namespace App\Federation\Inbox;
 use App\Application\Services\AnnounceManager;
 use App\Application\Services\CommentSoftDeleter;
 use App\Application\Services\DeliveryStats;
+use App\Application\Services\DirectMessageLinker;
 use App\Application\Services\DomainBlockManager;
 use App\Application\Services\EventParticipationManager;
 use App\Application\Services\FollowManager;
@@ -69,6 +70,7 @@ final class InboxActivityProcessor
         private readonly RemoteActorResolver $remoteActorResolver,
         private readonly RemoteNoteUpserter $noteUpserter,
         private readonly DirectMessageShareResolver $messageShares,
+        private readonly DirectMessageLinker $messageLinker,
         private readonly RemoteNoteDocumentFetcher $noteDocumentFetcher,
         private readonly InboxReplyForwarder $replyForwarder,
         private readonly CommentSoftDeleter $commentSoftDeleter,
@@ -1288,24 +1290,32 @@ final class InboxActivityProcessor
 
         if ($this->shouldStoreAsConversationMessage($note, $parentPost, $parentComment, $inboxTarget)) {
             return DB::transaction(function () use ($note, $noteUri, $author, $body, $publishedAt, $conversationThreadParent, $postSource) {
-                $link = ObjectLink::fromNote($note);
+                $links = ObjectLink::messageReferences($note);
                 $post = $this->noteUpserter->upsertPost(
                     $note,
                     $noteUri,
                     $author,
                     $body,
                     $publishedAt,
-                    resolveQuote: $link === null,
+                    resolveQuote: $links === [],
+                    notifyDirectMessage: false,
                     directMessageThreadParent: $conversationThreadParent,
                     source: $postSource,
                     trackDelivery: false,
                     receivedVia: PostReceivedVia::inbox($postSource),
                 );
-                if ($post !== null && ($post->wasRecentlyCreated || $post->wasChanged())) {
-                    $this->messageShares->sync($post, $author, $link, RemotePostObject::quoteUri($note));
+                if ($post === null) {
+                    return InboxItem::STATUS_IGNORED;
                 }
 
-                return $post !== null ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED;
+                if ($post->wasRecentlyCreated || $post->wasChanged()) {
+                    $this->messageShares->sync($post, $author, $links, RemotePostObject::quoteUri($note));
+                }
+                if ($post->wasRecentlyCreated) {
+                    $this->messageLinker->notifyRecipient($post, $author);
+                }
+
+                return InboxItem::STATUS_PROCESSED;
             });
         }
 

@@ -2,12 +2,14 @@
 
 namespace App\Federation\Support;
 
-/** FEP-e232: a qualified reference, independent of the message audience. */
+use App\Domain\Posts\Hashtag;
+
+/** A qualified reference, independent of the message audience. */
 final readonly class ObjectLink
 {
     private const MEDIA_TYPE = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"';
 
-    public function __construct(public string $uri, public string $label) {}
+    public function __construct(public string $uri, public string $label, public ?string $hashtag = null) {}
 
     /** @return array<string, string> */
     public function tag(): array
@@ -28,41 +30,73 @@ final readonly class ObjectLink
     }
 
     /**
-     * A conversation message can display only one share. Never guess between distinct targets.
+     * Stop at the first conflict. Only an empty list allows the legacy quote pipeline.
      *
      * @param  array<string, mixed>  $note
+     * @return list<self>
      */
-    public static function fromNote(array $note): ?self
+    public static function messageReferences(array $note): array
     {
-        $tags = $note['tag'] ?? [];
-        if (! is_array($tags)) {
+        $first = null;
+        foreach (['attachment', 'tag'] as $field) {
+            $items = $note[$field] ?? [];
+            if (! is_array($items)) {
+                continue;
+            }
+
+            foreach (array_is_list($items) ? $items : [$items] as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $link = self::parse($item, $field === 'attachment');
+                if ($link === null) {
+                    continue;
+                }
+                if ($first !== null && ($first->uri !== $link->uri || $first->hashtag !== $link->hashtag)) {
+                    return [$first, $link];
+                }
+
+                // A duplicate may also supply the web URL used in the text.
+                if ($first === null || $first->label === $first->uri) {
+                    $first = $link;
+                }
+            }
+        }
+
+        return $first === null ? [] : [$first];
+    }
+
+    /** @param array<string, mixed> $item */
+    private static function parse(array $item, bool $attachment): ?self
+    {
+        $types = (array) ($item['type'] ?? []);
+        $uri = $item['href'] ?? null;
+        if (! is_string($uri) || ! filter_var($uri, FILTER_VALIDATE_URL)
+            || ! in_array(parse_url($uri, PHP_URL_SCHEME), ['http', 'https'], true)
+            || parse_url($uri, PHP_URL_USER) !== null) {
             return null;
         }
 
-        $link = null;
-        foreach (array_is_list($tags) ? $tags : [$tags] as $tag) {
-            if (! is_array($tag) || ! in_array('Link', (array) ($tag['type'] ?? null), true)
-                || ! is_string($tag['mediaType'] ?? null) || ! is_string($tag['href'] ?? null)) {
-                continue;
-            }
-
-            $media = trim($tag['mediaType']);
-            if (strcasecmp($media, 'application/activity+json') !== 0
-                && ! preg_match('~^application/ld\+json\s*;\s*profile\s*=\s*"https://www\.w3\.org/ns/activitystreams"$~iD', $media)) {
-                continue;
-            }
-
-            $uri = $tag['href'];
-            if (filter_var($uri, FILTER_VALIDATE_URL) === false
-                || ! in_array(parse_url($uri, PHP_URL_SCHEME), ['http', 'https'], true)
-                || parse_url($uri, PHP_URL_USER) !== null || ($link !== null && $link->uri !== $uri)) {
+        $name = $item['name'] ?? null;
+        if (in_array('Hashtag', $types, true)) {
+            if (! $attachment || ! is_string($name)) {
                 return null;
             }
+            $tag = Hashtag::normalize($name);
 
-            $label = $tag['name'] ?? null;
-            $link = new self($uri, is_string($label) && filter_var($label, FILTER_VALIDATE_URL) ? $label : $uri);
+            return Hashtag::isValidName($tag) ? new self($uri, $uri, $tag) : null;
         }
 
-        return $link;
+        if (! in_array('Link', $types, true) || ! is_string($item['mediaType'] ?? null)) {
+            return null;
+        }
+        $media = trim($item['mediaType']);
+        if (strcasecmp($media, 'application/activity+json') !== 0
+            && ! preg_match('~^application/ld\+json\s*;\s*profile\s*=\s*"https://www\.w3\.org/ns/activitystreams"$~iD', $media)) {
+            return null;
+        }
+
+        return new self($uri, is_string($name) && filter_var($name, FILTER_VALIDATE_URL) ? $name : $uri);
     }
 }

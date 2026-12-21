@@ -159,10 +159,17 @@ link and a [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) reference
 to the original object. Remote profile links point to the original server.
 Sharing a profile does not add that person to the conversation.
 
-On receipt, Openbook can show one card per message. If the object is unknown,
-the server tries to fetch it from its origin. If the reference is ambiguous,
-unavailable or inaccessible to you, the original message text remains.
-Sharing does not change read permissions. Other software may show only the link.
+On receipt, Openbook recognises posts, profiles and events shared through
+`attachment` or FEP-e232 in `tag`. An explicit `Hashtag` attachment opens
+the local tag page. Openbook uses the name without fetching the remote
+link or following the tag. A hashtag in the text or in `tag` alone does
+not create a card.
+
+Openbook shows at most one card per message. Matching references produce
+one card. Conflicting references leave the original text and links intact.
+For an unknown post, profile or event, Openbook tries to fetch it from its
+origin. Sharing does not change read permissions. Other software may show
+only the link.
 
 ## Remote profiles
 

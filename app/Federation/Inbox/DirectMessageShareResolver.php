@@ -4,6 +4,7 @@ namespace App\Federation\Inbox;
 
 use App\Application\Services\DomainBlockManager;
 use App\Domain\Events\Event;
+use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
@@ -25,40 +26,48 @@ final class DirectMessageShareResolver
         private readonly DomainBlockManager $blocks,
     ) {}
 
-    public function sync(Post $message, Actor $sender, ?ObjectLink $link, ?string $quoteUri): void
+    /** @param list<ObjectLink> $links */
+    public function sync(Post $message, Actor $sender, array $links, ?string $quoteUri): void
     {
-        if (! $message->isDirectMessage()) {
+        if (! $message->isDirectMessage() || ($links === [] && $message->wasRecentlyCreated)) {
             return;
         }
 
-        // Without an object link the ordinary quote pipeline owns quoted_post_id.
-        if ($link === null) {
-            if ($message->quoted_actor_id !== null || $message->quoted_event_id !== null) {
-                $message->update(['quoted_actor_id' => null, 'quoted_event_id' => null]);
-            }
-
-            return;
-        }
-
-        $target = $this->targetForMessage($message, $sender, $link->uri, $quoteUri);
-        $message->update([
+        $link = count($links) === 1 ? $links[0] : null;
+        $target = $link === null ? null : $this->targetForMessage($message, $sender, $link, $quoteUri);
+        $attributes = [
             'quoted_actor_id' => $target instanceof Actor ? $target->id : null,
             'quoted_event_id' => $target instanceof Event ? $target->id : null,
-            'quoted_post_id' => $target instanceof Post ? $target->id : null,
-            'body' => $target === null ? $message->body : $link->withoutFallback($message->body),
-        ]);
+            'quoted_hashtag_id' => $target instanceof Hashtag ? $target->id : null,
+        ];
+        // Only a note without explicit references delegates quoted_post_id to the ordinary quote pipeline.
+        if ($links !== []) {
+            $attributes['quoted_post_id'] = $target instanceof Post ? $target->id : null;
+        }
+        if ($target !== null) {
+            $attributes['body'] = $link->withoutFallback($message->body);
+        }
+
+        $message->fill($attributes);
+        if ($message->isDirty()) {
+            $message->save();
+        }
     }
 
-    private function targetForMessage(Post $message, Actor $sender, string $uri, ?string $quoteUri): Actor|Event|Post|null
+    private function targetForMessage(Post $message, Actor $sender, ObjectLink $link, ?string $quoteUri): Actor|Event|Post|Hashtag|null
     {
-        if ($uri === $message->uri || ($quoteUri !== null && $quoteUri !== $uri)) {
+        $uri = $link->uri;
+        if ($uri === $message->uri || ($quoteUri !== null && ($quoteUri !== $uri || $link->hashtag !== null))) {
             return null;
         }
 
-        $conversation = $message->conversation;
-        $recipient = $conversation?->involves($sender) ? $conversation->otherParticipant($sender) : null;
-        if (! $recipient?->isLocal() || ! $recipient->isPerson() || ! $recipient->isActive()) {
+        $recipient = $message->conversation?->localRecipientFor($sender);
+        if (! $recipient?->isActive() || $this->blocks->isBlockedUrl($uri)) {
             return null;
+        }
+
+        if ($link->hashtag !== null) {
+            return Hashtag::query()->firstOrCreate(['name' => $link->hashtag]);
         }
 
         $target = $this->resolve($uri, $recipient);
@@ -68,10 +77,6 @@ final class DirectMessageShareResolver
 
     private function resolve(string $uri, Actor $recipient): Actor|Event|Post|null
     {
-        if ($this->blocks->isBlockedUrl($uri)) {
-            return null;
-        }
-
         $target = Actor::query()->where('uri', $uri)->first()
             ?? $this->objects->resolveEvent($uri)
             ?? $this->objects->resolvePost($uri)

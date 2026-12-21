@@ -5,6 +5,8 @@ namespace Tests\Feature\Federation;
 use App\Domain\Accounts\User;
 use App\Domain\Events\Event;
 use App\Domain\Moderation\DomainBlock;
+use App\Domain\Notifications\Notification;
+use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Inbox\InboxActivityProcessor;
@@ -39,9 +41,9 @@ class DirectMessageObjectLinkTest extends TestCase
         return ['type' => 'Link', 'href' => $uri, 'mediaType' => 'application/activity+json'];
     }
 
-    private function receive(string $uri, array $overrides = []): Post
+    private function receive(string $uri, array $overrides = [], string $type = 'Create'): Post
     {
-        $id = $this->sender->uri.'/statuses/'.fake()->uuid();
+        $id = $overrides['id'] ?? $this->sender->uri.'/statuses/'.fake()->uuid();
         $note = array_replace([
             'id' => $id, 'type' => 'Note', 'attributedTo' => $this->sender->uri,
             'to' => [$this->recipient->actor->uri], 'published' => now()->toAtomString(),
@@ -49,17 +51,122 @@ class DirectMessageObjectLinkTest extends TestCase
             'tag' => [$this->link($uri)],
         ], $overrides);
         $activity = [
-            'id' => $id.'/activity', 'type' => 'Create', 'actor' => $this->sender->uri,
+            'id' => $id.'/'.strtolower($type), 'type' => $type, 'actor' => $this->sender->uri,
             'to' => $note['to'], 'object' => $note,
         ];
         $item = InboxItem::create([
-            'is_shared' => false, 'remote_activity_uri' => $activity['id'], 'activity_type' => 'Create',
+            'is_shared' => false, 'remote_activity_uri' => $activity['id'], 'activity_type' => $type,
             'actor_uri' => $this->sender->uri, 'payload' => json_encode($activity, JSON_THROW_ON_ERROR),
             'signature_valid' => true, 'status' => InboxItem::STATUS_PENDING, 'received_at' => now(),
         ]);
         $this->assertSame(InboxItem::STATUS_PROCESSED, app(InboxActivityProcessor::class)->process($item));
 
         return Post::where('uri', $id)->sole();
+    }
+
+    public function test_hashtag_attachment_is_resolved_locally_before_notifying_once(): void
+    {
+        Http::fake();
+        $uri = 'https://other.example/tag/fotografia';
+        $seen = [];
+        Notification::creating(function (Notification $notification) use (&$seen) {
+            $seen[] = $notification->notifiable->quotedHashtag?->name;
+        });
+        $message = $this->receive($uri, [
+            'tag' => [],
+            'attachment' => ['type' => 'Hashtag', 'name' => '#Fotografia', 'href' => $uri],
+        ]);
+        $this->assertSame('Guarda', $message->body);
+        $this->assertSame('fotografia', $message->quotedHashtag->name);
+        $notification = Notification::sole();
+        $this->assertSame(Notification::TYPE_DIRECT_MESSAGE, $notification->type);
+        $notification->forceFill(['read_at' => now()])->save();
+
+        $this->assertSame(InboxItem::STATUS_PROCESSED, app(InboxActivityProcessor::class)->process(InboxItem::sole()));
+        $this->assertNotNull($notification->refresh()->read_at);
+        $this->assertSame(['fotografia'], $seen);
+        $this->assertDatabaseCount('posts', 1);
+        $this->assertDatabaseCount('hashtags', 1);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseCount('post_hashtags', 0);
+        $this->assertDatabaseCount('hashtag_follows', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_removing_an_attachment_clears_the_card_without_reopening_the_notification(): void
+    {
+        $uri = 'https://other.example/tag/foto';
+        $message = $this->receive($uri, [
+            'tag' => [],
+            'attachment' => ['type' => 'Hashtag', 'name' => '#foto', 'href' => $uri],
+        ]);
+        $this->assertNotNull($message->quoted_hashtag_id);
+        Notification::sole()->forceFill(['read_at' => now()])->save();
+
+        $this->travel(1)->second();
+        $updated = $this->receive($uri, [
+            'id' => $message->uri, 'updated' => now()->toAtomString(),
+            'content' => '<p>Correzione</p>', 'tag' => [],
+        ], 'Update');
+
+        $this->assertSame('Correzione', $updated->body);
+        $this->assertNull($updated->quoted_hashtag_id);
+        $this->assertNotNull(Notification::sole()->read_at);
+    }
+
+    public function test_only_valid_explicit_hashtag_attachments_create_shares(): void
+    {
+        Http::fake();
+        $url = 'https://other.example/tag/viaggi';
+        $tag = ['type' => 'Hashtag', 'href' => $url, 'name' => '#viaggi'];
+        foreach (['#', '#two words', ['invalid'], str_repeat('a', 101)] as $name) {
+            $message = $this->receive($url, ['tag' => [], 'attachment' => [array_replace($tag, ['name' => $name])]]);
+            $this->assertNull($message->quoted_hashtag_id);
+            $this->assertStringContainsString($url, $message->body);
+        }
+        $this->assertNull($this->receive($url, ['tag' => [], 'attachment' => [$tag],
+            'to' => [NoteSerializer::PUBLIC_STREAM], 'cc' => [$this->recipient->actor->uri]])->quoted_hashtag_id);
+        $this->assertDatabaseCount('hashtags', 0);
+        $this->assertNull($this->receive($url, ['tag' => [$tag]])->quoted_hashtag_id);
+        $this->assertSame(Hashtag::sole()->id, $this->receive($url, ['tag' => [], 'attachment' => [$tag]])->quoted_hashtag_id);
+        Http::assertNothingSent();
+    }
+
+    public function test_attachments_coexist_with_media_and_duplicate_object_links(): void
+    {
+        Http::fake();
+        $profile = $this->createRemoteActor('carol', 'other.example');
+        $image = ['type' => 'Image', 'mediaType' => 'image/png', 'url' => 'https://other.example/image.png'];
+        $link = $this->link($profile->uri);
+        $url = 'https://other.example/@carol';
+        $message = $this->receive($url, ['attachment' => [$image, $link], 'tag' => [$link + ['name' => $url]]]);
+        $this->assertSame($profile->id, $message->quoted_actor_id);
+        $this->assertSame($image['url'], $message->media->sole()->remote_url);
+        $this->assertSame('Guarda', $message->body);
+        $this->assertSame($profile->id, $this->receive($profile->uri, ['tag' => [], 'attachment' => $link])->quoted_actor_id);
+        Http::assertNothingSent();
+    }
+
+    public function test_discordant_references_preserve_text_without_fetching_or_importing(): void
+    {
+        Http::fake();
+        $uri = 'https://other.example/users/carol';
+        $other = $this->link('https://other.example/users/dana');
+        $tag = ['type' => 'Hashtag', 'href' => 'https://other.example/tag/viaggi', 'name' => '#viaggi'];
+        foreach ([
+            ['attachment' => $other],
+            ['attachment' => [$tag]],
+            ['attachment' => [$tag, $this->link($uri)], 'tag' => []],
+            ['attachment' => [$other], 'quoteUrl' => $uri],
+        ] as $overrides) {
+            $message = $this->receive($uri, $overrides);
+            $this->assertStringContainsString($uri, $message->body);
+            $this->assertNull($message->quoted_actor_id);
+            $this->assertNull($message->quoted_post_id);
+            $this->assertNull($message->quoted_hashtag_id);
+        }
+        $this->assertDatabaseCount('hashtags', 0);
+        Http::assertNothingSent();
     }
 
     public function test_a_profile_link_is_not_a_mention_and_is_rendered_from_the_local_cache(): void
@@ -98,6 +205,8 @@ class DirectMessageObjectLinkTest extends TestCase
         $this->assertSame($event, $this->receive($event)->quotedEvent?->uri);
         $this->assertSame($post, $this->receive($post, ['quoteUrl' => $post])->quotedPost?->uri);
         $this->assertSame($post, $this->receive($post)->quotedPost?->uri);
+        $this->assertSame($post, $this->receive($post, ['tag' => [], 'attachment' => [$this->link($post)]])->quotedPost?->uri);
+        $this->assertSame($event, $this->receive($event, ['tag' => [], 'attachment' => [$this->link($event)]])->quotedEvent?->uri);
         Http::assertSentCount(3);
     }
 

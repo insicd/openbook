@@ -73,6 +73,7 @@ final class RemoteNoteUpserter
         bool $trackDelivery = true,
         ?array $receivedVia = null,
         bool $requireNewerPublicRevision = false,
+        bool $notifyDirectMessage = true,
     ): ?Post {
         $post = DB::transaction(fn (): ?Post => $this->upsertPostWithinTransaction(
             $note,
@@ -86,6 +87,7 @@ final class RemoteNoteUpserter
             $source,
             $receivedVia,
             $requireNewerPublicRevision,
+            $notifyDirectMessage,
         ));
         if ($trackDelivery && $post !== null) {
             $this->deliveryStats->record($post, $delivery ?? new DeliverySource);
@@ -109,6 +111,7 @@ final class RemoteNoteUpserter
         ?InboxItem $source,
         ?array $receivedVia,
         bool $requireNewerPublicRevision,
+        bool $notifyDirectMessage,
     ): ?Post {
         /** @var Post $post */
         $post = Post::query()->where('uri', $noteUri)->lockForUpdate()->first() ?? new Post(['uri' => $noteUri]);
@@ -233,7 +236,7 @@ final class RemoteNoteUpserter
             $this->attachTags($post, $note, $notifyMentions);
 
             if ($post->visibility === Post::VISIBILITY_DIRECT) {
-                $this->directMessageLinker->link($post, $actor, $note, true, $directMessageThreadParent);
+                $this->directMessageLinker->link($post, $actor, $note, $notifyDirectMessage, $directMessageThreadParent);
             }
         } elseif ($post->visibility === Post::VISIBILITY_DIRECT && $post->conversation_id === null) {
             $this->attachAudienceRecipients($post, $note, $actor);

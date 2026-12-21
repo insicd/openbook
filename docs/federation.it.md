@@ -165,11 +165,17 @@ link leggibile e un riferimento [FEP-e232](https://fediverse.codeberg.page/fep/f
 al contenuto originale. Il link a un profilo remoto punta al server di origine.
 Condividere un profilo non aggiunge quella persona alla conversazione.
 
-In ricezione, Openbook può mostrare una scheda per messaggio. Se l’oggetto
-è sconosciuto, il server prova a recuperarlo dall’origine. Se il riferimento
-è ambiguo, non è disponibile o non hai accesso, resta il testo inviato.
-La condivisione non modifica i permessi di lettura. Altri software possono
-mostrare soltanto il link.
+In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
+`attachment` o FEP-e232 in `tag`. Un allegato esplicito di tipo `Hashtag`
+apre la pagina locale del tag. Openbook usa il nome senza interrogare il
+link remoto né seguire il tag. Un hashtag nel testo o nel solo campo `tag`
+non genera una scheda.
+
+Openbook mostra al massimo una scheda per messaggio. Riferimenti coincidenti
+producono una sola scheda. Se sono discordanti, il testo e i link restano
+intatti. Per un post, profilo o evento sconosciuto, Openbook prova a
+recuperarlo dall’origine. La condivisione non modifica i permessi di lettura.
+Altri software possono mostrare soltanto il link.
 
 ## Profili remoti
 

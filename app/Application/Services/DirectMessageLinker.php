@@ -22,7 +22,7 @@ final class DirectMessageLinker
     /**
      * @param  array<string, mixed>  $note
      */
-    public function link(Post $post, Actor $author, array $note, bool $wasNew, ?Post $threadParent = null): void
+    public function link(Post $post, Actor $author, array $note, bool $notify, ?Post $threadParent = null): void
     {
         if ($post->visibility !== Post::VISIBILITY_DIRECT) {
             return;
@@ -50,16 +50,21 @@ final class DirectMessageLinker
 
         $this->conversations->touch($conversation, $post->created_at);
 
-        $conversation->loadMissing(['participantLow', 'participantHigh']);
-        $other = $conversation->otherParticipant($author);
+        $post->setRelation('conversation', $conversation);
+        if ($notify) {
+            $this->notifyRecipient($post, $author);
+        }
+    }
 
-        if ($wasNew && $other !== null && $other->isLocal() && $other->isPerson() && $author->id !== $other->id) {
-            $this->notificationCreator->notify(
-                $other,
-                Notification::TYPE_DIRECT_MESSAGE,
-                $author,
-                $post,
-            );
+    public function notifyRecipient(Post $post, Actor $author): void
+    {
+        if (! $post->isDirectMessage()) {
+            return;
+        }
+
+        $other = $post->conversation?->localRecipientFor($author);
+        if ($other !== null) {
+            $this->notificationCreator->notify($other, Notification::TYPE_DIRECT_MESSAGE, $author, $post);
         }
     }
 

@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- I messaggi privati ricevuti da altre istanze riconoscono anche post,
+  profili, eventi e hashtag condivisi tramite `attachment`. Se i riferimenti
+  sono discordanti, la chat conserva il testo e i link originali.
 - Le chat e le anteprime dei messaggi mostrano gli hashtag condivisi.
   Il riferimento apre la pagina del tag senza seguirlo automaticamente
   né aggiungere il messaggio al feed pubblico.
