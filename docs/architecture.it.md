@@ -28,6 +28,11 @@ Scrivi nella casella di composizione. Le icone nella barra inferiore aprono i
 controlli avanzati, come titolo, avviso sul contenuto, allegati, visibilità e
 sondaggio. Aprire un altro pannello conserva i valori già inseriti.
 
+Per ogni nuovo post inviato dal sito, il server registra OpenBook come
+applicazione di origine, la piattaforma Web e la versione in uso all’invio.
+Questi dati restano invariati durante l’elaborazione dei video e le modifiche
+successive. Eliminando il post si eliminano anche i dati di origine.
+
 Il testo supporta Markdown, link, hashtag e menzioni. Puoi allegare immagini e
 audio; i video locali sono disponibili quando l’amministratore li abilita.
 I video richiedono elaborazione: la pubblicazione avviene quando questa termina.

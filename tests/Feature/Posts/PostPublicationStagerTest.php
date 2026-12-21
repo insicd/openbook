@@ -115,6 +115,7 @@ class PostPublicationStagerTest extends TestCase
         $author = $this->createFullAccount('videofinalizer');
         $publication = app(PostPublicationStager::class)->stage($author->actor, [
             'body' => 'Finalmente online.',
+            'generator' => ['name' => 'ImagoBook', 'platform' => 'iOS', 'version' => '0.1.0'],
             'visibility' => 'public',
             'images' => [UploadedFile::fake()->createWithContent('clip.mp4', $this->mp4Bytes())],
             'alt_texts' => ['Video dimostrativo'],
@@ -140,6 +141,14 @@ class PostPublicationStagerTest extends TestCase
         $post->load('media.thumbnail');
 
         $this->assertSame($post->id, $samePost->id);
+        $this->assertDatabaseHas('posts_generator', [
+            'post_id' => $post->id,
+            'software' => 'ImagoBook',
+            'platform' => 'iOS',
+            'version' => '0.1.0',
+        ]);
+        $this->assertDatabaseCount('posts_generator', 1);
+        $this->assertArrayNotHasKey('generator', $publication->fresh()->payload);
         $this->assertDatabaseCount('posts', 1);
         $this->assertSame('video/mp4', $post->media->first()->mime_type);
         $this->assertNotNull($post->media->first()->thumbnail);

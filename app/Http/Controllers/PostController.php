@@ -37,6 +37,7 @@ class PostController extends Controller
     public function store(StorePostRequest $request, PostSubmission $submission): RedirectResponse|JsonResponse
     {
         $data = $request->validated();
+        $data['generator'] = ['name' => 'OpenBook', 'platform' => 'Web', 'version' => config('openbook.version')];
         $data['images'] = $request->file('images', []);
 
         $post = $submission->submit($request->user()->actor, $data);

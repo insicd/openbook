@@ -226,6 +226,11 @@ class Post extends Model
         return $this->hasOne(Poll::class);
     }
 
+    public function generator(): HasOne
+    {
+        return $this->hasOne(PostGenerator::class);
+    }
+
     public function location(): HasOne
     {
         return $this->hasOne(PostLocation::class);

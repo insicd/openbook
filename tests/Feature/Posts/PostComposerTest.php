@@ -54,6 +54,35 @@ class PostComposerTest extends TestCase
         $this->assertNotNull($post->published_at);
     }
 
+    public function test_partial_generator_survives_edits_and_is_removed_with_the_post(): void
+    {
+        $actor = $this->createFullAccount('origin')->actor;
+        $composer = app(PostComposer::class);
+        $post = $composer->compose($actor, [
+            'body' => 'Original',
+            'generator' => ['name' => '  ', 'platform' => null, 'version' => ' 0 '],
+        ]);
+        $composer->update($actor, $post, ['body' => 'Edited', 'generator' => ['name' => 'Other']]);
+
+        $generator = $post->fresh()->generator;
+        $this->assertSame('0', $generator->version);
+        $this->assertNull($generator->software);
+        $this->assertNull($generator->platform);
+
+        $post->delete();
+        $this->assertDatabaseCount('posts_generator', 0);
+    }
+
+    public function test_empty_generator_is_ignored(): void
+    {
+        $actor = $this->createFullAccount('emptyorigin')->actor;
+        app(PostComposer::class)->compose($actor, [
+            'body' => 'No origin',
+            'generator' => ['name' => null, 'platform' => ' ', 'version' => ''],
+        ]);
+        $this->assertDatabaseCount('posts_generator', 0);
+    }
+
     public function test_it_extracts_and_links_hashtags(): void
     {
         $author = $this->createFullAccount('taggatore');
@@ -180,6 +209,7 @@ class PostComposerTest extends TestCase
         try {
             app(PostComposer::class)->compose($author->actor, [
                 'body' => 'Questo post non deve esistere.',
+                'generator' => ['name' => 'Example'],
                 'visibility' => Post::VISIBILITY_PUBLIC,
                 'images' => [$invalidFile],
             ]);
@@ -189,5 +219,6 @@ class PostComposerTest extends TestCase
         }
 
         $this->assertDatabaseCount('posts', 0);
+        $this->assertDatabaseCount('posts_generator', 0);
     }
 }

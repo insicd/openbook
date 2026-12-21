@@ -28,6 +28,11 @@ Write in the composer. Icons in the lower toolbar open advanced controls such
 as title, content warning, attachments, visibility and polls. Opening another
 panel preserves the values you have already entered.
 
+For each new post submitted through the website, the server records OpenBook
+as the application, Web as the platform and the version at submission time.
+Video processing and later edits preserve these values. Deleting the post
+also removes this information.
+
 Text supports Markdown, links, hashtags and mentions. You can attach images and
 audio; local video uploads are available when enabled by the administrator.
 Videos require processing and publish when it finishes. Content warnings let

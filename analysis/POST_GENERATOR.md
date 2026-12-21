@@ -60,9 +60,14 @@ stesse autorizzazioni del post e prevenire query per singola riga nelle liste.
   del post. I tentativi successivi non devono duplicarlo.
 - Conservare l'origine iniziale anche dopo modifiche da altre app o aggiornamenti
   federati. I post precedenti e le vecchie pubblicazioni in attesa restano validi.
-- Valutare l'indice `(software, platform, version)` con `EXPLAIN` MySQL
-  confrontando le aggregazioni con e senza indice. Aggiungerlo solo se utile.
-  Ripetere la verifica sulle query definitive dello sprint 5.
+- La cancellazione logica locale elimina esplicitamente il generatore,
+  come per la posizione. La cascata copre la rimozione fisica del post.
+- Indice `(software, platform, version)`. Su 30.000 post sintetici, con
+  `EXPLAIN` MySQL i conteggi globali per software e per tutte e tre le
+  dimensioni passano da scansione della tabella con tabella temporanea
+  a scansione del solo indice. Per una finestra temporale con distinzione
+  locale/remoto il piano parte invece dai post e usa la chiave primaria
+  del generatore. Ripetere la verifica sulle query definitive dello sprint 5.
 
 ## Federazione
 

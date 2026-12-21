@@ -19,6 +19,8 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Per i nuovi post pubblicati dal sito, OpenBook registra il nome del
+  software, la piattaforma web e la versione in uso al momento dell’invio.
 - Le app possono elencare le conversazioni private in ordine di ultima
   attività con anteprima, stato di lettura e possibilità di risposta.
 - Le app possono scorrere lo storico di una chat privata con `before` e

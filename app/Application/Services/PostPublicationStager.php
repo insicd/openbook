@@ -128,6 +128,7 @@ final class PostPublicationStager
             'addressed_group_actor_id',
             'location_id',
             'poll',
+            'generator',
         ]));
     }
 

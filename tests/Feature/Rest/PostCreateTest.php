@@ -57,6 +57,7 @@ class PostCreateTest extends TestCase
         $this->assertSame($this->author->actor->id, $post->actor_id);
         $this->assertSame('published', $post->status);
         $this->assertNull($post->conversation_id);
+        $this->assertNull($post->generator);
         $this->assertNull($post->community_id);
         $this->assertSame($post->published_at->toISOString(), $response->json('postPublishedAt'));
         $location = route('rest.v1.posts.show', ['postId' => $post->id]);
