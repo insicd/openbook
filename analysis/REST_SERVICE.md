@@ -52,6 +52,7 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Conversation | `GET /rest/v1/conversations/{conversationId}` | Partecipanti, ultimo messaggio e posizione di lettura personale |
 | Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Conferma fino a quale messaggio hai letto |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
+| Message | `GET /rest/v1/conversations/{conversationId}/messages` | Consulta lo storico dei messaggi |
 | Message | `POST /rest/v1/conversations/{conversationId}/messages` | Invia un messaggio in una conversazione esistente |
 | Notification | `GET /rest/v1/me/notifications` | Notifiche ricevute, ordinate dalla più recente |
 | Notification | `GET /rest/v1/me/notifications/unread-count` | Conteggio per il badge |

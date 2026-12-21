@@ -1,7 +1,7 @@
 # Conversazioni private nelle API REST
 
-**Stato** — Implementati gli sprint 1–8, inclusi dettaglio e lettura REST.
-Restano pianificati storico ed elenco delle conversazioni.
+**Stato** — Implementati gli sprint 1–9, incluso lo storico REST.
+Resta pianificato l’elenco delle conversazioni.
 Il contratto pubblicato resta [OpenAPI](../docs/api/openapi.json).
 Valgono le [convenzioni REST del progetto](REST_SERVICE.md).
 

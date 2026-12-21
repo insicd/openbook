@@ -22,13 +22,22 @@ final class CollectionPagination
         return $this->ordered($query, $after, $limit, 'created_at', descending: true, nullable: true);
     }
 
-    private function ordered(Builder $query, mixed $after, int $limit, string $attribute, bool $descending, bool $nullable): ?CollectionPage
+    public function history(Builder $query, ?string $before, ?string $after, int $limit): ?CollectionPage
     {
-        if ($after !== null) {
+        $direction = $after === null ? 'desc' : 'asc';
+        $query->orderBy('created_at', $direction)->orderBy('id', $direction);
+
+        return $this->ordered($query, $before ?? $after, $limit, 'created_at',
+            descending: $after === null, nullable: false, backwards: $after === null);
+    }
+
+    private function ordered(Builder $query, mixed $cursor, int $limit, string $attribute, bool $descending, bool $nullable, bool $backwards = false): ?CollectionPage
+    {
+        if ($cursor !== null) {
             $model = $query->getModel();
             $key = $model->getQualifiedKeyName();
             $column = $model->qualifyColumn($attribute);
-            $anchor = $this->anchor($query, $after, [$key, $column]);
+            $anchor = $this->anchor($query, $cursor, [$key, $column]);
             if ($anchor === null) {
                 return null;
             }
@@ -36,7 +45,7 @@ final class CollectionPagination
             $this->seek($query, $column, $key, $anchor->getRawOriginal($attribute), $anchor->getKey(), $descending, $nullable);
         }
 
-        return new CollectionPage($query->limit($limit + 1)->get(), $limit);
+        return new CollectionPage($query->limit($limit + 1)->get(), $limit, backwards: $backwards);
     }
 
     public function members(Collection $collection, BelongsToMany $query, mixed $after, int $limit, ?Closure $visible = null): ?CollectionPage

@@ -2737,6 +2737,118 @@
       }
     },
     "/conversations/{conversationId}/messages": {
+      "get": {
+        "operationId": "listConversationMessages",
+        "summary": "List messages in a private conversation",
+        "description": "Only participants can access this history. Without a cursor, returns the latest messages. Each page is ordered by messageReceivedAt and then messageId, oldest first. Use at most one cursor. Follow the next link to continue in the same direction, towards older messages by default. Reading history leaves message and notification read states unchanged.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "name": "before",
+            "description": "Return messages immediately before this available message in the same conversation, excluding the message itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "after",
+            "description": "Return messages immediately after this available message in the same conversation, excluding the message itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of messages. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Message"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound",
+            "description": "The conversation does not exist or the authenticated person is not a participant."
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput",
+            "description": "Invalid limit, conflicting cursors, or a cursor that does not identify an available message in this conversation."
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
       "post": {
         "operationId": "sendMessageToConversation",
         "summary": "Send a message in an existing conversation",

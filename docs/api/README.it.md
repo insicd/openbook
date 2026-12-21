@@ -35,6 +35,7 @@ senza endpoint autonomi di upload o gestione.
 | Conversation | `GET /rest/v1/conversations/{conversationId}` | Partecipanti, ultimo messaggio e posizione di lettura personale |
 | Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Conferma fino a quale messaggio hai letto |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
+| Message | `GET /rest/v1/conversations/{conversationId}/messages` | Consulta lo storico dei messaggi |
 | Message | `POST /rest/v1/conversations/{conversationId}/messages` | Invia un messaggio in una conversazione esistente |
 | Person | `GET /rest/v1/persons/{personId}` | Dettaglio del profilo |
 | Person | `GET /rest/v1/persons/{personId}/followers` | Follower del profilo |
@@ -257,6 +258,20 @@ ricava il destinatario dal percorso. La risposta `201` contiene il
 `Message` salvato. La consegna remota può avvenire in seguito. L’invio
 lascia invariata la posizione di lettura. Ripetere la richiesta può
 creare un secondo messaggio.
+
+## Storico dei messaggi
+
+`GET /rest/v1/conversations/{conversationId}/messages` restituisce gli ultimi
+20 messaggi (`limit` da 1 a 100). Ogni pagina è in ordine crescente di
+`messageReceivedAt` e poi di `messageId`, anche per gli arrivi federati tardivi.
+Usa `before` con il primo ID per risalire nello storico oppure `after` con
+l’ultimo per recuperare i nuovi arrivi. Il messaggio indicato è escluso.
+Il link `rel="next"` prosegue nella stessa direzione, verso il passato
+se parti senza cursore.
+
+La GET supporta `If-None-Match` e lascia invariata la lettura di messaggi e
+notifiche. Una conversazione inesistente o estranea dà `404`. Due cursori
+insieme o un ID non disponibile nella chat danno `422`.
 
 ## Dettaglio della conversazione e posizione di lettura
 

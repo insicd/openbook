@@ -46,6 +46,7 @@ Route::delete('/posts/{postId}/like', [PostController::class, 'unlike'])->name('
 Route::post('/persons/{personId}/messages', [MessageController::class, 'toPerson'])->name('rest.v1.persons.messages.store');
 Route::get('/conversations/{conversationId}', [ConversationController::class, 'show'])->name('rest.v1.conversations.show');
 Route::patch('/conversations/{conversationId}', [ConversationController::class, 'update'])->name('rest.v1.conversations.update');
+Route::get('/conversations/{conversationId}/messages', [MessageController::class, 'index'])->name('rest.v1.conversations.messages.index');
 Route::post('/conversations/{conversationId}/messages', [MessageController::class, 'toConversation'])->name('rest.v1.conversations.messages.store');
 
 Route::get('/persons/{personId}', [PersonController::class, 'show'])->name('rest.v1.persons.show');

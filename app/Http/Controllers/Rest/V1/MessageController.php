@@ -9,7 +9,7 @@ use App\Domain\Messaging\Conversation;
 use App\Domain\Posts\Hashtag;
 use App\Exceptions\MessageSendingDenied;
 use App\Federation\Actors\Actor;
-use App\Http\Controllers\Concerns\ValidatesRestInput;
+use App\Http\Controllers\Concerns\PaginatesRestCollections;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Rest\V1\MessageResource;
 use Illuminate\Http\Request;
@@ -20,12 +20,28 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class MessageController extends Controller
 {
-    use ValidatesRestInput;
+    use PaginatesRestCollections;
 
     public function __construct(
         private readonly MessageComposer $composer,
         private readonly ConversationListQuery $conversations,
     ) {}
+
+    public function index(Request $request, string $conversationId): Response
+    {
+        $viewer = $request->user()->actor;
+        $conversation = $this->conversations->findForActor($viewer, $conversationId) ?? abort(404);
+        $parameters = $this->pageParameters($request, [
+            'before' => ['sometimes', 'required', 'uuid', 'missing_with:after'],
+        ]);
+        $before = $parameters['before'] ?? null;
+        $limit = $parameters['limit'];
+        $page = $this->conversations->history($conversation, $viewer, $before, $parameters['after'] ?? null, $limit);
+
+        return $this->pageResponse($request, $page, ['limit' => $limit],
+            fn ($message) => (new MessageResource($message))->resolve($request),
+            cursor: $before === null ? 'after' : 'before');
+    }
 
     public function toPerson(Request $request, string $personId, PersonQuery $people): Response
     {
@@ -39,8 +55,7 @@ final class MessageController extends Controller
     public function toConversation(Request $request, string $conversationId): Response
     {
         $viewer = $request->user()->actor;
-        $conversation = $this->conversations->findForActor($viewer, $conversationId);
-        abort_if($conversation === null, 404);
+        $conversation = $this->conversations->findForActor($viewer, $conversationId) ?? abort(404);
 
         return $this->send($request, $conversation->otherParticipant($viewer), $conversation);
     }

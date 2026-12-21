@@ -19,6 +19,8 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app possono scorrere lo storico di una chat privata con `before` e
+  recuperare i nuovi arrivi con `after`, senza segnare i messaggi come letti.
 - Le app possono consultare il dettaglio di una conversazione e confermare
   la lettura fino a un messaggio ricevuto. La consultazione lascia invariata
   la lettura. Una conferma arretrata da un altro dispositivo non fa

@@ -35,6 +35,7 @@ upload or management endpoints.
 | Conversation | `GET /rest/v1/conversations/{conversationId}` | Get participants, latest message and your read position |
 | Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Confirm how far you have read |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Start or continue a private conversation |
+| Message | `GET /rest/v1/conversations/{conversationId}/messages` | Read conversation history |
 | Message | `POST /rest/v1/conversations/{conversationId}/messages` | Send a message in an existing conversation |
 | Person | `GET /rest/v1/persons/{personId}` | Get a person |
 | Person | `GET /rest/v1/persons/{personId}/followers` | List a person's followers |
@@ -247,6 +248,20 @@ A verified email and permission to message the recipient are required
 determines the recipient from the path. A `201` response contains the
 saved `Message`. Remote delivery may still be pending. Sending leaves
 the read position unchanged. Retrying can create a second message.
+
+## Message history
+
+`GET /rest/v1/conversations/{conversationId}/messages` returns the latest
+20 messages by default (`limit` from 1 to 100). Each page is sorted by
+`messageReceivedAt` and then `messageId`, oldest first, including late
+federated arrivals. Use `before` with the first ID for older messages or
+`after` with the last ID for new arrivals. Both exclude the reference message.
+Follow the `rel="next"` link to continue in the same direction, towards
+older messages when starting without a cursor.
+
+This GET supports `If-None-Match` and leaves message and notification read
+states unchanged. Unknown conversations and non-participants receive `404`.
+Supplying both cursors or an unavailable message ID in this chat returns `422`.
 
 ## Conversation details and read position
 

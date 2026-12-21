@@ -18,6 +18,15 @@ final class ConversationListQuery
 {
     public const PARTICIPANT_RELATIONS = ['participantLow.user.profile', 'participantHigh.user.profile'];
 
+    public function __construct(private readonly CollectionPagination $pagination) {}
+
+    public function history(Conversation $conversation, Actor $viewer, ?string $before, ?string $after, int $limit): ?CollectionPage
+    {
+        $query = $this->messageQuery($conversation)->with($this->messageReferences($viewer));
+
+        return $this->pagination->history($query, $before, $after, $limit);
+    }
+
     public function findForActor(Actor $viewer, string $id): ?Conversation
     {
         return Str::isUuid($id) ? $this->participantConversations($viewer)->find($id) : null;
@@ -101,12 +110,17 @@ final class ConversationListQuery
     public function messageRelations(Actor $viewer): array
     {
         return [
-            'actor.user.profile',
-            ...$this->shareRelations($viewer),
+            ...$this->messageReferences($viewer),
             'quotedPost.actor.user.profile', 'quotedPost.community.actor', 'quotedPost.media.thumbnail', 'quotedPost.hashtags',
             'quotedActor.user.profile',
             'quotedEvent.actor.user.profile', 'quotedEvent.location', 'quotedEvent.media.thumbnail',
         ];
+    }
+
+    /** @return array<int|string, string|\Closure> */
+    private function messageReferences(Actor $viewer): array
+    {
+        return ['actor.user.profile', ...$this->shareRelations($viewer)];
     }
 
     /** @return array<int|string, string|\Closure> */

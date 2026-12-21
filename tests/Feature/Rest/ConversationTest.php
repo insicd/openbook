@@ -129,4 +129,72 @@ class ConversationTest extends TestCase
         $this->getJson(self::URL.$chat->id)->assertOk()->assertJsonPath('conversationLastMessage', null)
             ->assertJsonPath('conversationUnread', false)->assertJsonPath('conversationCanSend', false);
     }
+
+    public function test_history_pages_in_both_directions_by_arrival_without_marking_read(): void
+    {
+        $this->freezeSecond();
+        $messages = collect(range(1, 5))->map(fn ($i) => $this->composer->send($this->alice->actor, $this->bob->actor, "Text $i"));
+        $ids = $messages->pluck('id')->all();
+        $this->travel(1)->second();
+        $late = $this->composer->send($this->bob->actor, $this->alice->actor, 'Late');
+        $late->update(['published_at' => now()->subDay()]);
+        $ids[] = $late->id;
+        $url = self::URL.$late->conversation_id.'/messages';
+        $page = function (string $query, array $expected, ?string $next = null) use ($url) {
+            $response = $this->getJson($url.'?limit=2'.$query)->assertOk();
+            $this->assertSame($expected, $response->json('*.messageId'));
+            if ($next === null) {
+                $response->assertHeaderMissing('Link');
+            } else {
+                $response->assertHeader('Link', '<'.url($url).'?limit=2&'.$next.'>; rel="next"');
+            }
+        };
+        $page('', [$ids[4], $ids[5]], 'before='.$ids[4]);
+        $page('&before='.$ids[4], [$ids[2], $ids[3]], 'before='.$ids[2]);
+        $page('&before='.$ids[2], [$ids[0], $ids[1]]);
+        $page('&after='.$ids[1], [$ids[2], $ids[3]], 'after='.$ids[3]);
+        $page('&after='.$ids[3], [$ids[4], $ids[5]]);
+        $page('&after='.$ids[5], []);
+        $page('&before='.$ids[0], []);
+        $this->assertDatabaseCount('conversation_reads', 0);
+        $this->assertSame(0, Notification::whereNotNull('read_at')->count());
+    }
+
+    public function test_history_checks_membership_and_share_visibility_before_revalidation(): void
+    {
+        $post = Post::create(['actor_id' => $this->alice->actor->id, 'body' => 'Original', 'visibility' => 'public',
+            'status' => 'published', 'published_at' => now()]);
+        $message = $this->composer->send($this->alice->actor, $this->bob->actor, 'Hello', shareIds: ['quoted_post_id' => $post->id]);
+        $url = self::URL.$message->conversation_id.'/messages';
+        $response = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization')
+            ->assertJsonPath('0.messageShare.postId', $post->id);
+        $headers = ['If-None-Match' => $response->headers->get('ETag')];
+        $this->getJson($url, $headers)->assertNotModified();
+        $post->update(['visibility' => 'followers']);
+        $this->getJson($url, $headers)->assertOk()->assertJsonMissingPath('0.messageShare')->assertDontSee($post->id);
+        $this->assertDatabaseCount('conversation_reads', 0);
+        $this->assertFalse(Notification::sole()->isRead());
+
+        Passport::actingAs($this->createFullAccount('carol'), ['api'], 'rest');
+        $this->getJson($url, $headers)->assertNotFound()->assertDontSee('Hello');
+        $this->getJson($url.'?before=bad')->assertNotFound();
+    }
+
+    public function test_history_rejects_invalid_or_unavailable_cursors(): void
+    {
+        $deleted = $this->composer->send($this->alice->actor, $this->bob->actor, 'Deleted');
+        $deleted->update(['status' => Post::STATUS_DELETED]);
+        $other = $this->composer->send($this->createFullAccount('carol')->actor, $this->bob->actor, 'Other');
+        $url = self::URL.$deleted->conversation_id.'/messages';
+        $this->getJson($url)->assertOk()->assertExactJson([]);
+        foreach (['before', 'after'] as $key) {
+            foreach (['', 'bad', Str::uuid(), $deleted->id, $other->id] as $id) {
+                $this->getJson($url."?$key=$id")->assertUnprocessable()->assertJsonValidationErrors($key);
+            }
+        }
+        $valid = $this->composer->send($this->alice->actor, $this->bob->actor, 'Valid');
+        foreach (["before=$valid->id&after=$valid->id", 'limit=0', 'limit=101', 'page=1'] as $query) {
+            $this->getJson($url.'?'.$query)->assertUnprocessable();
+        }
+    }
 }
