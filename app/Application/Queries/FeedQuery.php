@@ -60,7 +60,7 @@ final class FeedQuery
             $query->selectRaw('1')
                 ->from('follows as feed_follows')
                 ->where('feed_follows.follower_id', $viewer->id)
-                ->where('feed_follows.status', 'accepted')
+                ->whereIn('feed_follows.status', ['accepted', 'pending'])
                 ->whereColumn('feed_follows.following_id', $actorColumn);
         };
 
@@ -143,7 +143,7 @@ final class FeedQuery
             ->join('follows as source_follows', function ($join) use ($viewer): void {
                 $join->on('source_follows.following_id', 'posts.actor_id')
                     ->where('source_follows.follower_id', $viewer->id)
-                    ->where('source_follows.status', 'accepted');
+                    ->whereIn('source_follows.status', ['accepted', 'pending']);
             });
 
         $recentPosts = DB::table('posts')->select('posts.id')
@@ -217,7 +217,7 @@ final class FeedQuery
             ->join('follows as source_follows', function ($join) use ($viewer): void {
                 $join->on('source_follows.following_id', 'announces.actor_id')
                     ->where('source_follows.follower_id', $viewer->id)
-                    ->where('source_follows.status', 'accepted');
+                    ->whereIn('source_follows.status', ['accepted', 'pending']);
             })
             ->select('announces.post_id', 'announces.created_at as timeline_at')
             ->selectRaw('announces.actor_id as shared_by_actor_id, announces.created_at as shared_at, announces.id as event_id');

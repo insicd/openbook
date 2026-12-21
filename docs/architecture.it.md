@@ -144,7 +144,10 @@ scelte alla pubblicazione. Per i sondaggi di altri server, vedi
 ## Home, hashtag e ricerca
 
 La Home mostra in ordine cronologico inverso i tuoi post, quelli degli account
-seguiti e le loro condivisioni. Seguendo un hashtag entrano nella Home anche
+seguiti e le loro condivisioni. Mentre una richiesta di follow è in attesa,
+vedi già in Home i post e i rilanci di quell’account che puoi leggere.
+Per i post riservati ai follower serve l’accettazione della richiesta.
+Seguendo un hashtag entrano nella Home anche
 post pubblici pertinenti già conosciuti dall’istanza. Gli hashtag seguiti sono
 una preferenza privata del tuo account.
 

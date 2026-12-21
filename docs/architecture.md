@@ -137,7 +137,10 @@ chosen at publication. For polls from other servers, see
 ## Home, hashtags and search
 
 Home shows your posts, posts from followed accounts and their shares in reverse
-chronological order. Following a hashtag also brings relevant public posts
+chronological order. While a follow request is pending, Home includes that
+account’s posts and shares you already have permission to see. Followers-only
+posts require an accepted follow request.
+Following a hashtag also brings relevant public posts
 already known to the instance into Home. Followed hashtags are private account
 preferences.
 

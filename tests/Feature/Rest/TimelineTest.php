@@ -89,6 +89,28 @@ class TimelineTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_pending_follows_include_visible_posts_and_group_announces_without_granting_access(): void
+    {
+        $author = $this->createFullAccount('pendingauthor');
+        $group = app(CommunityRegistrar::class)->register($author, ['slug' => 'pendinggroup', 'name' => 'Pending group', 'is_private' => true]);
+        foreach ([$author->actor, $group->actor] as $actor) {
+            Follow::create(['follower_id' => $this->viewer->actor->id, 'following_id' => $actor->id,
+                'status' => 'pending', 'requested_at' => now()]);
+        }
+        $original = $this->published($author->actor, 30);
+        $unlisted = $this->published($author->actor, 20, ['visibility' => 'unlisted']);
+        $this->announce($group->actor, $original, 10, false);
+        $secret = $this->published($author->actor, 5, ['visibility' => 'followers']);
+        $this->announce($group->actor, $secret, 4, false);
+        $this->published($author->actor, 2, ['community_id' => $group->id]);
+
+        $first = $this->get('/rest/v1/posts?engine=timeline&limit=1')->assertOk()
+            ->assertJsonPath('0.postId', $original->id)
+            ->assertJsonPath('0.postAnnounce.announceAuthor.personId', $group->actor->id);
+        $this->get($this->next($first))->assertOk()->assertJsonPath('0.postId', $unlisted->id)
+            ->assertHeaderMissing('Link');
+    }
+
     public function test_timeline_links_preserve_date_and_id_for_ties_and_do_not_duplicate_posts(): void
     {
         $author = $this->createFullAccount('paginationauthor')->actor;

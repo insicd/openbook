@@ -6480,7 +6480,7 @@
       "get": {
         "operationId": "listPosts",
         "summary": "List posts",
-        "description": "Returns a direct array of posts. The default world engine matches the World section: cached public remote posts with its visibility and content-warning exclusions. The timeline engine matches the authenticated user's home feed, including relevant announces. Each post appears once; postAuthor and postPublishedAt always describe the original post. postAnnounce is an optional Post property for either engine, present when the entry has a selected announce context. The timeline selects the latest relevant announce and also includes postTimelineAt. World lists original posts without selecting an announce context. No remote fetch is triggered. Polls, quotes and community details are not yet represented. Requires an authenticated active account. Revalidation uses ETag and If-None-Match; Last-Modified is not emitted in this version.",
+        "description": "Returns a direct array of posts. The default world engine matches the World section: cached public remote posts with its visibility and content-warning exclusions. The timeline engine matches the authenticated user's home feed, including relevant announces. While a follow request is pending, the timeline includes posts and announces from that account that the user can already see. The author must approve the request before the user can see that author's followers-only posts. Each post appears once; postAuthor and postPublishedAt always describe the original post. postAnnounce is an optional Post property for either engine, present when the entry has a selected announce context. The timeline selects the latest relevant announce and also includes postTimelineAt. World lists original posts without selecting an announce context. No remote fetch is triggered. Polls, quotes and community details are not yet represented. Requires an authenticated active account. Revalidation uses ETag and If-None-Match; Last-Modified is not emitted in this version.",
         "tags": [
           "Posts"
         ],
@@ -11701,7 +11701,7 @@
           },
           "postAnnounce": {
             "type": "object",
-            "description": "Optional announce context for a Post. Present when the feed entry has a selected announce; omitted otherwise. The home timeline uses the latest relevant announce by the user or a followed account. A person-post list uses the profile's selected announce. Describes one announce, not all shares of the post. World and post details do not select an announce context. An author may announce their own post. Original authorship remains in postAuthor.",
+            "description": "Optional announce context for a Post. Present when the feed entry has a selected announce; omitted otherwise. The home timeline uses the latest relevant announce by the user or an account the user follows or has requested to follow. A person-post list uses the profile's selected announce. Describes one announce, not all shares of the post. World and post details do not select an announce context. An author may announce their own post. Original authorship remains in postAuthor.",
             "required": [
               "announceAuthor",
               "announcePublishedAt"

@@ -66,6 +66,9 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- La Home e la timeline REST includono i post e i rilanci già visibili degli
+  account con richiesta di follow in attesa. I post riservati ai follower
+  restano accessibili solo dopo l'accettazione.
 - **Payload REST dei post più tolleranti**: creazione e modifica ignorano i campi
   sconosciuti, anche nei metadati annidati e nelle richieste multipart. I campi
   riconosciuti mantengono le normali validazioni.
