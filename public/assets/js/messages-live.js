@@ -12,7 +12,6 @@
 
     var feedUrl = thread.getAttribute('data-feed-url');
     var pollMs = parseInt(thread.getAttribute('data-poll-ms') || '5000', 10);
-    var emptyLabel = thread.getAttribute('data-empty-label') || '';
     var form = document.getElementById('ob-message-composer');
     var textarea = document.getElementById('message-body');
     var submitBtn = document.getElementById('ob-message-submit');
@@ -22,9 +21,71 @@
 
     var lastMessageId = thread.getAttribute('data-last-message-id') || null;
     var etag = null;
-    var timer = null;
     var pollInFlight = false;
     var sendInFlight = false;
+    var pollPending = false;
+    var lastSeen = null;
+    var handled = null;
+    var confirming = false;
+
+    // Il cursore del feed può precedere o superare quello di lettura.
+    var observer = new IntersectionObserver(function (entries) {
+        if (document.hidden) {
+            return;
+        }
+
+        entries.forEach(function (entry) {
+            if (entry.intersectionRatio > 0 &&
+                (!lastSeen || (lastSeen.compareDocumentPosition(entry.target) & Node.DOCUMENT_POSITION_FOLLOWING))) {
+                lastSeen = entry.target;
+            }
+        });
+        confirmRead();
+    }, { threshold: 0.01 });
+
+    function observeIncoming() {
+        observer.disconnect();
+        if (!document.hidden) {
+            thread.querySelectorAll('.ob-message-bubble--theirs').forEach(function (bubble) {
+                observer.observe(bubble);
+            });
+        }
+    }
+
+    async function confirmRead() {
+        if (document.hidden || confirming || !lastSeen || lastSeen === handled) {
+            return;
+        }
+
+        var bubble = lastSeen;
+        confirming = true;
+        try {
+            var response = await fetch(thread.dataset.readUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({ message_id: bubble.dataset.messageId }),
+            });
+            // Un messaggio eliminato tra visualizzazione e conferma non va ritentato.
+            if (response.status === 404 || response.status === 204) {
+                handled = bubble;
+            }
+            if (response.status === 204) {
+                document.dispatchEvent(new CustomEvent('openbook:messages-read'));
+            }
+        } catch (error) {
+            // Il prossimo polling riprova la conferma.
+        } finally {
+            confirming = false;
+            if (lastSeen !== bubble) {
+                confirmRead();
+            }
+        }
+    }
 
     function escapeHtml(value) {
         return String(value)
@@ -69,11 +130,6 @@
 
     function scrollToBottom() {
         thread.scrollTop = thread.scrollHeight;
-    }
-
-    function setLastMessageId(id) {
-        lastMessageId = id || null;
-        thread.setAttribute('data-last-message-id', id || '');
     }
 
     function existingMessageIds() {
@@ -169,8 +225,11 @@
 
             removeEmptyState();
             thread.insertAdjacentHTML('beforeend', renderBubble(item));
+            if (!item.mine) {
+                observer.observe(thread.lastElementChild);
+            }
             known[item.id] = true;
-            setLastMessageId(item.id);
+            lastMessageId = item.id;
             appended = true;
         });
 
@@ -194,6 +253,7 @@
             return;
         }
 
+        confirmRead();
         pollInFlight = true;
 
         var headers = {
@@ -211,45 +271,29 @@
             credentials: 'same-origin',
             cache: 'no-store',
         })
-            .then(function (response) {
+            .then(async function (response) {
                 if (response.status === 304) {
-                    return null;
+                    return;
                 }
 
                 if (!response.ok) {
                     throw new Error('feed failed');
                 }
 
-                var nextEtag = response.headers.get('ETag');
-
-                if (nextEtag) {
-                    etag = nextEtag;
-                }
-
-                return response.json();
-            })
-            .then(function (payload) {
-                if (payload && payload.messages) {
-                    appendMessages(payload.messages);
-                    if (payload.messages.length > 0) {
-                        document.dispatchEvent(new CustomEvent('openbook:messages-read'));
-                    }
-                }
+                var payload = await response.json();
+                appendMessages(payload.messages);
+                etag = response.headers.get('ETag');
             })
             .catch(function () {
                 // Ignora errori di rete occasionali.
             })
             .finally(function () {
                 pollInFlight = false;
+                if (pollPending) {
+                    pollPending = false;
+                    poll();
+                }
             });
-    }
-
-    function schedulePoll() {
-        if (timer) {
-            clearInterval(timer);
-        }
-
-        timer = setInterval(poll, pollMs);
     }
 
     function sendMessage(event) {
@@ -301,8 +345,8 @@
             })
             .then(function (payload) {
                 if (payload && payload.message) {
-                    appendMessages([payload.message]);
-                    document.dispatchEvent(new CustomEvent('openbook:messages-read'));
+                    // Solo il feed avanza il cursore, inclusi eventuali arrivi durante l’invio.
+                    pollPending = pollInFlight;
                     textarea.value = '';
                     clearQuotedPost();
                     textarea.focus();
@@ -327,12 +371,12 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) {
-            poll();
-        }
+        observeIncoming();
+        poll();
     });
 
     scrollToBottom();
+    observeIncoming();
     poll();
-    schedulePoll();
+    setInterval(poll, pollMs);
 })();

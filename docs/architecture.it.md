@@ -347,9 +347,10 @@ completo. I badge si aggiornano mentre la scheda è visibile. Le notifiche push
 sono disponibili quando abilitate e autorizzate nel browser.
 
 La sezione **Messaggi** raccoglie le conversazioni private. Nuovi messaggi nella
-stessa conversazione aggiornano la relativa notifica. Aprire la conversazione
-la segna come letta; leggere le sole notifiche generali mantiene distinto lo
-stato di lettura dei messaggi. Il thread segue l’ordine di arrivo sull’istanza,
+stessa conversazione aggiornano la relativa notifica. La chat conferma la lettura
+fino all’ultimo messaggio ricevuto apparso nella scheda visibile. Inviare,
+scaricare messaggi o leggere le notifiche generali lascia invariata la
+posizione di lettura. Il thread segue l’ordine di arrivo sull’istanza,
 mentre la data mostrata sul messaggio resta quella della pubblicazione originale.
 
 ## Mondo, community ed eventi

@@ -90,6 +90,8 @@ class ConversationTest extends TestCase
 
         $revisionBeforeReading = $bob->fresh()->notifications_revision;
         $this->actingAs($bob)->get(route('messages.show', $first->conversation_id))->assertOk();
+        $this->assertNull($notification->fresh()->read_at);
+        $this->postJson(route('messages.read', $second->conversation_id), ['message_id' => $second->id])->assertNoContent();
         $this->assertNotNull($notification->fresh()->read_at);
         $this->assertSame($revisionBeforeReading + 1, $bob->fresh()->notifications_revision);
         $this->assertDatabaseHas('notifications', [
@@ -202,7 +204,11 @@ class ConversationTest extends TestCase
         $this->actingAs($bob)
             ->get(route('messages.show', $conversation))
             ->assertOk()
-            ->assertSee('Segreto condiviso');
+            ->assertSee('Segreto condiviso')
+            ->assertSee(route('messages.read', $conversation));
+
+        $this->assertDatabaseCount('conversation_reads', 0);
+        $this->postJson(route('messages.read', $conversation), ['message_id' => $post->id])->assertNoContent();
 
         $this->assertDatabaseHas('conversation_reads', [
             'conversation_id' => $conversation->id,
@@ -261,10 +267,52 @@ class ConversationTest extends TestCase
         $response->assertOk();
         $response->assertJsonCount(1, 'messages');
         $response->assertJsonPath('messages.0.body_html', fn ($html) => str_contains((string) $html, 'Secondo'));
-        $this->assertSame(0, Notification::query()
+        $this->assertSame(1, Notification::query()
             ->where('recipient_id', $bob->id)
             ->whereNull('read_at')
             ->count());
+    }
+
+    public function test_sending_and_fetching_do_not_acknowledge_unseen_messages(): void
+    {
+        Queue::fake();
+        $alice = $this->createFullAccount('alice');
+        $bob = $this->createFullAccount('bob');
+        $composer = app(MessageComposer::class);
+        $first = $composer->send($alice->actor, $bob->actor, 'Primo');
+        $second = $composer->send($alice->actor, $bob->actor, 'Secondo');
+        $third = $composer->send($alice->actor, $bob->actor, 'Terzo');
+        $chat = $first->conversation_id;
+
+        $this->actingAs($bob)->get(route('messages.show', $chat))->assertOk();
+        $this->getJson(route('messages.feed', $chat))->assertOk();
+        $sent = $this->postJson(route('messages.store', $chat), ['body' => 'Risposta'])->assertCreated();
+        $this->postJson(route('messages.read', $chat), ['message_id' => $sent->json('message.id')])->assertNotFound();
+        $this->assertDatabaseCount('conversation_reads', 0);
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $third->id, 'read_at' => null]);
+
+        foreach ([$second, $first, $second] as $seen) {
+            $this->postJson(route('messages.read', $chat), ['message_id' => $seen->id])->assertNoContent();
+        }
+        $this->assertDatabaseHas('conversation_reads', ['user_id' => $bob->id, 'last_read_message_id' => $second->id]);
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $third->id, 'read_at' => null]);
+        $this->assertSame(1, app(ConversationReadTracker::class)->unreadCountFor($bob->actor));
+    }
+
+    public function test_read_confirmation_requires_a_participant_and_a_message_in_that_thread(): void
+    {
+        Queue::fake();
+        $alice = $this->createFullAccount('alice');
+        $bob = $this->createFullAccount('bob');
+        $carol = $this->createFullAccount('carol');
+        $first = app(MessageComposer::class)->send($alice->actor, $bob->actor, 'Primo');
+        $other = app(MessageComposer::class)->send($carol->actor, $bob->actor, 'Altra chat');
+        $url = route('messages.read', $first->conversation_id);
+
+        $this->actingAs($carol)->postJson($url, ['message_id' => $first->id])->assertNotFound();
+        $this->actingAs($bob)->postJson($url, ['message_id' => $other->id])->assertNotFound();
+        $this->postJson($url, [])->assertUnprocessable();
+        $this->assertDatabaseCount('conversation_reads', 0);
     }
 
     public function test_store_returns_json_for_ajax_requests(): void

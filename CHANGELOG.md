@@ -84,6 +84,9 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- La chat segna i messaggi come letti quando compaiono nella scheda visibile.
+  Inviare un messaggio o caricare la conversazione in background lascia
+  invariati i messaggi non letti e le relative notifiche.
 - La chat verifica i permessi di chi legge prima di mostrare le schede
   dei contenuti condivisi, anche dopo un cambio di visibilità.
 - **Commenti federati**. Le istanze possono recuperare il thread di un post

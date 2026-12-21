@@ -30,10 +30,10 @@
         </header>
 
         <div class="ob-message-thread__messages" id="ob-message-thread"
+            data-read-url="{{ route('messages.read', $conversation) }}"
             data-feed-url="{{ route('messages.feed', $conversation) }}"
             data-last-message-id="{{ $lastMessage?->id }}"
-            data-poll-ms="5000"
-            data-empty-label="{{ __('openbook.messages.thread_empty') }}">
+            data-poll-ms="5000">
             @forelse ($messages as $message)
                 @include('messages._bubble', ['message' => $message, 'viewer' => $viewer])
             @empty

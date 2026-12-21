@@ -246,6 +246,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/messaggi/{conversation}/feed', [ConversationController::class, 'feed'])
         ->middleware('throttle:120,1')
         ->name('messages.feed');
+    Route::post('/messaggi/{conversation}/lettura', [ConversationController::class, 'read'])->name('messages.read');
     Route::get('/messaggi/{conversation}', [ConversationController::class, 'show'])->name('messages.show');
     Route::post('/messaggi/{conversation}', [ConversationController::class, 'store'])->name('messages.store');
 

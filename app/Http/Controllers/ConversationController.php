@@ -77,8 +77,6 @@ class ConversationController extends Controller
         $other = $conversation->otherParticipant($viewer);
         $messages = $this->conversations->messagesFor($conversation, $viewer);
 
-        $this->readTracker->markRead($conversation, $viewer, $messages->last());
-
         $canSend = $this->policy->canSend($viewer, $other);
 
         return view('messages.show', [
@@ -91,6 +89,20 @@ class ConversationController extends Controller
             'quotedActor' => $this->quotedActorFromRequest($request),
             'quotedEvent' => $this->quotedEventFromRequest($request),
         ]);
+    }
+
+    public function read(Request $request, Conversation $conversation): Response
+    {
+        $viewer = $request->user()->actor;
+        abort_unless($conversation->involves($viewer), 404);
+
+        $data = $request->validate(['message_id' => ['required', 'uuid']]);
+        $message = $conversation->messages()
+            ->where('actor_id', '!=', $viewer->id)
+            ->findOrFail($data['message_id']);
+        $this->readTracker->markRead($conversation, $viewer, $message);
+
+        return response()->noContent();
     }
 
     public function openLocal(Request $request, string $username): RedirectResponse
@@ -310,10 +322,6 @@ class ConversationController extends Controller
         $afterId = is_string($afterId) && $afterId !== '' ? $afterId : null;
 
         $messages = $this->conversations->messagesAfter($conversation, $viewer, $afterId);
-
-        if ($afterId === null || $messages->isNotEmpty()) {
-            $this->readTracker->markRead($conversation, $viewer, $messages->last());
-        }
 
         if ($messages->isNotEmpty()) {
             $last = $messages->last();

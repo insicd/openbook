@@ -75,9 +75,9 @@ class PushNotificationOutboxTest extends TestCase
         $this->actingAs($recipient)->getJson(route('notifications.feed'))->assertOk();
         $this->assertDatabaseCount('push_notifications', 0);
 
-        app(MessageComposer::class)->send($sender->actor, $recipient->actor, 'Secondo');
+        $second = app(MessageComposer::class)->send($sender->actor, $recipient->actor, 'Secondo');
         $this->assertDatabaseHas('push_notifications', ['notification_id' => $notification->id]);
-        $this->get(route('messages.show', $first->conversation_id))->assertOk();
+        $this->postJson(route('messages.read', $first->conversation_id), ['message_id' => $second->id])->assertNoContent();
         $this->getJson(route('notifications.feed'))->assertOk();
         $this->assertDatabaseCount('push_notifications', 0);
 

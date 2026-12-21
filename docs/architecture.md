@@ -341,10 +341,10 @@ list. Badges update while the tab is visible. Push notifications are available
 when enabled and permitted in the browser.
 
 **Messages** contains private conversations. New messages in the same
-conversation update its notification. Opening the conversation marks it read;
-reading general notifications keeps message read status separate. Threads use
-arrival order on the instance, while each message’s displayed date remains its
-original publication date.
+conversation update its notification. The chat confirms reading through
+the latest incoming message shown in the visible tab. Sending or fetching
+messages and reading general notifications leave the read position unchanged.
+Threads use local arrival order and display the original publication date.
 
 ## World, communities and events
 

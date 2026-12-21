@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ConversationReadTracker
 {
-    public function markRead(Conversation $conversation, Actor $viewer, ?Post $lastMessage = null): void
+    public function markRead(Conversation $conversation, Actor $viewer, Post $lastMessage): void
     {
         $userId = $viewer->user_id;
 
@@ -25,15 +25,14 @@ final class ConversationReadTracker
         }
 
         abort_unless($conversation->involves($viewer), 403);
-        abort_unless($lastMessage === null || $lastMessage->conversation_id === $conversation->id, 403);
+        abort_unless($lastMessage->conversation_id === $conversation->id, 403);
 
         DB::transaction(function () use ($conversation, $userId, $lastMessage): void {
+            // Serializza le conferme da schede diverse anche alla prima lettura.
+            Conversation::query()->lockForUpdate()->findOrFail($conversation->id, ['id']);
+
             $read = ConversationRead::query()
                 ->where('conversation_id', $conversation->id)->where('user_id', $userId)->first();
-
-            if ($read !== null && $lastMessage === null) {
-                return;
-            }
 
             if ($read?->last_read_message_id !== null
                 && ($read->last_read_at->timestamp > $lastMessage->created_at->timestamp
@@ -44,12 +43,8 @@ final class ConversationReadTracker
 
             DB::table('conversation_reads')->updateOrInsert(
                 ['conversation_id' => $conversation->id, 'user_id' => $userId],
-                ['last_read_at' => $lastMessage?->created_at, 'last_read_message_id' => $lastMessage?->id],
+                ['last_read_at' => $lastMessage->created_at, 'last_read_message_id' => $lastMessage->id],
             );
-
-            if ($lastMessage === null) {
-                return;
-            }
 
             $shownMessageIds = Post::query()->select('id')
                 ->where('conversation_id', $conversation->id)
