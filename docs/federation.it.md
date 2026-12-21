@@ -158,6 +158,11 @@ l’account ha abilitato la condivisione sul Fediverso.
 
 ## Condivisioni nei messaggi privati
 
+Una risposta privata indirizzata a un’altra persona va nella chat con
+il nuovo destinatario. Il destinatario esplicito ha la precedenza sulle
+menzioni nel testo e sul messaggio padre. Un aggiornamento non può
+spostare un messaggio esistente in un’altra conversazione o renderlo pubblico.
+
 Quando condividi un post, un profilo, un evento o un hashtag in chat,
 Openbook invia un riferimento in `attachment` insieme agli eventuali media.
 Il messaggio include un link leggibile anche se non aggiungi testo.
@@ -170,7 +175,9 @@ In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
 Un allegato esplicito di tipo `Hashtag`
 apre la pagina locale del tag. Openbook usa il nome senza interrogare il
 link remoto né seguire il tag. Un hashtag nel testo o nel solo campo `tag`
-non genera una scheda.
+non genera una scheda. Se il database locale trova un nome diverso,
+ad esempio `#café` per `#cafe`, Openbook conserva testo e link originali
+senza allegare l’altro hashtag.
 
 Openbook mostra al massimo una scheda per messaggio. Riferimenti coincidenti
 producono una sola scheda. Se sono discordanti, il testo e i link restano

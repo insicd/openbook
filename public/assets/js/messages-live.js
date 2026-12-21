@@ -178,6 +178,7 @@
 
             url.searchParams.delete('quote');
             url.searchParams.delete('share');
+            url.searchParams.delete('event');
             window.history.replaceState({}, '', url.pathname + url.search + url.hash);
         }
     }

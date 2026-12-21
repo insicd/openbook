@@ -152,6 +152,11 @@ after following available when the account has enabled Fediverse sharing.
 
 ## Sharing in private messages
 
+A private reply addressed to a different person goes to the conversation
+with that recipient. An explicit recipient takes precedence over mentions
+in the text and the parent message. An update cannot move an existing
+message to another conversation or make it public.
+
 When you share a post, profile, event or hashtag in a chat, Openbook sends
 one reference in `attachment` alongside any media. The message includes
 a readable link even when you add no text. Remote profile links point to
@@ -164,7 +169,9 @@ On receipt, Openbook recognises posts, profiles and events shared through
 An explicit `Hashtag` attachment opens
 the local tag page. Openbook uses the name without fetching the remote
 link or following the tag. A hashtag in the text or in `tag` alone does
-not create a card.
+not create a card. If the local database matches a different spelling
+such as `#café` for `#cafe`, Openbook keeps the original text and link
+without attaching the other hashtag.
 
 Openbook shows at most one card per message. Matching references produce
 one card. Conflicting references leave the original text and links intact.

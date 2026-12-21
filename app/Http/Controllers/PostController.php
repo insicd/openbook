@@ -176,11 +176,9 @@ class PostController extends Controller
         );
 
         if (! $wantsActivityPub && $post->isDirectMessage() && $viewer !== null) {
-            $post->loadMissing('conversation');
+            abort_unless($post->conversation?->involves($viewer), 404);
 
-            if ($post->conversation !== null && $post->conversation->involves($viewer)) {
-                return redirect()->route('messages.show', $post->conversation_id);
-            }
+            return redirect()->route('messages.show', $post->conversation_id);
         }
 
         if ($wantsActivityPub) {

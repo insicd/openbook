@@ -36,14 +36,13 @@ final class MessageShareResolver
             'quoted_actor_id' => [$this->people->resolveForShare($sender, $id), 'openbook.messages.errors.profile_unavailable'],
             'quoted_event_id' => [$this->events->resolveForShare($sender, $id, $recipient), 'openbook.messages.errors.event_unavailable'],
             'hashtag_name', 'quoted_hashtag_id' => [
-                Hashtag::query()->where($field === 'hashtag_name' ? 'name' : 'id', $id)->first(),
+                $field === 'hashtag_name' ? Hashtag::forMessageShare($id) : Hashtag::find($id),
                 'openbook.messages.errors.hashtag_unavailable',
             ],
             default => throw new \InvalidArgumentException('Unknown message share field.'),
         };
 
-        // An accent-insensitive database collation can match a different tag.
-        if ($share === null || ($field === 'hashtag_name' && $share->name !== $id)) {
+        if ($share === null) {
             throw ValidationException::withMessages([$field => __($error)]);
         }
 

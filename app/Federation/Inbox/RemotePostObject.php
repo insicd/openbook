@@ -3,6 +3,7 @@
 namespace App\Federation\Inbox;
 
 use App\Domain\Posts\PostLanguage;
+use App\Federation\Serialization\NoteSerializer;
 use App\Federation\Support\ActivityPubUri;
 use App\Federation\Support\JsonLdLanguage;
 
@@ -129,6 +130,42 @@ final class RemotePostObject
         return is_string($document['content'] ?? null) && $document['content'] !== ''
             ? JsonLdLanguage::defaultLanguage($document['@context'] ?? null)
             : null;
+    }
+
+    /** @return list<string> */
+    public static function audienceList(mixed $value): array
+    {
+        return array_values(array_filter((array) $value, static fn ($uri): bool => is_string($uri) && $uri !== ''));
+    }
+
+    public static function isPublicAudienceUri(string $uri): bool
+    {
+        return in_array($uri, [NoteSerializer::PUBLIC_STREAM, 'as:Public', 'Public'], true);
+    }
+
+    public static function isActorAddress(string $uri): bool
+    {
+        return ! self::isPublicAudienceUri($uri) && ! str_ends_with($uri, '/followers');
+    }
+
+    /**
+     * @param  array<string, mixed>  $note
+     * @return list<string>
+     */
+    public static function recipientUris(array $note, string $authorUri): array
+    {
+        $uris = [];
+        foreach (['to', 'cc'] as $field) {
+            foreach (self::audienceList($note[$field] ?? null) as $uri) {
+                if ($uri === $authorUri || ! self::isActorAddress($uri)) {
+                    continue;
+                }
+
+                $uris[] = $uri;
+            }
+        }
+
+        return array_values(array_unique($uris));
     }
 
     /**

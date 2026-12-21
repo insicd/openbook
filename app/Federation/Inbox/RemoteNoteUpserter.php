@@ -145,13 +145,24 @@ final class RemoteNoteUpserter
             && $post->remote_updated_at !== null
             && $remoteUpdatedAt !== null
             && $remoteUpdatedAt->lessThan($post->remote_updated_at)) {
-            return $pollDocument !== null || $requireNewerPublicRevision ? null : $post;
+            return $post->isDirectMessage() || $pollDocument !== null || $requireNewerPublicRevision ? null : $post;
         }
 
-        $visibility = null;
+        $visibility = $this->visibilityFromAudience($note);
+        if (! $wasNew && $post->isDirectMessage()) {
+            if ($post->actor_id !== $actor->id || $visibility !== Post::VISIBILITY_DIRECT) {
+                return null;
+            }
+
+            $recipient = $post->conversation?->localRecipientFor($actor);
+            $audience = RemotePostObject::recipientUris($note, $actor->uri);
+            if ($recipient === null || ($audience !== [] && ! in_array($recipient->uri, $audience, true))) {
+                return null;
+            }
+        }
+
         if ($requireNewerPublicRevision) {
             $previousRevision = $post->remote_updated_at ?? $post->published_at;
-            $visibility = $this->visibilityFromAudience($note);
             if ($wasNew || ! $post->isPublished() || $post->actor_id !== $actor->id
                 || ! in_array($post->visibility, [Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED], true)
                 || $visibility !== $post->visibility
@@ -179,13 +190,7 @@ final class RemoteNoteUpserter
 
         $sensitive = (bool) ($note['sensitive'] ?? false);
 
-        $visibility ??= $this->visibilityFromAudience($note);
-
-        if ($directMessageThreadParent !== null && $directMessageThreadParent->visibility === Post::VISIBILITY_DIRECT) {
-            $visibility = Post::VISIBILITY_DIRECT;
-        } elseif (RemotePostObject::isExplicitDirectMessage($note)) {
-            $visibility = Post::VISIBILITY_DIRECT;
-        } elseif ($directMessageThreadParent !== null && $directMessageThreadParent->conversation_id !== null) {
+        if ($directMessageThreadParent?->visibility === Post::VISIBILITY_DIRECT || $directMessageThreadParent?->conversation_id !== null) {
             $visibility = Post::VISIBILITY_DIRECT;
         }
 
@@ -231,16 +236,21 @@ final class RemoteNoteUpserter
 
         RemoteReactionCountSync::applyFromNote($post, $note);
 
-        if ($wasNew) {
-            $this->attachAudienceRecipients($post, $note, $actor);
-            $this->attachTags($post, $note, $notifyMentions);
-
-            if ($post->visibility === Post::VISIBILITY_DIRECT) {
-                $this->directMessageLinker->link($post, $actor, $note, $notifyDirectMessage, $directMessageThreadParent);
+        $direct = $post->visibility === Post::VISIBILITY_DIRECT;
+        if ($wasNew || ($direct && $post->conversation_id === null)) {
+            $audience = RemotePostObject::recipientUris($note, $actor->uri);
+            $recipient = $this->attachAudienceRecipients($post, $audience, $actor);
+            // Textual mentions are a fallback only for direct messages without an explicit audience.
+            if ($wasNew && (! $direct || $audience === [])) {
+                $this->attachTags($post, $note, $notifyMentions);
             }
-        } elseif ($post->visibility === Post::VISIBILITY_DIRECT && $post->conversation_id === null) {
-            $this->attachAudienceRecipients($post, $note, $actor);
-            $this->directMessageLinker->link($post, $actor, $note, false, $directMessageThreadParent);
+
+            if ($direct && $audience === []) {
+                $recipient = $post->mentions()->with('actor')->where('actor_id', '!=', $actor->id)->first()?->actor;
+            }
+            if ($direct && $recipient !== null) {
+                $this->directMessageLinker->link($post, $actor, $recipient, $wasNew && $notifyDirectMessage);
+            }
         }
 
         $this->syncHashtags($post, $note);
@@ -497,102 +507,29 @@ final class RemoteNoteUpserter
             return Post::VISIBILITY_DIRECT;
         }
 
-        $to = $this->audienceList($note['to'] ?? null);
-        $cc = $this->audienceList($note['cc'] ?? null);
+        $to = RemotePostObject::audienceList($note['to'] ?? null);
+        $cc = RemotePostObject::audienceList($note['cc'] ?? null);
 
-        if ($this->addressesPublic($to)) {
+        if (array_any($to, RemotePostObject::isPublicAudienceUri(...))) {
             return Post::VISIBILITY_PUBLIC;
         }
 
-        if ($this->addressesPublic($cc)) {
+        if (array_any($cc, RemotePostObject::isPublicAudienceUri(...))) {
             return Post::VISIBILITY_UNLISTED;
         }
 
-        if ($this->isDirectAudience($to, $cc)) {
-            return Post::VISIBILITY_DIRECT;
-        }
-
-        if ($to === [] && $cc === []) {
-            return Post::VISIBILITY_DIRECT;
-        }
-
-        return Post::VISIBILITY_FOLLOWERS;
-    }
-
-    /**
-     * Audience con soli destinatari specifici (stile DM Mastodon), senza Public
-     * ne' collection followers.
-     *
-     * @param  list<string>  $to
-     * @param  list<string>  $cc
-     */
-    private function isDirectAudience(array $to, array $cc): bool
-    {
-        $all = array_merge($to, $cc);
-
-        if ($all === []) {
-            return false;
-        }
-
-        foreach ($all as $address) {
-            if ($this->addressesPublic([$address]) || $this->isFollowersCollection($address) || $this->isGroupActorUri($address)) {
-                return false;
+        foreach (array_merge($to, $cc) as $address) {
+            if (str_ends_with($address, '/followers') || $this->isGroupActorUri($address)) {
+                return Post::VISIBILITY_FOLLOWERS;
             }
         }
 
-        return true;
+        return Post::VISIBILITY_DIRECT;
     }
 
     private function isGroupActorUri(string $address): bool
     {
         return Actor::query()->where('uri', $address)->where('type', Actor::TYPE_GROUP)->exists();
-    }
-
-    private function isFollowersCollection(string $address): bool
-    {
-        return str_ends_with($address, '/followers');
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function audienceList(mixed $value): array
-    {
-        if (is_string($value) && $value !== '') {
-            return [$value];
-        }
-
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $addresses = [];
-
-        foreach ($value as $item) {
-            if (is_string($item) && $item !== '') {
-                $addresses[] = $item;
-            }
-        }
-
-        return $addresses;
-    }
-
-    /**
-     * @param  list<string>  $addresses
-     */
-    private function addressesPublic(array $addresses): bool
-    {
-        foreach ($addresses as $address) {
-            if (in_array($address, [
-                NoteSerializer::PUBLIC_STREAM,
-                'as:Public',
-                'Public',
-            ], true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function syncHashtags(Post $post, array $note): void
@@ -661,43 +598,23 @@ final class RemoteNoteUpserter
     /**
      * Crea menzioni implicite dai campi to/cc (typical Mastodon DM addressing).
      *
-     * @param  array<string, mixed>  $note
+     * @param  list<string>  $audience
+     * @return Actor|null First known recipient in to/cc order.
      */
-    private function attachAudienceRecipients(Post $post, array $note, Actor $author): void
+    private function attachAudienceRecipients(Post $post, array $audience, Actor $author): ?Actor
     {
-        foreach ($this->audienceActorUris($note) as $uri) {
+        $recipient = null;
+        foreach ($audience as $uri) {
             $actor = Actor::query()->where('uri', $uri)->first();
 
             if ($actor === null || $actor->id === $author->id) {
                 continue;
             }
 
-            Mention::query()->firstOrCreate([
-                'mentionable_type' => $post->getMorphClass(),
-                'mentionable_id' => $post->id,
-                'actor_id' => $actor->id,
-            ]);
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $note
-     * @return list<string>
-     */
-    private function audienceActorUris(array $note): array
-    {
-        $uris = [];
-
-        foreach (['to', 'cc'] as $field) {
-            foreach ($this->audienceList($note[$field] ?? null) as $address) {
-                if ($this->addressesPublic([$address]) || $this->isFollowersCollection($address)) {
-                    continue;
-                }
-
-                $uris[] = $address;
-            }
+            $recipient ??= $actor;
+            $post->mentions()->firstOrCreate(['actor_id' => $actor->id]);
         }
 
-        return array_values(array_unique($uris));
+        return $recipient;
     }
 }

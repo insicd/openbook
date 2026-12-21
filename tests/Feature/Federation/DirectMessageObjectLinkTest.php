@@ -14,15 +14,18 @@ use App\Federation\Inbox\InboxActivityProcessor;
 use App\Federation\Inbox\InboxItem;
 use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Passport\Passport;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
+use Tests\Concerns\UsesPassportKeys;
 use Tests\TestCase;
 
 class DirectMessageObjectLinkTest extends TestCase
 {
-    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
+    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase, UsesPassportKeys;
 
     private User $recipient;
 
@@ -42,7 +45,7 @@ class DirectMessageObjectLinkTest extends TestCase
         return ['type' => 'Link', 'href' => $uri, 'mediaType' => 'application/activity+json'];
     }
 
-    private function receive(string $uri, array $overrides = [], string $type = 'Create'): Post
+    private function receive(string $uri, array $overrides = [], string $type = 'Create', string $expected = InboxItem::STATUS_PROCESSED): Post
     {
         $id = $overrides['id'] ?? $this->sender->uri.'/statuses/'.fake()->uuid();
         $note = array_replace([
@@ -52,7 +55,7 @@ class DirectMessageObjectLinkTest extends TestCase
             'tag' => [$this->link($uri)],
         ], $overrides);
         $activity = [
-            'id' => $id.'/'.strtolower($type), 'type' => $type, 'actor' => $this->sender->uri,
+            'id' => $id.'/'.fake()->uuid(), 'type' => $type, 'actor' => $this->sender->uri,
             'to' => $note['to'], 'object' => $note,
         ];
         $item = InboxItem::create([
@@ -60,9 +63,82 @@ class DirectMessageObjectLinkTest extends TestCase
             'actor_uri' => $this->sender->uri, 'payload' => json_encode($activity, JSON_THROW_ON_ERROR),
             'signature_valid' => true, 'status' => InboxItem::STATUS_PENDING, 'received_at' => now(),
         ]);
-        $this->assertSame(InboxItem::STATUS_PROCESSED, app(InboxActivityProcessor::class)->process($item));
+        $this->assertSame($expected, app(InboxActivityProcessor::class)->process($item));
 
         return Post::where('uri', $id)->sole();
+    }
+
+    public function test_reply_to_a_different_recipient_is_private_to_the_new_pair(): void
+    {
+        $original = $this->recipient;
+        $first = $this->receive('', ['content' => '<p>First</p>', 'tag' => []]);
+        $this->recipient = $this->createFullAccount('second');
+        $reply = $this->receive('', [
+            'inReplyTo' => $first->uri, 'content' => '<p>Second only</p>',
+            'tag' => [['type' => 'Mention', 'href' => $original->actor->uri]],
+        ]);
+
+        $this->assertNotSame($first->conversation_id, $reply->conversation_id);
+        $this->assertSame($first->id, Notification::where('recipient_id', $original->id)->sole()->notifiable_id);
+        $this->assertSame($reply->id, Notification::where('recipient_id', $this->recipient->id)->sole()->notifiable_id);
+        $this->assertSame([$this->recipient->actor->id], $reply->mentions->pluck('actor_id')->all());
+        // Older imports may still have a mention for someone outside the conversation.
+        $reply->mentions()->create(['actor_id' => $original->actor->id]);
+        $this->actingAs($original)->get(route('posts.show', $reply))->assertNotFound();
+        $this->configurePassportKeys();
+        $this->withToken('test-token');
+        Passport::actingAs($original, ['api'], 'rest');
+        $this->getJson('/rest/v1/conversations/'.$first->conversation_id.'/messages')->assertOk()
+            ->assertJsonCount(1)->assertDontSee('Second only');
+        $this->getJson('/rest/v1/conversations/'.$reply->conversation_id)->assertNotFound();
+        Passport::actingAs($this->recipient, ['api'], 'rest');
+        $this->getJson('/rest/v1/conversations/'.$reply->conversation_id.'/messages')->assertOk()
+            ->assertJsonCount(1)->assertJsonPath('0.messageContent', 'Second only');
+    }
+
+    public function test_an_update_cannot_retarget_an_existing_message(): void
+    {
+        $message = $this->receive('', ['tag' => [], 'content' => '<p>Original</p>']);
+        $this->recipient = $this->createFullAccount('second');
+        $unchanged = $this->receive('', [
+            'id' => $message->uri, 'content' => '<p>Other recipient</p>', 'tag' => [],
+        ], 'Update', InboxItem::STATUS_IGNORED);
+
+        $this->assertSame('Original', $unchanged->body);
+        $this->assertSame($message->conversation_id, $unchanged->conversation_id);
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_an_update_cannot_make_a_private_message_public(): void
+    {
+        $message = $this->receive('', ['tag' => [], 'content' => '<p>Private</p>']);
+        $unchanged = $this->receive('', [
+            'id' => $message->uri, 'content' => '<p>Updated</p>', 'tag' => [],
+            'to' => [NoteSerializer::PUBLIC_STREAM], 'cc' => [$this->recipient->actor->uri],
+        ], 'Update', InboxItem::STATUS_IGNORED);
+
+        $this->assertSame('Private', $unchanged->body);
+        $this->assertTrue($unchanged->isDirectMessage());
+        $this->get(route('posts.show', $message))->assertNotFound();
+    }
+
+    public function test_only_accepted_revisions_replace_an_attachment_even_within_one_second(): void
+    {
+        $this->freezeSecond();
+        $base = ['content' => '<p>Same text</p>', 'tag' => []];
+        $first = $this->receive('', $base);
+        $base['id'] = $first->uri;
+        $tag = fn (string $name) => ['type' => 'Hashtag', 'name' => '#'.$name, 'href' => 'https://other.example/tag/'.$name];
+        foreach (['uno', 'due'] as $name) {
+            $updated = $this->receive('', $base + ['updated' => now()->toAtomString(), 'attachment' => $tag($name)], 'Update');
+            $this->assertSame($name, $updated->quotedHashtag->name);
+        }
+        $stale = $this->receive('', $base + ['updated' => now()->subMinute()->toAtomString(), 'attachment' => $tag('old')],
+            'Update', InboxItem::STATUS_IGNORED);
+        $this->assertSame('due', $stale->quotedHashtag->name);
+        $this->assertDatabaseMissing('hashtags', ['name' => 'old']);
+        $this->assertNull($this->receive('', $base, 'Update')->quoted_hashtag_id);
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     public function test_each_share_round_trips_with_and_without_message_text(): void
@@ -154,6 +230,26 @@ class DirectMessageObjectLinkTest extends TestCase
         $this->assertSame('Correzione', $updated->body);
         $this->assertNull($updated->quoted_hashtag_id);
         $this->assertNotNull(Notification::sole()->read_at);
+    }
+
+    public function test_accent_insensitive_lookup_does_not_replace_a_hashtag_with_another_one(): void
+    {
+        Hashtag::create(['name' => 'café']);
+        // Simulate the default MySQL collation for this lookup on the SQLite test connection.
+        DB::connection()->getPdo()->sqliteCreateCollation('accent_insensitive',
+            fn ($a, $b) => strcmp(str_replace('é', 'e', $a), str_replace('é', 'e', $b)));
+        DB::statement('CREATE TEMP VIEW hashtags AS SELECT id, name COLLATE accent_insensitive AS name FROM main.hashtags');
+        try {
+            $uri = 'https://other.example/tag/cafe';
+            $message = $this->receive($uri, [
+                'tag' => [], 'attachment' => ['type' => 'Hashtag', 'name' => '#cafe', 'href' => $uri],
+            ]);
+            $this->assertNull($message->quoted_hashtag_id);
+            $this->assertStringContainsString($uri, $message->body);
+            $this->assertSame(Notification::TYPE_DIRECT_MESSAGE, Notification::sole()->type);
+        } finally {
+            DB::statement('DROP VIEW temp.hashtags');
+        }
     }
 
     public function test_only_valid_explicit_hashtag_attachments_create_shares(): void

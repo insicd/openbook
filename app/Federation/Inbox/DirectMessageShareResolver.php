@@ -67,7 +67,7 @@ final class DirectMessageShareResolver
         }
 
         if ($link->hashtag !== null) {
-            return Hashtag::query()->firstOrCreate(['name' => $link->hashtag]);
+            return Hashtag::forMessageShare($link->hashtag, create: true);
         }
 
         $target = $this->resolve($uri, $recipient);

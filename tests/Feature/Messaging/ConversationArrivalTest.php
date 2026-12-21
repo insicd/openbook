@@ -182,14 +182,13 @@ class ConversationArrivalTest extends TestCase
         Queue::fake();
         $viewer = $this->createFullAccount('viewer');
         $remote = $this->createRemoteActor('sender');
-        $note = ['to' => [$viewer->actor->uri], 'cc' => []];
         $first = Post::query()->create(['actor_id' => $remote->id, 'body' => 'Primo remoto', 'visibility' => 'direct', 'status' => 'published', 'published_at' => now()->subMinutes(5)]);
-        app(DirectMessageLinker::class)->link($first, $remote, $note, true);
+        app(DirectMessageLinker::class)->link($first, $remote, $viewer->actor, true);
         $this->actingAs($viewer);
         $this->confirmRead($first);
         $this->travel(1)->minute();
         $delayed = Post::query()->create(['actor_id' => $remote->id, 'body' => 'Remoto importato in ritardo', 'visibility' => 'direct', 'status' => 'published', 'published_at' => now()->subMinutes(2)]);
-        app(DirectMessageLinker::class)->link($delayed, $remote, $note, true);
+        app(DirectMessageLinker::class)->link($delayed, $remote, $viewer->actor, true);
         $this->get(route('messages.index'))->assertOk()->assertViewHas('unreadFlags', fn ($flags) => $flags[$first->conversation_id]);
         $feed = $this->getJson(route('messages.feed', $first->conversation_id).'?after='.$first->id);
         $feed->assertOk()->assertJsonCount(1, 'messages')

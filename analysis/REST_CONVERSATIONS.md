@@ -315,6 +315,12 @@ La resa sulle altre piattaforme resta da verificare.
 
 ### Ingresso
 
+- `inReplyTo` preserva la natura privata della risposta. La chat dipende
+  dalla coppia mittente e destinatario corrente. Con destinatari espliciti
+  in `to` o `cc`, una menzione testuale non conferisce accesso.
+- Sincronizzare gli allegati a ogni revisione accettata, anche a parità di
+  testo e secondo di arrivo. Ignorare le revisioni precedenti e quelle
+  che cambiano il destinatario o rendono pubblico un messaggio privato.
 - Cercare in `attachment` i `Link` con tipo multimediale ActivityPub già
   riconosciuto da `ObjectLink`. Riusare
   [DirectMessageShareResolver](../app/Federation/Inbox/DirectMessageShareResolver.php)
@@ -322,6 +328,8 @@ La resa sulle altre piattaforme resta da verificare.
   Lasciare gli allegati multimediali al flusso esistente.
 - Per un allegato `Hashtag` risolvere o creare il tag locale in base a
   `name`, senza interrogare `href`. Un nome non valido non crea un tag.
+  Se la collation restituisce un nome diverso dal tag normalizzato,
+  conservare il link senza associare il tag errato.
   Un hashtag nel solo testo o in `tag` non costituisce una condivisione.
 - Continuare a leggere i `Link` FEP-e232 in `tag` anche quando il messaggio
   contiene altri allegati. Se i due formati indicano la stessa risorsa,

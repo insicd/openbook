@@ -10,7 +10,8 @@ const {chromium} = require('playwright');
         page.setDefaultTimeout(4000);
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route('https://openbook.test/', route => route.fulfill({contentType: 'text/html', body: `
+        const chatUrl = 'https://openbook.test/?event=example&keep=1';
+        await page.route(chatUrl, route => route.fulfill({contentType: 'text/html', body: `
             <meta name="csrf-token" content="test">
             <style>article { height: 100px }</style>
             <div id="ob-message-thread" style="height: 100px; overflow: auto"
@@ -19,9 +20,11 @@ const {chromium} = require('playwright');
                 <article class="ob-message-bubble--theirs" data-message-id="1"></article>
                 <article class="ob-message-bubble--theirs" data-message-id="2"></article>
             </div>
-            <form id="ob-message-composer" data-ajax="1" action="/send"><textarea id="message-body"></textarea></form>
+            <form id="ob-message-composer" data-ajax="1" action="/send">
+                <input type="hidden" name="quoted_event_id" value="example" data-message-quoted-id>
+                <textarea id="message-body"></textarea></form>
         `}));
-        await page.goto('https://openbook.test/');
+        await page.goto(chatUrl);
         await page.evaluate(() => {
             window.read = [];
             window.feeds = [];
@@ -59,6 +62,8 @@ const {chromium} = require('playwright');
         await page.evaluate(() => document.querySelector('form').requestSubmit());
         await page.waitForSelector('[data-message-id="4"]', {state: 'attached'});
         await frame();
+        assert.equal(page.url(), 'https://openbook.test/?keep=1');
+        assert.equal(await page.locator('[name="quoted_event_id"]').count(), 0);
         assert.deepEqual(await page.evaluate(() => feeds), ['2', '2']);
         assert.deepEqual(await page.evaluate(() => read), ['2']);
         await thread.evaluate(el => { el.scrollTop = 200; });

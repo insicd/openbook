@@ -32,7 +32,6 @@ use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Polls\LocalPollVoteIngester;
 use App\Federation\Resolution\ObjectResolver;
 use App\Federation\Serialization\ActivitySerializer;
-use App\Federation\Serialization\NoteSerializer;
 use App\Federation\Support\ActivityPubBoolean;
 use App\Federation\Support\ActivityPubTimestamp;
 use App\Federation\Support\ActivityPubUri;
@@ -1181,7 +1180,7 @@ final class InboxActivityProcessor
         $postSource = is_string($object) ? null : $source;
 
         $note = $this->mergeActivityAudience($activity, $note);
-        $note = $this->applyPersonalInboxTargetAudience($note, $inboxTarget);
+        $note = $this->applyPersonalInboxTargetAudience($note, $inboxTarget, $actor);
         $note = $this->preserveDirectMessageMetadata($activity, $note);
         $note = $this->ensureNoteContent($activity, $note);
 
@@ -1308,9 +1307,8 @@ final class InboxActivityProcessor
                     return InboxItem::STATUS_IGNORED;
                 }
 
-                if ($post->wasRecentlyCreated || $post->wasChanged()) {
-                    $this->messageShares->sync($post, $author, $links, RemotePostObject::quoteUri($note));
-                }
+                // An accepted revision can change only the attachment, leaving all post fields unchanged.
+                $this->messageShares->sync($post, $author, $links, RemotePostObject::quoteUri($note));
                 if ($post->wasRecentlyCreated) {
                     $this->messageLinker->notifyRecipient($post, $author);
                 }
@@ -1420,7 +1418,7 @@ final class InboxActivityProcessor
     }
 
     /**
-     * Post padre del thread chat da cui ereditare {@see Post::$conversation_id}.
+     * Il padre determina la visibilità privata della risposta, non i partecipanti.
      *
      * @param  array<string, mixed>  $note
      */
@@ -1737,13 +1735,13 @@ final class InboxActivityProcessor
      * @param  array<string, mixed>  $note
      * @return array<string, mixed>
      */
-    private function applyPersonalInboxTargetAudience(array $note, ?Actor $inboxTarget): array
+    private function applyPersonalInboxTargetAudience(array $note, ?Actor $inboxTarget, Actor $sender): array
     {
         if (! $this->isPersonalInboxDirectDelivery($note, $inboxTarget)) {
             return $note;
         }
 
-        if ($this->noteAddressesActor($note, $inboxTarget)) {
+        if (RemotePostObject::recipientUris($note, $sender->uri) !== []) {
             return $note;
         }
 
@@ -1764,62 +1762,15 @@ final class InboxActivityProcessor
     /**
      * @param  array<string, mixed>  $note
      */
-    private function noteAddressesActor(array $note, Actor $actor): bool
-    {
-        foreach (['to', 'cc'] as $field) {
-            $value = $note[$field] ?? null;
-
-            if (is_string($value) && $value === $actor->uri) {
-                return true;
-            }
-
-            if (! is_array($value)) {
-                continue;
-            }
-
-            foreach ($value as $item) {
-                if (is_string($item) && $item === $actor->uri) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param  array<string, mixed>  $note
-     */
     private function addressesPublicAudience(array $note): bool
     {
         foreach (['to', 'cc'] as $field) {
-            $value = $note[$field] ?? null;
-
-            if (is_string($value) && $this->isPublicAudienceUri($value)) {
+            if (array_any(RemotePostObject::audienceList($note[$field] ?? null), RemotePostObject::isPublicAudienceUri(...))) {
                 return true;
-            }
-
-            if (! is_array($value)) {
-                continue;
-            }
-
-            foreach ($value as $item) {
-                if (is_string($item) && $this->isPublicAudienceUri($item)) {
-                    return true;
-                }
             }
         }
 
         return false;
-    }
-
-    private function isPublicAudienceUri(string $uri): bool
-    {
-        return in_array($uri, [
-            NoteSerializer::PUBLIC_STREAM,
-            'as:Public',
-            'Public',
-        ], true);
     }
 
     /**
@@ -1829,26 +1780,11 @@ final class InboxActivityProcessor
      */
     private function addressesOnlyLocalGroups(array $note): bool
     {
-        $uris = [];
-
-        foreach (['to', 'cc', 'audience'] as $field) {
-            $value = $note[$field] ?? null;
-
-            if (is_string($value) && $value !== '') {
-                $uris[] = $value;
-            } elseif (is_array($value)) {
-                foreach ($value as $item) {
-                    if (is_string($item) && $item !== '') {
-                        $uris[] = $item;
-                    }
-                }
-            }
-        }
-
-        $uris = array_values(array_unique(array_filter(
-            $uris,
-            fn (string $uri): bool => ! $this->isPublicAudienceUri($uri) && ! str_ends_with($uri, '/followers'),
-        )));
+        $uris = array_unique(array_filter(array_merge(
+            RemotePostObject::audienceList($note['to'] ?? null),
+            RemotePostObject::audienceList($note['cc'] ?? null),
+            RemotePostObject::audienceList($note['audience'] ?? null),
+        ), RemotePostObject::isActorAddress(...)));
 
         if ($uris === []) {
             return false;
@@ -1869,20 +1805,8 @@ final class InboxActivityProcessor
     private function addressesLocalActor(array $note): bool
     {
         foreach (['to', 'cc'] as $field) {
-            $value = $note[$field] ?? null;
-
-            if (is_string($value) && $value !== '' && $this->isLocalActorUri($value)) {
+            if (array_any(RemotePostObject::audienceList($note[$field] ?? null), $this->isLocalActorUri(...))) {
                 return true;
-            }
-
-            if (! is_array($value)) {
-                continue;
-            }
-
-            foreach ($value as $item) {
-                if (is_string($item) && $item !== '' && $this->isLocalActorUri($item)) {
-                    return true;
-                }
             }
         }
 
@@ -1891,15 +1815,7 @@ final class InboxActivityProcessor
 
     private function isLocalActorUri(string $uri): bool
     {
-        if (in_array($uri, [
-            NoteSerializer::PUBLIC_STREAM,
-            'as:Public',
-            'Public',
-        ], true)) {
-            return false;
-        }
-
-        if (str_ends_with($uri, '/followers')) {
+        if (! RemotePostObject::isActorAddress($uri)) {
             return false;
         }
 

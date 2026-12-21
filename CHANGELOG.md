@@ -109,6 +109,15 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- Una risposta privata federata indirizzata a un’altra persona va nella
+  chat con il nuovo destinatario. Una menzione nel testo non dà accesso
+  alla chat o al messaggio tramite il suo link. Un aggiornamento remoto
+  non può rendere pubblico un messaggio privato.
+- La chat applica anche gli aggiornamenti del solo allegato ricevuti
+  nello stesso secondo. Se il database confonde due hashtag con accenti
+  diversi, viene conservato il link originale senza mostrare il tag errato.
+- Dopo l’invio di un evento in chat, ricaricare la pagina non ripropone
+  l’evento nel modulo di invio.
 - La chat segna i messaggi come letti quando compaiono nella scheda visibile.
   Inviare un messaggio o caricare la conversazione in background lascia
   invariati i messaggi non letti e le relative notifiche.
