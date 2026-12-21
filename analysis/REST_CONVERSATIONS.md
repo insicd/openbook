@@ -252,9 +252,9 @@ mostra solo un sottoinsieme delle notifiche.
 - Leggere la notifica lascia invariata la posizione di lettura della chat.
 - Avanzare la lettura nella chat chiude le notifiche dei due tipi associate
   ai messaggi coperti dalla conferma. Quelle successive rimangono da leggere.
-- Oggi `forDirectConversation` serve sia all’accorpamento sia alla lettura.
-  Ampliare solo la selezione per la lettura. Includere `contentShared`
-  nell’accorpamento farebbe sovrascrivere una condivisione dal testo successivo.
+- `forDirectConversation` accorpa solo le notifiche di testo.
+  `forMessages` seleziona per la lettura entrambi i tipi limitandosi
+  ai messaggi coperti dalla conferma del destinatario.
 
 La Web Push può segnalare l’arrivo senza includere il contenuto privato.
 Recuperare i dettagli via REST autenticata. Le push native restano fuori ambito.
@@ -330,9 +330,9 @@ In ingresso, [RemoteNoteUpserter](../app/Federation/Inbox/RemoteNoteUpserter.php
 associa il messaggio alla chat tramite `DirectMessageLinker` prima che
 [InboxActivityProcessor](../app/Federation/Inbox/InboxActivityProcessor.php)
 risolva la condivisione. Solo a quel punto viene creata la notifica.
-Scegliere una sola volta il tipo dopo la risoluzione, con la stessa regola
-dell’invio locale. Creare subito una `directMessage` e poi convertirla
-potrebbe aver già sovrascritto la notifica di un testo precedente.
+[NotificationCreator](../app/Application/Services/NotificationCreator.php)
+sceglie il tipo una sola volta, con la stessa regola dell’invio locale.
+Una condivisione riconosciuta lascia intatta la notifica del testo precedente.
 
 ## 8. Piano di implementazione
 

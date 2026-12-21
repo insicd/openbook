@@ -55,8 +55,8 @@ final class ConversationReadTracker
                         });
                 });
 
-            Notification::query()->forDirectConversation($userId, $conversation->id)
-                ->whereNull('read_at')->whereIn('notifiable_id', $shownMessageIds)
+            Notification::query()->forMessages($userId, $shownMessageIds)
+                ->whereNull('read_at')
                 ->update(['read_at' => now()]);
 
             // Il badge chat cambia anche quando la notifica generale era già letta.

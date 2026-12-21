@@ -3,7 +3,6 @@
 namespace App\Application\Services;
 
 use App\Domain\Messaging\Conversation;
-use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
@@ -64,7 +63,7 @@ final class DirectMessageLinker
 
         $other = $post->conversation?->localRecipientFor($author);
         if ($other !== null) {
-            $this->notificationCreator->notify($other, Notification::TYPE_DIRECT_MESSAGE, $author, $post);
+            $this->notificationCreator->notifyMessage($other, $author, $post);
         }
     }
 

@@ -346,9 +346,13 @@ La campanella apre le notifiche recenti; la pagina Notifiche contiene l’elenco
 completo. I badge si aggiornano mentre la scheda è visibile. Le notifiche push
 sono disponibili quando abilitate e autorizzate nel browser.
 
-La sezione **Messaggi** raccoglie le conversazioni private. Nuovi messaggi nella
-stessa conversazione aggiornano la relativa notifica. La chat conferma la lettura
-fino all’ultimo messaggio ricevuto apparso nella scheda visibile. Inviare,
+La sezione **Messaggi** raccoglie le conversazioni private. I messaggi di
+testo aggiornano una sola notifica per conversazione. Ogni condivisione
+riconosciuta ha una notifica distinta, anche se accompagnata da testo o se
+lo stesso contenuto viene inviato più volte. La notifica apre la chat.
+
+La chat segna come lette le notifiche fino all’ultimo messaggio ricevuto
+apparso nella scheda visibile. Le successive restano da leggere. Inviare,
 scaricare messaggi o leggere le notifiche generali lascia invariata la
 posizione di lettura. Il thread segue l’ordine di arrivo sull’istanza,
 mentre la data mostrata sul messaggio resta quella della pubblicazione originale.

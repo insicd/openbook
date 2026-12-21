@@ -8,6 +8,7 @@ use App\Domain\Accounts\User;
 use App\Domain\Notifications\Notification;
 use App\Domain\Notifications\PushNotification;
 use App\Domain\Notifications\PushSubscription;
+use App\Domain\Posts\Hashtag;
 use App\Infrastructure\Push\BrowserPushGateway;
 use App\Infrastructure\Push\PushDeliveryStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,6 +63,32 @@ class PushNotificationOutboxTest extends TestCase
         app(MessageComposer::class)->send($sender->actor, $recipient->actor, 'Dopo la consegna');
         $this->assertDatabaseCount('push_notifications', 1);
         $this->assertDatabaseHas('push_notifications', ['notification_id' => $notification->id]);
+    }
+
+    public function test_shared_content_pushes_are_distinct_and_omit_private_details(): void
+    {
+        Queue::fake();
+        config(['openbook.push.grace_period_seconds' => 0]);
+        $sender = $this->createFullAccount('sender');
+        $recipient = $this->createFullAccount('recipient');
+        $this->subscribe($recipient);
+        $tag = Hashtag::create(['name' => 'tagprivato']);
+        for ($i = 0; $i < 2; $i++) {
+            app(MessageComposer::class)->send($sender->actor, $recipient->actor, 'Testo riservato', shareIds: ['quoted_hashtag_id' => $tag->id]);
+        }
+        $this->assertDatabaseCount('push_notifications', 2);
+        $this->mock(BrowserPushGateway::class)->shouldReceive('send')->twice()
+            ->withArgs(function ($subscription, $payload) use ($tag) {
+                $json = json_encode($payload, JSON_THROW_ON_ERROR);
+                foreach ([$tag->name, $tag->id, 'Testo riservato'] as $private) {
+                    $this->assertStringNotContainsString($private, $json);
+                }
+
+                return true;
+            })->andReturn(PushDeliveryStatus::Delivered);
+        $this->travel(1)->second();
+        $this->artisan('openbook:deliver-push')->assertSuccessful();
+        $this->assertDatabaseCount('push_notifications', 0);
     }
 
     public function test_reused_direct_message_notifications_requeue_after_browser_consumption_and_reading(): void

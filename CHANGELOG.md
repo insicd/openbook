@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Ogni condivisione ricevuta in chat ha una notifica distinta, anche quando
+  è accompagnata da testo. I messaggi di solo testo continuano a usare
+  una notifica per conversazione. La chat segna come lette solo le notifiche
+  fino all’ultimo messaggio visualizzato.
 - **Condivisioni nei messaggi privati federati**. Openbook invia e riceve
   post, profili, eventi e hashtag tramite `attachment`, mantenendo un link
   leggibile anche senza testo. I link ai profili remoti puntano al server

@@ -6,8 +6,10 @@ use App\Application\Services\ConversationReadTracker;
 use App\Application\Services\ConversationResolver;
 use App\Application\Services\InstanceRelayActor;
 use App\Application\Services\MessageComposer;
+use App\Application\Services\NotificationInbox;
 use App\Domain\Messaging\Conversation;
 use App\Domain\Notifications\Notification;
+use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Exceptions\EmailVerificationRequired;
 use App\Federation\Actors\Actor;
@@ -58,6 +60,46 @@ class ConversationTest extends TestCase
             'type' => Notification::TYPE_DIRECT_MESSAGE,
             'notifiable_id' => $post->id,
         ]);
+    }
+
+    public function test_each_share_keeps_its_notification_and_partial_reads_only_cover_shown_messages(): void
+    {
+        Queue::fake();
+        $alice = $this->createFullAccount('alice')->actor;
+        $bob = $this->createFullAccount('bob');
+        $share = ['quoted_hashtag_id' => Hashtag::create(['name' => 'fotografia'])->id];
+        $composer = app(MessageComposer::class);
+        $composer->send($alice, $bob->actor, 'Ciao');
+        $first = $composer->send($alice, $bob->actor, '', shareIds: $share);
+        $second = $composer->send($alice, $bob->actor, 'Guarda', shareIds: $share);
+        $last = $composer->send($alice, $bob->actor, 'A presto');
+
+        $notifications = Notification::where('recipient_id', $bob->id)->get()->keyBy('notifiable_id');
+        $this->assertDatabaseCount('notifications', 3);
+        $this->assertSame(Notification::TYPE_DIRECT_MESSAGE, $notifications[$last->id]->type);
+        foreach ([$first, $second] as $message) {
+            $notification = $notifications[$message->id];
+            $this->assertSame(Notification::TYPE_CONTENT_SHARED, $notification->type);
+            $this->assertSame($alice->id, $notification->actor_id);
+            $this->assertSame(route('messages.show', $message->conversation_id), $notification->targetUrl());
+            $this->assertStringNotContainsString('fotografia', $notification->message());
+        }
+
+        $this->actingAs($bob)->getJson(route('notifications.feed'))->assertOk()
+            ->assertDontSee('fotografia')->assertDontSee('Guarda');
+        $tracker = app(ConversationReadTracker::class);
+        $tracker->markRead($first->conversation, $bob->actor, $first);
+        $this->assertTrue($notifications[$first->id]->refresh()->isRead());
+        $this->assertFalse($notifications[$second->id]->refresh()->isRead());
+        $this->assertFalse($notifications[$last->id]->refresh()->isRead());
+
+        app(NotificationInbox::class)->markRead($bob, $notifications[$second->id]->id);
+        $this->assertTrue($notifications[$second->id]->refresh()->isRead());
+        $this->assertDatabaseHas('conversation_reads', ['user_id' => $bob->id, 'last_read_message_id' => $first->id]);
+        $this->assertFalse($notifications[$last->id]->refresh()->isRead());
+
+        $tracker->markRead($last->conversation, $bob->actor, $last);
+        $this->assertSame(0, app(NotificationInbox::class)->unreadCount($bob));
     }
 
     public function test_message_notifications_are_reused_per_conversation_after_reading(): void

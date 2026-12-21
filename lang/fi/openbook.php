@@ -624,6 +624,7 @@ return [
             'community_join' => ':name liittyi yhteisöön :community.',
             'community_join_request' => ':name pyysi saada liittyä yhteisöön :community.',
             'direct_message' => ':name lähetti sinulle yksityisviestin.',
+            'content_shared' => ':name jakoi kanssasi sisältöä yksityisesti.',
             'event_join_accepted' => ':name hyväksyi osallistumisesi tapahtumaan.',
             'event_join_rejected' => ':name hylkäsi osallistumisesi tapahtumaan.',
             'event_join_request' => ':name pyysi saada osallistua tapahtumaasi.',

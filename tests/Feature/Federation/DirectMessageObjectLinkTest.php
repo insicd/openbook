@@ -98,6 +98,9 @@ class DirectMessageObjectLinkTest extends TestCase
                 ]);
                 $this->assertSame($id, $received->$field, $field);
                 $this->assertSame($body, $received->body);
+                $notification = Notification::where('notifiable_id', $received->id)->sole();
+                $this->assertSame(Notification::TYPE_CONTENT_SHARED, $notification->type);
+                $this->assertSame($this->sender->id, $notification->actor_id);
             }
         }
         Http::assertNothingSent();
@@ -118,7 +121,7 @@ class DirectMessageObjectLinkTest extends TestCase
         $this->assertSame('Guarda', $message->body);
         $this->assertSame('fotografia', $message->quotedHashtag->name);
         $notification = Notification::sole();
-        $this->assertSame(Notification::TYPE_DIRECT_MESSAGE, $notification->type);
+        $this->assertSame(Notification::TYPE_CONTENT_SHARED, $notification->type);
         $notification->forceFill(['read_at' => now()])->save();
 
         $this->assertSame(InboxItem::STATUS_PROCESSED, app(InboxActivityProcessor::class)->process(InboxItem::sole()));
@@ -305,6 +308,7 @@ class DirectMessageObjectLinkTest extends TestCase
             $this->assertNull($message->quoted_event_id);
             $this->assertStringContainsString($uri, $message->body);
         }
+        $this->assertSame(Notification::TYPE_DIRECT_MESSAGE, Notification::sole()->type);
         $this->assertDatabaseCount('events', 0);
         Http::assertSentCount(2);
     }

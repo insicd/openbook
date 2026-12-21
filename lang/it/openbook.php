@@ -648,6 +648,7 @@ return [
             'community_join' => ':name si è iscritto a :community.',
             'community_join_request' => ':name ha richiesto di iscriversi a :community.',
             'direct_message' => ':name ti ha inviato un messaggio privato.',
+            'content_shared' => ':name ti ha inviato un contenuto in privato.',
             'event_join_accepted' => ':name ha accettato la tua partecipazione all’evento.',
             'event_join_rejected' => ':name ha rifiutato la tua partecipazione all’evento.',
             'event_join_request' => ':name ha chiesto di partecipare al tuo evento.',

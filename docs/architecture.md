@@ -340,9 +340,13 @@ The bell opens recent notifications; the Notifications page contains the full
 list. Badges update while the tab is visible. Push notifications are available
 when enabled and permitted in the browser.
 
-**Messages** contains private conversations. New messages in the same
-conversation update its notification. The chat confirms reading through
-the latest incoming message shown in the visible tab. Sending or fetching
+**Messages** contains private conversations. Text messages update a single
+notification per conversation. Each recognised share gets its own notification,
+even when it includes text or someone shares the same item again.
+The notification opens the conversation.
+
+The chat marks notifications as read through the latest incoming message
+shown in the visible tab. Later notifications stay unread. Sending or fetching
 messages and reading general notifications leave the read position unchanged.
 Threads use local arrival order and display the original publication date.
 

@@ -648,6 +648,7 @@ return [
             'community_join' => ':name joined :community.',
             'community_join_request' => ':name requested to join :community.',
             'direct_message' => ':name sent you a private message.',
+            'content_shared' => ':name shared something with you privately.',
             'event_join_accepted' => ':name accepted your event participation.',
             'event_join_rejected' => ':name declined your event participation.',
             'event_join_request' => ':name requested to attend your event.',

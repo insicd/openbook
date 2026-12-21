@@ -3,7 +3,6 @@
 namespace App\Application\Services;
 
 use App\Domain\Messaging\Conversation;
-use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
@@ -76,14 +75,7 @@ final class MessageComposer
 
             $this->conversations->touch($conversation, $post->created_at);
 
-            if ($recipient->isLocal() && $recipient->isPerson()) {
-                $this->notificationCreator->notify(
-                    $recipient,
-                    Notification::TYPE_DIRECT_MESSAGE,
-                    $sender,
-                    $post,
-                );
-            }
+            $this->notificationCreator->notifyMessage($recipient, $sender, $post);
 
             return $post;
         });
