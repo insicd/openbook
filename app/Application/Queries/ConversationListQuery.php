@@ -20,6 +20,40 @@ final class ConversationListQuery
 
     public function __construct(private readonly CollectionPagination $pagination) {}
 
+    public function page(Actor $viewer, ?string $after, int $limit): ?CollectionPage
+    {
+        $query = $this->activeConversations($viewer)->orderByDesc('id');
+
+        return $this->pagination->conversations($query, $after, $limit);
+    }
+
+    /** @return Collection<string, Post> Latest available messages keyed by conversation ID. */
+    public function previews(Actor $viewer, array $conversationIds): Collection
+    {
+        if ($conversationIds === []) {
+            return collect();
+        }
+
+        // The leading column lets MySQL scan the arrival index backwards without sorting each thread.
+        $latest = $this->publishedMessages()->select('id')->whereColumn('conversation_id', 'conversations.id')
+            ->orderByDesc('conversation_id')->orderByDesc('created_at')->orderByDesc('id')->limit(1);
+
+        $ids = $this->participantConversations($viewer)->whereKey($conversationIds)
+            ->selectSub($latest, 'message_id')->pluck('message_id')->filter();
+
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        return $this->publishedMessages()->whereKey($ids->all())->whereIn('conversation_id', $conversationIds)
+            ->with($this->shareRelations($viewer))->get()->keyBy('conversation_id');
+    }
+
+    private function publishedMessages(): Builder
+    {
+        return Post::query()->where('visibility', Post::VISIBILITY_DIRECT)->where('status', Post::STATUS_PUBLISHED);
+    }
+
     public function history(Conversation $conversation, Actor $viewer, ?string $before, ?string $after, int $limit): ?CollectionPage
     {
         $query = $this->messageQuery($conversation)->with($this->messageReferences($viewer));
@@ -34,12 +68,16 @@ final class ConversationListQuery
 
     public function forActor(Actor $viewer, int $perPage = 30): LengthAwarePaginator
     {
-        return $this->participantConversations($viewer)
-            ->whereNotNull('last_message_at')
+        return $this->activeConversations($viewer)
             ->with(self::PARTICIPANT_RELATIONS)
             ->withCount(['messages'])
-            ->orderByDesc('last_message_at')
             ->paginate($perPage);
+    }
+
+    private function activeConversations(Actor $viewer): Builder
+    {
+        return $this->participantConversations($viewer)
+            ->whereNotNull('last_message_at')->orderByDesc('last_message_at');
     }
 
     /**
@@ -58,14 +96,6 @@ final class ConversationListQuery
     public function receivedMessage(Conversation $conversation, Actor $viewer, string $messageId): ?Post
     {
         return $this->messageQuery($conversation)->where('actor_id', '!=', $viewer->id)->find($messageId);
-    }
-
-    public function latestMessagePreview(Conversation $conversation): ?Post
-    {
-        return $this->messageQuery($conversation)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->first();
     }
 
     /**

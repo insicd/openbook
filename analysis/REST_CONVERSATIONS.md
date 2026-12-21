@@ -1,7 +1,6 @@
 # Conversazioni private nelle API REST
 
-**Stato** — Implementati gli sprint 1–9, incluso lo storico REST.
-Resta pianificato l’elenco delle conversazioni.
+**Stato** — Implementati gli sprint 1–10, incluso l’elenco delle conversazioni.
 Il contratto pubblicato resta [OpenAPI](../docs/api/openapi.json).
 Valgono le [convenzioni REST del progetto](REST_SERVICE.md).
 
@@ -134,7 +133,9 @@ Mostrare il riferimento anche sul web e nell’ultimo messaggio.
 Usare `limit` da 1 a 100, predefinito 20, e `Link` con `rel="next"`.
 Per l’elenco usare `after` e ordinare per ultima attività decrescente,
 poi per `conversationId` decrescente. Riconciliare per ID le chat che
-tornano in testa dopo un nuovo messaggio.
+tornano in testa dopo un nuovo messaggio. Come sul web, la chat entra
+nell’elenco al primo arrivo. Se tutti i messaggi sono stati eliminati,
+la chat resta in elenco con anteprima nulla.
 
 Per lo storico restituire ogni pagina dal messaggio più vecchio al più
 recente, ordinando per `messageReceivedAt` e poi `messageId`. In questo

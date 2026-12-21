@@ -31,7 +31,8 @@ final class ConversationReadTracker
             // Serializza le conferme da schede diverse anche alla prima lettura.
             Conversation::query()->lockForUpdate()->findOrFail($conversation->id, ['id']);
 
-            $read = $this->position($conversation, $userId);
+            $read = ConversationRead::query()
+                ->where('conversation_id', $conversation->id)->where('user_id', $userId)->first();
 
             if ($read?->last_read_message_id !== null
                 && ($read->last_read_at->timestamp > $lastMessage->created_at->timestamp
@@ -63,14 +64,23 @@ final class ConversationReadTracker
         });
     }
 
-    public function lastReadMessageId(Conversation $conversation, Actor $viewer): ?string
+    /** @return array<string, string|null> */
+    public function lastReadMessageIds(Actor $viewer, array $conversationIds): array
     {
-        return $viewer->user_id === null ? null : $this->position($conversation, $viewer->user_id)?->last_read_message_id;
+        return ConversationRead::query()->where('user_id', $viewer->user_id)
+            ->whereIn('conversation_id', $conversationIds)->pluck('last_read_message_id', 'conversation_id')->all();
     }
 
-    private function position(Conversation $conversation, string $userId): ?ConversationRead
+    /** @return array<string, bool> */
+    public function unreadFlags(Actor $viewer, array $conversationIds): array
     {
-        return ConversationRead::query()->where('conversation_id', $conversation->id)->where('user_id', $userId)->first();
+        if ($viewer->user_id === null || $conversationIds === []) {
+            return [];
+        }
+
+        $ids = $this->unreadQuery($viewer)->whereKey($conversationIds)->pluck('conversations.id');
+
+        return array_fill_keys($ids->all(), true) + array_fill_keys($conversationIds, false);
     }
 
     public function unreadCountFor(Actor $viewer): int
@@ -94,11 +104,6 @@ final class ConversationReadTracker
             ->whereNotNull('user_id')->pluck('user_id');
 
         User::query()->whereKey($userIds)->increment('notifications_revision');
-    }
-
-    public function isUnread(Conversation $conversation, Actor $viewer): bool
-    {
-        return $viewer->user_id !== null && $this->unreadQuery($viewer)->whereKey($conversation->id)->exists();
     }
 
     private function unreadQuery(Actor $viewer): Builder

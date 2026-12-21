@@ -2570,6 +2570,92 @@
         }
       }
     },
+    "/me/conversations": {
+      "get": {
+        "operationId": "listMyConversations",
+        "summary": "List my private conversations",
+        "description": "Returns conversations with at least one message arrival, most recent activity first. Higher conversationId values come first when arrival times match. The latest available message may be null after deletion. Reading this list leaves messages and notifications unchanged. Follow the next link and reconcile entries by conversationId because new activity can move conversations between pages.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of conversations for the authenticated participant. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Conversation"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput",
+            "description": "Invalid pagination parameters or a conversation ID unavailable in this list."
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
     "/conversations/{conversationId}": {
       "get": {
         "operationId": "getConversation",

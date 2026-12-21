@@ -22,6 +22,11 @@ final class CollectionPagination
         return $this->ordered($query, $after, $limit, 'created_at', descending: true, nullable: true);
     }
 
+    public function conversations(Builder $query, ?string $after, int $limit): ?CollectionPage
+    {
+        return $this->ordered($query, $after, $limit, 'last_message_at', descending: true, nullable: false);
+    }
+
     public function history(Builder $query, ?string $before, ?string $after, int $limit): ?CollectionPage
     {
         $direction = $after === null ? 'desc' : 'asc';

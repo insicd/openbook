@@ -19,6 +19,8 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app possono elencare le conversazioni private in ordine di ultima
+  attività con anteprima, stato di lettura e possibilità di risposta.
 - Le app possono scorrere lo storico di una chat privata con `before` e
   recuperare i nuovi arrivi con `after`, senza segnare i messaggi come letti.
 - Le app possono consultare il dettaglio di una conversazione e confermare

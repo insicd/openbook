@@ -32,6 +32,7 @@ senza endpoint autonomi di upload o gestione.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
+| Conversation | `GET /rest/v1/me/conversations` | Elenca le tue conversazioni private |
 | Conversation | `GET /rest/v1/conversations/{conversationId}` | Partecipanti, ultimo messaggio e posizione di lettura personale |
 | Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Conferma fino a quale messaggio hai letto |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
@@ -258,6 +259,19 @@ ricava il destinatario dal percorso. La risposta `201` contiene il
 `Message` salvato. La consegna remota può avvenire in seguito. L’invio
 lascia invariata la posizione di lettura. Ripetere la richiesta può
 creare un secondo messaggio.
+
+## Elenco delle conversazioni
+
+`GET /rest/v1/me/conversations` restituisce le tue chat a partire dal primo
+messaggio, ordinate per ultimo arrivo e poi per `conversationId`, entrambi
+decrescenti. Ogni elemento ha gli stessi campi del dettaglio. Se tutti i
+messaggi sono stati eliminati, `conversationLastMessage` può essere nullo.
+La GET supporta `If-None-Match` e lascia invariata la lettura.
+
+La pagina contiene fino a 20 chat per impostazione predefinita (`limit` da
+1 a 100). Segui il link `rel="next"` con `after` uguale all’ultimo ID.
+Un cursore estraneo all’elenco dà `422`. I nuovi arrivi possono riportare
+una chat in testa. Quando aggiorni la lista, unisci le chat per `conversationId`.
 
 ## Storico dei messaggi
 

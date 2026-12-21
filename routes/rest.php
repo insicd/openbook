@@ -25,6 +25,7 @@ Route::get('/instance', [InstanceController::class, 'show'])->name('rest.v1.inst
 Route::get('/search', SearchController::class)->name('rest.v1.search');
 Route::get('/me', [MeController::class, 'show'])->name('rest.v1.me.show');
 Route::get('/me/posts', [MePostController::class, 'index'])->name('rest.v1.me.posts');
+Route::get('/me/conversations', [ConversationController::class, 'index'])->name('rest.v1.me.conversations.index');
 Route::get('/me/notifications', [NotificationController::class, 'index'])->name('rest.v1.me.notifications.index');
 Route::get('/me/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('rest.v1.me.notifications.unread-count');
 Route::patch('/me/notifications', [NotificationController::class, 'read'])->name('rest.v1.me.notifications.read-all');

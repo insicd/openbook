@@ -32,6 +32,7 @@ upload or management endpoints.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Unfollow a hashtag |
 | Me | `GET /rest/v1/me` | Get the authenticated user |
 | Me | `GET /rest/v1/me/posts` | List posts published by the authenticated user |
+| Conversation | `GET /rest/v1/me/conversations` | List your private conversations |
 | Conversation | `GET /rest/v1/conversations/{conversationId}` | Get participants, latest message and your read position |
 | Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Confirm how far you have read |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Start or continue a private conversation |
@@ -248,6 +249,19 @@ A verified email and permission to message the recipient are required
 determines the recipient from the path. A `201` response contains the
 saved `Message`. Remote delivery may still be pending. Sending leaves
 the read position unchanged. Retrying can create a second message.
+
+## Conversation list
+
+`GET /rest/v1/me/conversations` lists your chats from the first message
+onwards, ordered by latest arrival and then `conversationId`, both descending.
+Each item has the same fields as the detail response. If all messages have
+been deleted, `conversationLastMessage` may be null. The GET supports
+`If-None-Match` and leaves read states unchanged.
+
+Pages contain up to 20 conversations by default (`limit` from 1 to 100).
+Follow the `rel="next"` link with the last ID as `after`. An ID outside the
+list returns `422`. New arrivals can move a chat to the top. Merge entries
+by `conversationId` when refreshing the list.
 
 ## Message history
 

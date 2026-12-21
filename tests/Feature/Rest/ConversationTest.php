@@ -8,7 +8,9 @@ use App\Domain\Accounts\User;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
+use App\Domain\SocialGraph\Follow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -26,6 +28,8 @@ class ConversationTest extends TestCase
     private User $bob;
 
     private MessageComposer $composer;
+
+    private const INBOX = '/rest/v1/me/conversations';
 
     private const URL = '/rest/v1/conversations/';
 
@@ -196,5 +200,90 @@ class ConversationTest extends TestCase
         foreach (["before=$valid->id&after=$valid->id", 'limit=0', 'limit=101', 'page=1'] as $query) {
             $this->getJson($url.'?'.$query)->assertUnprocessable();
         }
+    }
+
+    public function test_inbox_is_private_and_pages_by_activity_then_id(): void
+    {
+        $this->freezeSecond();
+        $carol = $this->createFullAccount('carol')->actor;
+        $alice = $this->alice->actor;
+        $bob = $this->bob->actor;
+        $empty = app(ConversationResolver::class)->findOrCreate($alice, $bob);
+        $foreign = $this->composer->send($alice, $carol, 'Private');
+        $this->getJson(self::INBOX)->assertOk()->assertExactJson([]);
+        foreach ([$foreign->conversation_id, $empty->id, Str::uuid(), 'bad'] as $id) {
+            $this->getJson(self::INBOX.'?after='.$id)->assertUnprocessable()->assertJsonValidationErrors('after');
+        }
+
+        $first = $this->composer->send($alice, $bob, 'One');
+        $second = $this->composer->send($bob, $carol, 'Two');
+        $ids = [$first->conversation_id, $second->conversation_id];
+        rsort($ids);
+        $next = self::INBOX.'?limit=1&after='.$ids[0];
+        $this->getJson(self::INBOX.'?limit=1')->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.conversationId', $ids[0])->assertHeader('Link', '<'.url($next).'>; rel="next"');
+        $this->getJson($next)->assertOk()->assertJsonCount(1)->assertJsonPath('0.conversationId', $ids[1])->assertHeaderMissing('Link');
+
+        $this->travel(1)->second();
+        $latest = $this->composer->send($alice, $bob, 'Three');
+        $this->patchJson(self::URL.$first->conversation_id, ['conversationLastReadMessageId' => $first->id])->assertOk();
+        $response = $this->getJson(self::INBOX)->assertOk()->assertJsonCount(2)->assertDontSee('Private')
+            ->assertJsonPath('0.conversationLastMessage.messageId', $latest->id)
+            ->assertJsonPath('0.conversationLastReadMessageId', $first->id)->assertJsonPath('0.conversationUnread', true)
+            ->assertJsonPath('1.conversationUnread', false)->assertJsonPath('1.conversationLastReadMessageId', null);
+        $this->assertSame($this->getJson(self::URL.$first->conversation_id)->json(), $response->json('0'));
+        $latest->update(['status' => Post::STATUS_DELETED]);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonPath('0.conversationLastMessage.messageId', $first->id)
+            ->assertJsonPath('0.conversationUnread', false);
+        $first->update(['status' => Post::STATUS_DELETED]);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonPath('0.conversationLastMessage', null);
+    }
+
+    public function test_inbox_rechecks_visibility_before_304_and_preserves_read_state(): void
+    {
+        $post = Post::create(['actor_id' => $this->alice->actor->id, 'body' => 'Original', 'visibility' => 'public',
+            'status' => 'published', 'published_at' => now()]);
+        $this->composer->send($this->alice->actor, $this->bob->actor, 'Hello', shareIds: ['quoted_post_id' => $post->id]);
+        $response = $this->getJson(self::INBOX)->assertOk()->assertHeader('Vary', 'Authorization')
+            ->assertJsonPath('0.conversationLastMessage.messageShare.postId', $post->id);
+        $headers = ['If-None-Match' => $response->headers->get('ETag')];
+        $this->getJson(self::INBOX, $headers)->assertNotModified();
+        $post->update(['visibility' => 'followers']);
+        $this->getJson(self::INBOX, $headers)->assertOk()->assertJsonMissingPath('0.conversationLastMessage.messageShare')->assertDontSee($post->id);
+        $this->assertDatabaseCount('conversation_reads', 0);
+        $this->assertFalse(Notification::sole()->isRead());
+        Passport::actingAs($this->createFullAccount('carol'), ['api'], 'rest');
+        $this->getJson(self::INBOX, $headers)->assertOk()->assertExactJson([]);
+        $this->withoutHeader('Authorization')->getJson(self::INBOX, $headers)->assertUnauthorized();
+    }
+
+    public function test_inbox_batches_profiles_permissions_shares_and_read_state(): void
+    {
+        $tag = Hashtag::create(['name' => 'foto']);
+        $expected = [];
+        foreach (range(1, 8) as $i) {
+            $person = $this->createFullAccount('person'.$i);
+            $person->settings->update(['direct_message_policy' => 'followers']);
+            $accepted = $i % 2 === 0;
+            Follow::create(['follower_id' => $this->bob->actor->id, 'following_id' => $person->actor->id,
+                'status' => $accepted ? Follow::STATUS_ACCEPTED : Follow::STATUS_PENDING, 'requested_at' => now()]);
+            $message = $this->composer->send($person->actor, $this->bob->actor, '', shareIds: ['quoted_hashtag_id' => $tag->id]);
+            $expected[$message->conversation_id] = $accepted;
+        }
+        $this->getJson(self::INBOX)->assertOk();
+        $queries = function (int $limit) use ($expected) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $response = $this->getJson(self::INBOX.'?limit='.$limit)->assertOk()->assertJsonCount($limit);
+            DB::disableQueryLog();
+            foreach ($response->json() as $chat) {
+                $this->assertSame($expected[$chat['conversationId']], $chat['conversationCanSend']);
+                $this->assertSame('foto', $chat['conversationLastMessage']['messageShare']['hashtagName']);
+                $this->assertTrue($chat['conversationUnread']);
+            }
+
+            return count(DB::getQueryLog());
+        };
+        $this->assertSame($queries(1), $queries(8));
     }
 }

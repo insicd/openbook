@@ -22,7 +22,6 @@ use App\Http\Requests\Messages\StartMessageRequest;
 use App\Http\Requests\Messages\StoreMessageRequest;
 use App\Support\UserDate;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,21 +48,12 @@ class ConversationController extends Controller
         $viewer = $request->user()->actor;
         $paginator = $this->conversations->forActor($viewer);
 
-        $previews = new Collection;
-        $unreadFlags = [];
-
-        foreach ($paginator as $conversation) {
-            $previews[$conversation->id] = $this->conversations->latestMessagePreview($conversation);
-            $unreadFlags[$conversation->id] = $this->readTracker->isUnread($conversation, $viewer);
-        }
-
-        $previews->filter(fn (?Post $post) => $post !== null && blank($post->body))
-            ->load($this->conversations->shareRelations($viewer));
+        $ids = $paginator->getCollection()->modelKeys();
 
         return view('messages.index', [
             'conversations' => $paginator,
-            'previews' => $previews,
-            'unreadFlags' => $unreadFlags,
+            'previews' => $this->conversations->previews($viewer, $ids),
+            'unreadFlags' => $this->readTracker->unreadFlags($viewer, $ids),
             'viewer' => $viewer,
             'quotedPost' => $this->quotedPostFromRequest($request),
             'quotedActor' => $this->quotedActorFromRequest($request),

@@ -49,6 +49,7 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
+| Conversation | `GET /rest/v1/me/conversations` | Elenca le tue conversazioni private |
 | Conversation | `GET /rest/v1/conversations/{conversationId}` | Partecipanti, ultimo messaggio e posizione di lettura personale |
 | Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Conferma fino a quale messaggio hai letto |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
