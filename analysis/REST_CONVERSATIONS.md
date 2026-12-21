@@ -1,7 +1,7 @@
 # Conversazioni private nelle API REST
 
-**Stato** — Implementati gli sprint 1–6, incluse le notifiche REST.
-Gli endpoint di invio, lettura e storico restano pianificati.
+**Stato** — Implementati gli sprint 1–7, inclusi notifiche e invio REST.
+Restano pianificati dettaglio, lettura, storico ed elenco delle conversazioni.
 Il contratto pubblicato resta [OpenAPI](../docs/api/openapi.json).
 Valgono le [convenzioni REST del progetto](REST_SERVICE.md).
 
@@ -184,7 +184,7 @@ L’invio e il caricamento da soli non avanzano la posizione di lettura.
   `404` per conversazioni inesistenti o estranee. Verificare anche i cursori
   e la posizione di lettura prima di accettarli. Se si introduce ETag,
   autorizzare prima di un eventuale `304`.
-- Proporre `403` per un invio vietato e `422` per dati non validi.
+- Restituire `403` per un invio vietato e `422` per dati non validi.
   Evitare che la risposta riveli il contenuto di conversazioni altrui.
 
 Per i destinatari riusare [DirectMessagePolicy](../app/Application/Services/DirectMessagePolicy.php),

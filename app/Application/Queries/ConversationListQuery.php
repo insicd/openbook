@@ -9,12 +9,18 @@ use App\Federation\Actors\Actor;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Conversazioni, messaggi e riferimenti visibili al partecipante.
  */
 final class ConversationListQuery
 {
+    public function findForActor(Actor $viewer, string $id): ?Conversation
+    {
+        return Str::isUuid($id) ? $this->participantConversations($viewer)->find($id) : null;
+    }
+
     public function forActor(Actor $viewer, int $perPage = 30): LengthAwarePaginator
     {
         return $this->participantConversations($viewer)

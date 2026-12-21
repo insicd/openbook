@@ -35,14 +35,20 @@ final class MessageShareResolver
             'quoted_post_id' => [$this->posts->resolveForShare($sender, $id), 'openbook.composer.quote_unavailable'],
             'quoted_actor_id' => [$this->people->resolveForShare($sender, $id), 'openbook.messages.errors.profile_unavailable'],
             'quoted_event_id' => [$this->events->resolveForShare($sender, $id, $recipient), 'openbook.messages.errors.event_unavailable'],
-            'quoted_hashtag_id' => [Hashtag::query()->find($id), 'openbook.messages.errors.hashtag_unavailable'],
+            'hashtag_name', 'quoted_hashtag_id' => [
+                Hashtag::query()->where($field === 'hashtag_name' ? 'name' : 'id', $id)->first(),
+                'openbook.messages.errors.hashtag_unavailable',
+            ],
             default => throw new \InvalidArgumentException('Unknown message share field.'),
         };
 
-        if ($share === null) {
+        // An accent-insensitive database collation can match a different tag.
+        if ($share === null || ($field === 'hashtag_name' && $share->name !== $id)) {
             throw ValidationException::withMessages([$field => __($error)]);
         }
 
-        return [$field => $share->id];
+        $column = $share instanceof Hashtag ? 'quoted_hashtag_id' : $field;
+
+        return [$column => $share->id];
     }
 }

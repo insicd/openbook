@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Messages;
 
+use App\Application\Services\MessageComposer;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreMessageRequest extends FormRequest
@@ -10,7 +11,7 @@ class StoreMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'body' => ['nullable', 'string', 'max:5000'],
+            'body' => ['nullable', 'string', 'max:'.MessageComposer::MAX_LENGTH],
             'quoted_post_id' => ['nullable', 'uuid'],
             'quoted_actor_id' => ['nullable', 'uuid'],
             'quoted_event_id' => ['nullable', 'uuid'],

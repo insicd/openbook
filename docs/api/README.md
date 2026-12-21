@@ -14,7 +14,7 @@ Mastodon API nor an ActivityPub representation. Deployment preparation is descri
 
 ## Supported operations
 
-Entities cover Instance, Me, Person, PersonReference, Follow, Hashtag, Post, Comment and Collection.
+Entities cover Instance, Me, Person, PersonReference, Follow, Hashtag, Notification, Message, Share, Post, Comment and Collection.
 NewPost and PatchPost define post inputs; PatchFollowRequest accepts incoming
 requests. Media and Location are already embedded in Post, without standalone
 upload or management endpoints.
@@ -32,6 +32,8 @@ upload or management endpoints.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Unfollow a hashtag |
 | Me | `GET /rest/v1/me` | Get the authenticated user |
 | Me | `GET /rest/v1/me/posts` | List posts published by the authenticated user |
+| Message | `POST /rest/v1/persons/{personId}/messages` | Start or continue a private conversation |
+| Message | `POST /rest/v1/conversations/{conversationId}/messages` | Send a message in an existing conversation |
 | Person | `GET /rest/v1/persons/{personId}` | Get a person |
 | Person | `GET /rest/v1/persons/{personId}/followers` | List a person's followers |
 | Person | `GET /rest/v1/persons/{personId}/following` | List a person's following |
@@ -215,6 +217,34 @@ use `notificationShare` when present.
 If access changes, the server can omit `notificationShare` while keeping the
 conversation destination. Discard any previously cached reference. Clients
 that show only shares should mark individual notifications as read.
+
+## Sending private messages
+
+Use `POST /rest/v1/persons/{personId}/messages` for first contact or to
+reuse the same individual conversation. Use the returned `messageConversationId`
+with `POST /rest/v1/conversations/{conversationId}/messages` to reply.
+Both accept the same `NewMessage` JSON body. For example, to share a tag
+without additional text, send the following object.
+
+```json
+{
+  "messageShare": {
+    "shareType": "hashtag",
+    "hashtagName": "photography"
+  }
+}
+```
+
+Supply `messageContent` (plain text, up to 5,000 characters), one
+`messageShare` in the same format as `notificationShare`, or both. Omit
+unused fields. A hashtag must already exist locally. An invalid share
+rejects the whole message with `422`, even when text is present.
+
+A verified email and permission to message the recipient are required
+(`403`). A missing or unrelated conversation returns `404`. The server
+determines the recipient from the path. A `201` response contains the
+saved `Message`. Remote delivery may still be pending. Sending leaves
+the read position unchanged. Retrying can create a second message.
 
 ## Search
 

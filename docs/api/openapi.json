@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {
@@ -2509,6 +2509,120 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/persons/{personId}/messages": {
+      "post": {
+        "operationId": "sendMessageToPerson",
+        "summary": "Send a private message to a person",
+        "description": "Finds or creates the individual conversation with the recipient. Eligible remote application accounts can also receive messages. Requires a verified email. Sending leaves previous messages unread. Retrying can create another message.",
+        "tags": [
+          "Messages"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/SendMessage"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/MessageCreated"
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden",
+            "description": "Sending is forbidden by the account or recipient policy. An unverified email returns code emailVerificationRequired."
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/MessageInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/messages": {
+      "post": {
+        "operationId": "sendMessageToConversation",
+        "summary": "Send a message in an existing conversation",
+        "description": "Only participants can send. The conversation determines the recipient. Sending permission is checked again for each message. Requires a verified email. Sending leaves previous messages unread. Retrying can create another message.",
+        "tags": [
+          "Messages"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/SendMessage"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/MessageCreated"
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden",
+            "description": "Sending is forbidden by the account or recipient policy. An unverified email returns code emailVerificationRequired."
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/MessageInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
           }
         }
       }
@@ -10920,6 +11034,105 @@
           }
         }
       },
+      "NewMessage": {
+        "type": "object",
+        "description": "Supply text, one share, or both. Whitespace-only text counts as absent. Explicit null values and unknown properties are rejected. A hashtag must already exist on this instance. An invalid or inaccessible share prevents the entire send.",
+        "additionalProperties": false,
+        "properties": {
+          "messageContent": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Plain text. Leading and trailing whitespace is removed."
+          },
+          "messageShare": {
+            "$ref": "#/components/schemas/Share"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "messageContent"
+            ],
+            "properties": {
+              "messageContent": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "required": [
+              "messageShare"
+            ]
+          }
+        ],
+        "example": {
+          "messageShare": {
+            "shareType": "hashtag",
+            "hashtagName": "photography"
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "description": "A private conversation message. Use messageConversationId to reply.",
+        "required": [
+          "messageId",
+          "messageConversationId",
+          "messageAuthor",
+          "messageContent",
+          "messagePublishedAt",
+          "messageReceivedAt"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageConversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageAuthor": {
+            "$ref": "#/components/schemas/PersonReference"
+          },
+          "messageContent": {
+            "type": "string",
+            "description": "Plain text, empty for a share without text."
+          },
+          "messagePublishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Original publication time."
+          },
+          "messageReceivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time recorded on this instance, including locally sent messages."
+          },
+          "messageShare": {
+            "$ref": "#/components/schemas/Share",
+            "description": "Omitted if there is no share or the item is unavailable to the viewer."
+          }
+        },
+        "example": {
+          "messageId": "01900000-0000-7000-8000-000000000006",
+          "messageConversationId": "01900000-0000-7000-8000-000000000005",
+          "messageAuthor": {
+            "personId": "01900000-0000-7000-8000-000000000007",
+            "personUsername": "alex",
+            "personDomain": "social.example",
+            "personName": "Alex"
+          },
+          "messageContent": "",
+          "messageShare": {
+            "shareType": "hashtag",
+            "hashtagName": "photography"
+          },
+          "messagePublishedAt": "2026-11-30T08:30:00Z",
+          "messageReceivedAt": "2026-11-30T08:30:00Z"
+        }
+      },
       "Share": {
         "description": "One shared item. Use shareType to select the corresponding identifier. A hashtag identifies the tag itself.",
         "oneOf": [
@@ -12503,6 +12716,16 @@
       }
     },
     "requestBodies": {
+      "SendMessage": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/NewMessage"
+            }
+          }
+        }
+      },
       "MarkNotificationRead": {
         "required": true,
         "content": {
@@ -12611,6 +12834,51 @@
       }
     },
     "responses": {
+      "MessageCreated": {
+        "description": "The message was saved locally. Delivery to a remote recipient may still be pending.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Message"
+            }
+          }
+        }
+      },
+      "MessageTargetNotFound": {
+        "description": "The recipient or conversation is unavailable to this account.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "MessageInvalidInput": {
+        "description": "The message or share is invalid or unavailable.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/BodyValidationProblemDetails"
+            }
+          }
+        }
+      },
       "RestForbidden": {
         "description": "The account cannot access this operation.",
         "headers": {

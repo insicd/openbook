@@ -14,7 +14,7 @@ Non è un’API Mastodon né una rappresentazione ActivityPub. La preparazione o
 
 ## Funzionalità disponibili
 
-Sono rappresentate Instance, Me, Person, PersonReference, Follow, Hashtag, Post, Comment e Collection.
+Sono rappresentate Instance, Me, Person, PersonReference, Follow, Hashtag, Notification, Message, Share, Post, Comment e Collection.
 NewPost e PatchPost descrivono gli input dei post; PatchFollowRequest accetta
 le richieste ricevute. Media e Location sono oggetti già incorporati nei Post,
 senza endpoint autonomi di upload o gestione.
@@ -32,6 +32,8 @@ senza endpoint autonomi di upload o gestione.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
+| Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
+| Message | `POST /rest/v1/conversations/{conversationId}/messages` | Invia un messaggio in una conversazione esistente |
 | Person | `GET /rest/v1/persons/{personId}` | Dettaglio del profilo |
 | Person | `GET /rest/v1/persons/{personId}/followers` | Follower del profilo |
 | Person | `GET /rest/v1/persons/{personId}/following` | Persone seguite |
@@ -222,6 +224,37 @@ Per aprire direttamente il contenuto usa `notificationShare`, se presente.
 Se cambia l’accesso, il server può omettere `notificationShare` mantenendo
 la destinazione della chat. Scarta eventuali riferimenti precedenti in cache.
 Se mostri solo le condivisioni, segna come lette le singole notifiche.
+
+## Invio di messaggi privati
+
+Usa `POST /rest/v1/persons/{personId}/messages` al primo contatto o per
+riutilizzare la stessa conversazione individuale. Per rispondere usa il
+`messageConversationId` restituito con
+`POST /rest/v1/conversations/{conversationId}/messages`.
+Entrambe le POST accettano lo stesso corpo JSON `NewMessage`. Questo esempio
+condivide un hashtag senza testo aggiuntivo.
+
+```json
+{
+  "messageShare": {
+    "shareType": "hashtag",
+    "hashtagName": "photography"
+  }
+}
+```
+
+Invia `messageContent` (testo semplice, massimo 5.000 caratteri), una
+`messageShare` nello stesso formato di `notificationShare`, oppure entrambi.
+Ometti i campi inutilizzati. L’hashtag deve già esistere sull’istanza.
+Una condivisione non valida fa fallire l’intero invio con `422`, anche
+in presenza di testo.
+
+Servono email verificata e permesso di scrivere al destinatario (`403`).
+Una conversazione inesistente o estranea restituisce `404`. Il server
+ricava il destinatario dal percorso. La risposta `201` contiene il
+`Message` salvato. La consegna remota può avvenire in seguito. L’invio
+lascia invariata la posizione di lettura. Ripetere la richiesta può
+creare un secondo messaggio.
 
 ## Ricerca
 

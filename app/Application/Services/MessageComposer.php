@@ -5,10 +5,12 @@ namespace App\Application\Services;
 use App\Domain\Messaging\Conversation;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
+use App\Exceptions\MessageSendingDenied;
 use App\Federation\Actors\Actor;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Serialization\ActivitySerializer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -16,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class MessageComposer
 {
+    public const MAX_LENGTH = 5000;
+
     public function __construct(
         private readonly ConversationResolver $conversations,
         private readonly DirectMessagePolicy $policy,
@@ -37,7 +41,7 @@ final class MessageComposer
         RemoteInteractionGuard::assertAllowed($sender, $recipient);
 
         if (! $this->policy->canSend($sender, $recipient)) {
-            throw ValidationException::withMessages([
+            throw MessageSendingDenied::withMessages([
                 'body' => [__('openbook.messages.errors.cannot_message')],
             ]);
         }
@@ -47,7 +51,7 @@ final class MessageComposer
         }
 
         $share = $this->shares->resolve($sender, $recipient, $shareIds);
-        $body = trim($body);
+        $body = Str::trim($body);
         if ($body === '' && $share === []) {
             throw ValidationException::withMessages([
                 'body' => [__('openbook.messages.errors.empty_body')],

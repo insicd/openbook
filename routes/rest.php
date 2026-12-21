@@ -8,6 +8,7 @@ use App\Http\Controllers\Rest\V1\HashtagPostController;
 use App\Http\Controllers\Rest\V1\InstanceController;
 use App\Http\Controllers\Rest\V1\MeController;
 use App\Http\Controllers\Rest\V1\MePostController;
+use App\Http\Controllers\Rest\V1\MessageController;
 use App\Http\Controllers\Rest\V1\NotificationController;
 use App\Http\Controllers\Rest\V1\PersonController;
 use App\Http\Controllers\Rest\V1\PersonFollowController;
@@ -41,6 +42,9 @@ Route::patch('/posts/{postId}', [PostController::class, 'update'])->name('rest.v
 Route::delete('/posts/{postId}', [PostController::class, 'destroy'])->name('rest.v1.posts.destroy');
 Route::put('/posts/{postId}/like', [PostController::class, 'like'])->name('rest.v1.posts.like');
 Route::delete('/posts/{postId}/like', [PostController::class, 'unlike'])->name('rest.v1.posts.unlike');
+Route::post('/persons/{personId}/messages', [MessageController::class, 'toPerson'])->name('rest.v1.persons.messages.store');
+Route::post('/conversations/{conversationId}/messages', [MessageController::class, 'toConversation'])->name('rest.v1.conversations.messages.store');
+
 Route::get('/persons/{personId}', [PersonController::class, 'show'])->name('rest.v1.persons.show');
 Route::get('/persons/{personId}/follow', [PersonFollowController::class, 'show'])->name('rest.v1.persons.follow.show');
 Route::put('/persons/{personId}/follow', [PersonFollowController::class, 'store'])->name('rest.v1.persons.follow.store');
