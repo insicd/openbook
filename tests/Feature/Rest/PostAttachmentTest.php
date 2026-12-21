@@ -273,6 +273,7 @@ SH;
             'feature_code' => 'PPLC', 'population' => 658864, 'catalog_batch' => 'test',
         ]);
         $response = $this->upload(['postContent' => '', 'postVisibility' => 'followers',
+            'postGenerator' => ['name' => 'Video app', 'version' => '2.0'],
             'postAttributes' => ['postLocation' => ['locationLatitude' => 60.1708, 'locationLongitude' => 24.9375]], 'postAttachments' => [
                 ['filePart' => 'image', 'mediaAltText' => 'A lake'], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
             ]], ['video' => $this->video(), 'image' => UploadedFile::fake()->image('lake.jpg')])->assertStatus(202);
@@ -294,7 +295,9 @@ SH;
         $this->getJson($this->url($publication))->assertOk()->assertExactJson([
             'postPublicationId' => $publication->id, 'postPublicationStatus' => 'published', 'postId' => $publication->post_id,
         ]);
+        $this->assertDatabaseHas('posts_generator', ['post_id' => $publication->post_id, 'version' => '2.0']);
         $this->getJson('/rest/v1/posts/'.$publication->post_id)->assertOk()->assertJsonPath('postContent', '')
+            ->assertJsonPath('postGenerator', ['name' => 'Video app'])
             ->assertJsonPath('postAttributes.postLocation.locationName', 'Helsinki')
             ->assertJsonPath('postAttributes.postLocation.locationLatitude', 60.1695)
             ->assertJsonPath('postAttributes.postLocation.locationLongitude', 24.9354)

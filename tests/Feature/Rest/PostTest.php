@@ -12,6 +12,7 @@ use App\Http\Resources\Rest\V1\PostResource;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
@@ -62,6 +63,21 @@ class PostTest extends TestCase
         }
         $response->assertJsonPath('0.postAttributes.postLocation', null)->assertJsonPath('0.postMyInteractions.postLiked', false);
         Http::assertNothingSent();
+    }
+
+    public function test_feed_loads_generators_in_one_query_without_versions(): void
+    {
+        foreach (['First', 'Second'] as $name) {
+            $this->cachePost()->generator()->create(['software' => $name, 'version' => '1.2']);
+        }
+
+        DB::enableQueryLog();
+        $response = $this->getJson('/rest/v1/posts')->assertOk()->assertJsonCount(2);
+        $queries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'posts_generator'));
+        DB::disableQueryLog();
+
+        $this->assertCount(1, $queries);
+        $this->assertEqualsCanonicalizing([['name' => 'First'], ['name' => 'Second']], $response->json('*.postGenerator'));
     }
 
     public function test_optional_fields_warning_location_and_ordered_attachments_are_presented_without_internal_fields(): void

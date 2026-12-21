@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app possono indicare nome, piattaforma e versione con `postGenerator`
+  alla creazione di un post via REST, anche con allegati. Le risposte REST
+  mostrano solo nome e piattaforma quando disponibili.
 - Per i nuovi post pubblicati dal sito, OpenBook registra il nome del
   software, la piattaforma web e la versione in uso al momento dell’invio.
 - Le app possono elencare le conversazioni private in ordine di ultima

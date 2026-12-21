@@ -12300,6 +12300,37 @@
           }
         }
       },
+      "PostGenerator": {
+        "type": "object",
+        "description": "Optional application metadata declared by the publishing client. It is not a verified identity. All fields are optional. Null or blank fields and unknown properties are ignored. Later edits preserve the original values. Responses omit this object when neither name nor platform is available.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Application name."
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "Platform on which the application ran."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "Application version. Omitted from all REST responses. It may be shared through ActivityPub.",
+            "writeOnly": true
+          }
+        }
+      },
       "Post": {
         "type": "object",
         "description": "A post returned by an authenticated feed. This initial representation includes text, author, warning, media, location, counters and current-user interactions. Polls, quotes and other related resources are not yet represented.",
@@ -12328,6 +12359,9 @@
           },
           "postAuthor": {
             "$ref": "#/components/schemas/PersonReference"
+          },
+          "postGenerator": {
+            "$ref": "#/components/schemas/PostGenerator"
           },
           "postName": {
             "type": "string",
@@ -12521,6 +12555,9 @@
               "followers"
             ],
             "description": "The audience of the new post. Must be provided explicitly. Direct posts are not supported by this initial creation schema."
+          },
+          "postGenerator": {
+            "$ref": "#/components/schemas/PostGenerator"
           },
           "postAttributes": {
             "type": "object",

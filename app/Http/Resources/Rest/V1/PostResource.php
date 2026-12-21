@@ -8,7 +8,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class PostResource extends JsonResource
 {
-    public const RELATIONS = ['actor.user.profile', 'actor.community.actor', 'hashtags', 'location', 'media.thumbnail'];
+    public const GENERATOR = 'generator:post_id,software,platform';
+
+    public const RELATIONS = [self::GENERATOR, 'actor.user.profile', 'actor.community.actor', 'hashtags', 'location', 'media.thumbnail'];
 
     public static $wrap = null;
 
@@ -54,6 +56,13 @@ class PostResource extends JsonResource
             if (filled($value)) {
                 $data[$key] = $value;
             }
+        }
+        $generator = array_filter([
+            'name' => $post->generator?->software,
+            'platform' => $post->generator?->platform,
+        ], 'filled');
+        if ($generator !== []) {
+            $data['postGenerator'] = $generator;
         }
         if ($post->edited_at !== null) {
             $data['postEditedAt'] = $post->edited_at->toISOString();

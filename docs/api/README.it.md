@@ -365,6 +365,27 @@ multipart. `postContent` vuoto è consentito solo in multipart con almeno un
 allegato valido; testo composto soltanto da spazi è rifiutato. Il limite testuale
 dell'istanza vale per entrambe le modalità.
 
+Per indicare l’applicazione di origine, il client può includere `postGenerator`
+nel corpo JSON o nella parte `post` del multipart. Può anche ometterlo del tutto.
+Questo frammento mostra i tre campi facoltativi.
+
+```json
+{
+  "postGenerator": {
+    "name": "ImagoBook",
+    "platform": "iOS",
+    "version": "0.1.0"
+  }
+}
+```
+
+Il limite è di 64 caratteri per `name` e di 32 ciascuno per `platform` e
+`version`. I campi nulli o vuoti vengono ignorati. I dati sono dichiarati dal
+client. Le modifiche conservano i valori originali. Le risposte REST includono
+solo `name` e `platform` quando disponibili e omettono l’oggetto se mancano
+entrambi. La versione è di sola scrittura nelle REST e può essere condivisa
+tramite ActivityPub.
+
 È possibile includere `postAttributes.postLocation` in entrambe le modalità con
 `locationLatitude` e `locationLongitude` come numeri JSON, rispettivamente negli
 intervalli [-90, 90] e [-180, 180]. Per esempio:

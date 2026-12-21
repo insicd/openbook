@@ -48,7 +48,7 @@ class PostCreateTest extends TestCase
             ->assertJsonPath('postCounters', ['postLikesCount' => 0, 'postCommentsCount' => 0, 'postAnnouncesCount' => 0])
             ->assertJsonPath('postMyInteractions', ['postLiked' => false, 'postAnnounced' => false, 'postDirectAnnounced' => false, 'postBookmarked' => false])
             ->assertJsonPath('postAttributes.postLocation', null)->assertJsonPath('postCW', false)
-            ->assertJsonMissingPath('data')->assertJsonMissingPath('postAttachments')
+            ->assertJsonMissingPath('postGenerator')->assertJsonMissingPath('data')->assertJsonMissingPath('postAttachments')
             ->assertJsonMissingPath('postAnnounce')->assertJsonMissingPath('postTimelineAt')
             ->assertHeaderMissing('ETag')->assertHeader('Content-Type', 'application/json');
         $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
@@ -64,6 +64,47 @@ class PostCreateTest extends TestCase
         $response->assertHeader('Location', $location);
         $this->withoutHeader('If-None-Match')->getJson($location)->assertOk()->assertExactJson($response->json());
         Http::assertNothingSent();
+    }
+
+    public function test_generator_is_optional_immutable_and_never_returns_the_version(): void
+    {
+        $visible = ['name' => 'ImagoBook', 'platform' => 'iOS'];
+        $response = $this->postJson('/rest/v1/posts', $this->payload([
+            'postGenerator' => $visible + ['version' => '0.1.0', 'unknown' => 'ignored'],
+        ]))->assertCreated()->assertJsonPath('postGenerator', $visible);
+
+        $id = $response->json('postId');
+        $this->patchJson('/rest/v1/posts/'.$id, [
+            'postContent' => 'Edited', 'postGenerator' => ['name' => 'Other', 'version' => '1.0'],
+        ])->assertOk()->assertJsonPath('postGenerator', $visible);
+        $this->getJson('/rest/v1/posts/'.$id)->assertOk()->assertJsonPath('postGenerator', $visible);
+        $this->assertDatabaseHas('posts_generator', [
+            'post_id' => $id, 'software' => 'ImagoBook', 'platform' => 'iOS', 'version' => '0.1.0',
+        ]);
+    }
+
+    public function test_empty_and_version_only_generators_do_not_appear_in_responses(): void
+    {
+        foreach ([(object) [], ['name' => ' ', 'platform' => null], ['other' => true]] as $generator) {
+            $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => $generator]))
+                ->assertCreated()->assertJsonMissingPath('postGenerator');
+        }
+        $this->assertDatabaseCount('posts_generator', 0);
+        $response = $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => ['version' => '0']]))
+            ->assertCreated()->assertJsonMissingPath('postGenerator');
+        $this->assertDatabaseHas('posts_generator', ['post_id' => $response->json('postId'), 'version' => '0']);
+        $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => ['platform' => 'Web']]))
+            ->assertCreated()->assertJsonPath('postGenerator', ['platform' => 'Web']);
+    }
+
+    public function test_generator_must_be_an_object_with_bounded_string_fields(): void
+    {
+        foreach ([[], 'app', ['name' => 42], ['platform' => false], ['version' => []],
+            ['name' => str_repeat('a', 65)], ['platform' => str_repeat('p', 33)], ['version' => str_repeat('v', 33)]] as $generator) {
+            $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => $generator]))
+                ->assertUnprocessable()->assertHeader('Content-Type', 'application/problem+json');
+        }
+        $this->assertDatabaseCount('posts', 0);
     }
 
     public function test_all_supported_audiences_use_existing_visibility_rules(): void

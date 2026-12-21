@@ -350,6 +350,26 @@ with a maximum of 1,000 characters; an empty string means no description.
 only with at least one valid attachment in multipart; whitespace-only text is
 rejected. The instance's text limit applies to both transports.
 
+To identify the publishing application, optionally include `postGenerator` in
+the JSON body or in the multipart `post` part. A client can omit it entirely.
+This fragment shows all three optional fields.
+
+```json
+{
+  "postGenerator": {
+    "name": "ImagoBook",
+    "platform": "iOS",
+    "version": "0.1.0"
+  }
+}
+```
+
+The limits are 64 characters for `name` and 32 each for `platform` and
+`version`. Null and blank fields are ignored. This information is self-reported.
+Edits preserve the original values. REST responses include only available
+`name` and `platform` fields and omit the object if both are absent. The
+version is write-only in REST and may be shared through ActivityPub.
+
 Optionally include `postAttributes.postLocation` in either transport with both
 `locationLatitude` and `locationLongitude` as JSON numbers, in the ranges [-90, 90]
 and [-180, 180]. For example:

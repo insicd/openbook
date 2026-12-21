@@ -61,6 +61,10 @@ final class StorePostRequest extends FormRequest
                 'regex:/\S/u',
                 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
+            'postGenerator' => ['sometimes', 'array'],
+            'postGenerator.name' => ['nullable', 'string', 'max:64'],
+            'postGenerator.platform' => ['nullable', 'string', 'max:32'],
+            'postGenerator.version' => ['nullable', 'string', 'max:32'],
             'postAttributes' => ['sometimes', 'array'],
             'postAttributes.postLocation' => ['sometimes', 'array', 'required_array_keys:locationLatitude,locationLongitude'],
             'postAttributes.postLocation.locationLatitude' => ['required_with:postAttributes.postLocation', 'numeric:strict', 'between:-90,90'],
@@ -85,7 +89,9 @@ final class StorePostRequest extends FormRequest
             if (is_string($content) && $content !== '' && ! preg_match('/\S/u', $content)) {
                 $validator->errors()->add('postContent', 'The text must not consist only of whitespace.');
             }
-            foreach (['postAttributes' => $this->payload->postAttributes ?? null,
+            foreach ([
+                'postGenerator' => $this->payload->postGenerator ?? null,
+                'postAttributes' => $this->payload->postAttributes ?? null,
                 'postAttributes.postLocation' => $this->payload->postAttributes->postLocation ?? null] as $field => $value) {
                 if ($value !== null && ! $value instanceof \stdClass) {
                     $validator->errors()->add($field, 'This field must be a JSON object.');
@@ -138,6 +144,7 @@ final class StorePostRequest extends FormRequest
         }
 
         return ['body' => $values['postContent'], 'visibility' => $values['postVisibility'],
+            'generator' => $values['postGenerator'] ?? null,
             'images' => $files, 'alt_texts' => $altTexts, 'location_id' => $city?->geoname_id];
     }
 
