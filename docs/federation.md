@@ -168,6 +168,13 @@ preserve the original metadata. Other servers may ignore these fields.
 
 ## Sharing in private messages
 
+OpenBook checks the local recipient’s preferences before storing a private
+message or edit and before fetching shared content. The followers-only
+setting requires an accepted follow. Ignored messages generate no notifications.
+
+If an edit replaces the shared post with a `quoteUrl` that cannot be
+resolved, the old preview disappears and the link in the text remains readable.
+
 A private reply addressed to a different person goes to the conversation
 with that recipient. An explicit recipient takes precedence over mentions
 in the text and the parent message. An update cannot move an existing

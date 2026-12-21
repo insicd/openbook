@@ -9,6 +9,7 @@ use App\Domain\Moderation\DomainBlock;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
+use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Inbox\InboxActivityProcessor;
 use App\Federation\Inbox\InboxItem;
@@ -45,7 +46,7 @@ class DirectMessageObjectLinkTest extends TestCase
         return ['type' => 'Link', 'href' => $uri, 'mediaType' => 'application/activity+json'];
     }
 
-    private function receive(string $uri, array $overrides = [], string $type = 'Create', string $expected = InboxItem::STATUS_PROCESSED): Post
+    private function receive(string $uri, array $overrides = [], string $type = 'Create', string $expected = InboxItem::STATUS_PROCESSED): ?Post
     {
         $id = $overrides['id'] ?? $this->sender->uri.'/statuses/'.fake()->uuid();
         $note = array_replace([
@@ -65,7 +66,65 @@ class DirectMessageObjectLinkTest extends TestCase
         ]);
         $this->assertSame($expected, app(InboxActivityProcessor::class)->process($item));
 
-        return Post::where('uri', $id)->sole();
+        $query = Post::where('uri', $id);
+
+        return $expected === InboxItem::STATUS_IGNORED ? $query->first() : $query->sole();
+    }
+
+    public function test_private_delivery_respects_the_local_policy_before_resolving_shares(): void
+    {
+        $this->recipient->settings->update(['direct_message_policy' => 'nobody']);
+        $uri = 'https://other.example/tag/foto';
+        $share = ['tag' => [], 'attachment' => ['type' => 'Hashtag', 'name' => '#foto', 'href' => $uri]];
+        $this->assertNull($this->receive($uri, $share, expected: InboxItem::STATUS_IGNORED));
+        $this->assertNull($this->receive($uri, ['tag' => [], 'quoteUrl' => $uri], expected: InboxItem::STATUS_IGNORED));
+        $this->assertNull($this->receive('', ['to' => [], 'content' => 'Private',
+            'tag' => [['type' => 'Mention', 'href' => $this->recipient->actor->uri]]], expected: InboxItem::STATUS_IGNORED));
+
+        $this->recipient->settings->update(['direct_message_policy' => 'followers']);
+        $follow = Follow::create(['follower_id' => $this->sender->id, 'following_id' => $this->recipient->actor->id,
+            'status' => 'pending', 'requested_at' => now()]);
+        $this->assertNull($this->receive($uri, $share, expected: InboxItem::STATUS_IGNORED));
+        foreach (['posts', 'conversations', 'notifications', 'hashtags'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        Http::assertNothingSent();
+
+        $follow->update(['status' => 'accepted', 'accepted_at' => now()]);
+        $message = $this->receive($uri, $share);
+        $this->assertSame('foto', $message->quotedHashtag->name);
+        $this->recipient->settings->update(['direct_message_policy' => 'nobody']);
+        $unchanged = $this->receive('', ['id' => $message->uri, 'content' => 'Changed', 'tag' => []],
+            'Update', InboxItem::STATUS_IGNORED);
+        $this->assertSame('Guarda', $unchanged->body);
+        $this->assertSame('foto', $unchanged->quotedHashtag->name);
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_replacing_an_attachment_with_an_unresolved_quote_keeps_only_the_new_link(): void
+    {
+        Http::fake(['*' => Http::response('', 404)]);
+        $post = Post::create(['actor_id' => $this->recipient->actor->id, 'body' => 'Original', 'visibility' => 'public',
+            'status' => 'published', 'published_at' => now()]);
+        $uri = NoteSerializer::postUri($post);
+        $message = $this->receive($uri, ['tag' => [], 'attachment' => $this->link($uri)]);
+        $revision = ['id' => $message->uri, 'tag' => []];
+        $same = $this->receive($uri, $revision + ['quoteUrl' => $uri], 'Update');
+        $this->assertSame($post->id, $same->quoted_post_id);
+        $this->assertSame('Guarda', $same->body);
+
+        $replacement = Post::create(['actor_id' => $this->recipient->actor->id, 'body' => 'Replacement',
+            'visibility' => 'public', 'status' => 'published', 'published_at' => now()]);
+        $local = NoteSerializer::postUri($replacement);
+        $changed = $this->receive($local, $revision + ['quoteUrl' => $local], 'Update');
+        $this->assertSame($replacement->id, $changed->quoted_post_id);
+        Http::assertNothingSent();
+
+        $other = $this->sender->uri.'/statuses/unavailable';
+        $changed = $this->receive($other, $revision + ['quoteUrl' => $other], 'Update');
+        $this->assertNull($changed->quoted_post_id);
+        $this->assertStringContainsString($other, $changed->body);
+        $this->assertDatabaseCount('notifications', 1);
     }
 
     public function test_reply_to_a_different_recipient_is_private_to_the_new_pair(): void
@@ -375,9 +434,11 @@ class DirectMessageObjectLinkTest extends TestCase
         $first = $this->receive($uri);
         $this->assertSame($post->id, $first->quoted_post_id);
         $post->update(['visibility' => 'followers']);
-        $second = $this->receive($uri, ['quoteUrl' => $uri]);
-        $this->assertNull($second->quoted_post_id);
-        $this->assertStringContainsString($uri, $second->body);
+        foreach ([['quoteUrl' => $uri], ['quoteUrl' => $uri, 'tag' => []]] as $reference) {
+            $second = $this->receive($uri, $reference);
+            $this->assertNull($second->quoted_post_id);
+            $this->assertStringContainsString($uri, $second->body);
+        }
         $this->assertNull($this->receive($first->uri)->quoted_post_id);
         $event = Event::create(['actor_id' => $author->id, 'uri' => 'https://openbook.test/eventi/1',
             'name' => 'Segreto', 'status' => 'scheduled', 'visibility' => 'direct', 'start_at' => now()->addDay()]);

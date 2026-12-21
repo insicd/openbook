@@ -123,6 +123,12 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- I messaggi privati federati e le loro modifiche rispettano le preferenze
+  del destinatario. Con «Solo i tuoi follower» serve un follow accettato.
+- Per le chat esistenti, l’aggiornamento corregge le posizioni di lettura
+  riferite a messaggi propri senza segnare come letti gli arrivi successivi.
+- Se una modifica in chat sostituisce un post con un link non raggiungibile,
+  OpenBook conserva il nuovo link nel testo e rimuove la vecchia anteprima.
 - Una risposta privata federata indirizzata a un’altra persona va nella
   chat con il nuovo destinatario. Una menzione nel testo non dà accesso
   alla chat o al messaggio tramite il suo link. Un aggiornamento remoto

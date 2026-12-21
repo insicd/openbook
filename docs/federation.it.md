@@ -176,6 +176,15 @@ modifiche conservano i metadati originali. Altri server possono ignorarli.
 
 ## Condivisioni nei messaggi privati
 
+OpenBook verifica le preferenze del destinatario locale prima di salvare
+un messaggio privato o una sua modifica e prima di recuperare il contenuto
+condiviso. Con «Solo i tuoi follower» la richiesta di follow deve essere
+accettata. I messaggi ignorati non generano notifiche.
+
+Se una modifica sostituisce il post condiviso con un `quoteUrl` che non
+si riesce a risolvere, la vecchia anteprima scompare e il link presente
+nel testo rimane leggibile.
+
 Una risposta privata indirizzata a un’altra persona va nella chat con
 il nuovo destinatario. Il destinatario esplicito ha la precedenza sulle
 menzioni nel testo e sul messaggio padre. Un aggiornamento non può

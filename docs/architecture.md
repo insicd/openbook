@@ -371,6 +371,10 @@ shown in the visible tab. Later notifications stay unread. Sending or fetching
 messages and reading general notifications leave the read position unchanged.
 Threads use local arrival order and display the original publication date.
 
+During upgrade, read positions pointing to an outgoing message move to the
+last available incoming message before it, or reset to null if there is none.
+Valid positions and those whose message was physically removed remain unchanged.
+
 A message can reference one post, profile, event or hashtag. Threads and
 previews check access for the current viewer. A shared hashtag is stored
 separately from tags used for indexing posts. Opening it does not follow

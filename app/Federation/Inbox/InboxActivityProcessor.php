@@ -1827,19 +1827,9 @@ final class InboxActivityProcessor
      */
     private function mentionsLocalActor(array $note): bool
     {
-        $tags = is_array($note['tag'] ?? null) ? $note['tag'] : [];
+        $uris = RemotePostObject::mentionUris($note);
 
-        foreach ($tags as $tag) {
-            if (! is_array($tag) || ($tag['type'] ?? null) !== 'Mention' || ! is_string($tag['href'] ?? null)) {
-                continue;
-            }
-
-            if (Actor::query()->where('uri', $tag['href'])->where('is_local', true)->exists()) {
-                return true;
-            }
-        }
-
-        return false;
+        return $uris !== [] && Actor::query()->whereIn('uri', $uris)->where('is_local', true)->exists();
     }
 
     /**

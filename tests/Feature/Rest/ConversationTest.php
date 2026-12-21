@@ -80,6 +80,35 @@ class ConversationTest extends TestCase
         $this->withoutHeader('Authorization')->getJson($url, $headers)->assertUnauthorized();
     }
 
+    public function test_migration_realigns_only_outgoing_read_positions_and_preserves_unread_messages(): void
+    {
+        $this->freezeSecond();
+        $first = $this->composer->send($this->alice->actor, $this->bob->actor, 'First');
+        $reply = $this->composer->send($this->bob->actor, $this->alice->actor, 'Reply');
+        $later = $this->composer->send($this->alice->actor, $this->bob->actor, 'Still unread');
+        $later->update(['published_at' => now()->subDay()]);
+        foreach ([[$this->alice, $first], [$this->bob, $reply]] as [$user, $outgoing]) {
+            DB::table('conversation_reads')->insert([
+                'conversation_id' => $first->conversation_id, 'user_id' => $user->id,
+                'last_read_at' => $outgoing->created_at, 'last_read_message_id' => $outgoing->id,
+            ]);
+        }
+
+        $migration = require database_path('migrations/2026_12_22_000002_realign_conversation_read_positions.php');
+        $migration->up();
+        $migration->up();
+        $this->assertDatabaseHas('conversation_reads', ['user_id' => $this->alice->id,
+            'last_read_message_id' => null, 'last_read_at' => null]);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonPath('0.conversationLastReadMessageId', $first->id);
+        $url = self::URL.$first->conversation_id;
+        $this->getJson($url)->assertOk()->assertJsonPath('conversationLastReadMessageId', $first->id)
+            ->assertJsonPath('conversationUnread', true);
+        $this->patchJson($url, ['conversationLastReadMessageId' => $first->id])->assertOk()
+            ->assertJsonPath('conversationUnread', true);
+        $this->patchJson($url, ['conversationLastReadMessageId' => $later->id])->assertOk()
+            ->assertJsonPath('conversationUnread', false);
+    }
+
     public function test_partial_reads_are_monotonic_private_and_follow_arrival_order(): void
     {
         $this->freezeSecond();

@@ -168,6 +168,19 @@ final class RemotePostObject
         return array_values(array_unique($uris));
     }
 
+    /** @return list<string> */
+    public static function mentionUris(array $note): array
+    {
+        $uris = [];
+        foreach ((array) ($note['tag'] ?? []) as $tag) {
+            if (is_array($tag) && ($tag['type'] ?? null) === 'Mention' && is_string($tag['href'] ?? null)) {
+                $uris[] = $tag['href'];
+            }
+        }
+
+        return array_values(array_unique($uris));
+    }
+
     /**
      * Flag esplicito Mastodon/litepub ({@code directMessage: true}) su Note DM.
      *

@@ -29,23 +29,30 @@ final class DirectMessageShareResolver
     /** @param list<ObjectLink> $links */
     public function sync(Post $message, Actor $sender, array $links, ?string $quoteUri): void
     {
-        if (! $message->isDirectMessage() || ($links === [] && $message->wasRecentlyCreated)) {
+        if (! $message->isDirectMessage()) {
+            return;
+        }
+
+        $quoteOnly = $links === [] && $quoteUri !== null;
+        if ($quoteOnly) {
+            $links[] = new ObjectLink($quoteUri, $quoteUri);
+        }
+        if ($links === [] && $message->wasRecentlyCreated) {
             return;
         }
 
         $link = count($links) === 1 ? $links[0] : null;
         $target = $link === null ? null : $this->targetForMessage($message, $sender, $link, $quoteUri);
         $attributes = [
+            'quoted_post_id' => $target instanceof Post ? $target->id : null,
             'quoted_actor_id' => $target instanceof Actor ? $target->id : null,
             'quoted_event_id' => $target instanceof Event ? $target->id : null,
             'quoted_hashtag_id' => $target instanceof Hashtag ? $target->id : null,
         ];
-        // Only a note without explicit references delegates quoted_post_id to the ordinary quote pipeline.
-        if ($links !== []) {
-            $attributes['quoted_post_id'] = $target instanceof Post ? $target->id : null;
-        }
         if ($target !== null) {
-            $attributes['body'] = $link->withoutFallback($message->body);
+            $attributes['body'] = $quoteOnly
+                ? RemotePostObject::stripQuoteFallbackFromBody($message->body, $quoteUri)
+                : $link->withoutFallback($message->body);
         }
 
         $message->fill($attributes);

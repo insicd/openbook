@@ -179,6 +179,12 @@ Sul web la [schermata della chat](../public/assets/js/messages-live.js)
 conferma la lettura quando mostra i messaggi nella scheda visibile.
 L’invio e il caricamento da soli non avanzano la posizione di lettura.
 
+La migration corregge i cursori storici sui messaggi propri cercando il
+precedente messaggio ricevuto disponibile in ordine di arrivo locale
+(`created_at`, `id`). In sua assenza azzera entrambi i campi. Non modifica
+le notifiche, i cursori già validi o quelli senza un autore verificabile.
+Il rollback conserva la correzione, compatibile con le versioni precedenti.
+
 ## 5. Autorizzazione e visibilità
 
 - Richiedere Bearer con scope `api`, utente e Actor attivi. Per l’invio
@@ -315,6 +321,12 @@ La resa sulle altre piattaforme resta da verificare.
 
 ### Ingresso
 
+- Applicare `DirectMessagePolicy` anche alle modifiche federate prima della
+  persistenza e della risoluzione delle condivisioni. Ignorare le consegne
+  senza destinatario locale identificabile o vietate dalle sue preferenze.
+- Applicare a `quoteUrl` senza allegato gli stessi controlli di visibilità
+  degli allegati. Se il riferimento non è accessibile, rimuovere la vecchia
+  anteprima e lasciare intatto il link nel testo.
 - `inReplyTo` preserva la natura privata della risposta. La chat dipende
   dalla coppia mittente e destinatario corrente. Con destinatari espliciti
   in `to` o `cc`, una menzione testuale non conferisce accesso.
