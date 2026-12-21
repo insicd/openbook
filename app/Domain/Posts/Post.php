@@ -41,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $quoted_post_id
  * @property string|null $quoted_actor_id
  * @property string|null $quoted_event_id
+ * @property string|null $quoted_hashtag_id
  * @property string|null $title
  * @property string|null $content_warning
  * @property string $body
@@ -61,6 +62,7 @@ use Illuminate\Support\Carbon;
  * @property-read Post|null $quotedPost
  * @property-read Actor|null $quotedActor
  * @property-read Event|null $quotedEvent
+ * @property-read Hashtag|null $quotedHashtag
  */
 class Post extends Model
 {
@@ -117,6 +119,7 @@ class Post extends Model
         'quoted_post_id',
         'quoted_actor_id',
         'quoted_event_id',
+        'quoted_hashtag_id',
         'title',
         'content_warning',
         'body',
@@ -206,6 +209,11 @@ class Post extends Model
     public function quotedEvent(): BelongsTo
     {
         return $this->belongsTo(Event::class, 'quoted_event_id');
+    }
+
+    public function quotedHashtag(): BelongsTo
+    {
+        return $this->belongsTo(Hashtag::class, 'quoted_hashtag_id');
     }
 
     public function attachments(): HasMany

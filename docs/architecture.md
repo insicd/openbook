@@ -346,6 +346,11 @@ the latest incoming message shown in the visible tab. Sending or fetching
 messages and reading general notifications leave the read position unchanged.
 Threads use local arrival order and display the original publication date.
 
+A message can reference one post, profile, event or hashtag. Threads and
+previews check access for the current viewer. A shared hashtag is stored
+separately from tags used for indexing posts. Opening it does not follow
+the tag, and the message stays private.
+
 ## World, communities and events
 
 **World** shows public remote content already known to the instance. **Discover**

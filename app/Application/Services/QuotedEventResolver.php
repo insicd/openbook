@@ -7,7 +7,7 @@ use App\Federation\Actors\Actor;
 
 final class QuotedEventResolver
 {
-    public function resolveForShare(?Actor $viewer, ?string $eventId): ?Event
+    public function resolveForShare(?Actor $viewer, ?string $eventId, ?Actor $recipient = null): ?Event
     {
         if ($viewer === null || $eventId === null || $eventId === '') {
             return null;
@@ -18,6 +18,7 @@ final class QuotedEventResolver
             ->whereKey($eventId)
             ->where('status', '!=', Event::STATUS_DELETED)
             ->visibleTo($viewer)
+            ->when($recipient, fn ($query) => $query->visibleTo($recipient))
             ->first();
 
         return $event?->actor?->isRemotelySuspended() ? null : $event;

@@ -158,6 +158,8 @@ l’account ha abilitato la condivisione sul Fediverso.
 
 ## Condivisioni nei messaggi privati
 
+Per un hashtag condiviso, il messaggio in uscita include un link alla pagina web del tag.
+
 Quando condividi un post, un profilo o un evento in chat, Openbook invia un
 link leggibile e un riferimento [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/)
 al contenuto originale. Il link a un profilo remoto punta al server di origine.

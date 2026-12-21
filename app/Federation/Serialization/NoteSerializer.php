@@ -33,7 +33,7 @@ final class NoteSerializer
      */
     public static function forPost(Post $post, bool $includeInteractionTotals = false): array
     {
-        $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'community.actor', 'location', 'poll.options']);
+        $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'quotedHashtag', 'community.actor', 'location', 'poll.options']);
 
         $actor = $post->actor;
         $uri = self::postUri($post);
@@ -45,8 +45,12 @@ final class NoteSerializer
         }
 
         $objectLink = self::sharedObject($post);
-        if ($objectLink !== null) {
-            $url = e($objectLink->label);
+        $label = $objectLink?->label;
+        if ($post->isDirectMessage() && $post->quotedHashtag !== null) {
+            $label = route('hashtags.show', $post->quotedHashtag->name);
+        }
+        if ($label !== null) {
+            $url = e($label);
             $content .= '<p><a href="'.$url.'">'.$url.'</a></p>';
         }
 

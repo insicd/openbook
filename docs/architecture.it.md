@@ -353,6 +353,11 @@ scaricare messaggi o leggere le notifiche generali lascia invariata la
 posizione di lettura. Il thread segue l’ordine di arrivo sull’istanza,
 mentre la data mostrata sul messaggio resta quella della pubblicazione originale.
 
+Un messaggio può includere un solo riferimento a un post, un profilo, un
+evento o un hashtag. Chat e anteprime verificano la visibilità per chi legge.
+Il riferimento a un hashtag esistente è separato dai tag che indicizzano i
+post. Aprirlo non attiva il follow e la condivisione resta privata.
+
 ## Mondo, community ed eventi
 
 **Mondo** mostra contenuti pubblici remoti già conosciuti dall’istanza. **Scopri**

@@ -48,7 +48,6 @@ final class ConversationListQuery
     public function latestMessagePreview(Conversation $conversation): ?Post
     {
         return $this->messageQuery($conversation)
-            ->with('actor.user.profile')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->first();
@@ -97,12 +96,22 @@ final class ConversationListQuery
     {
         return [
             'actor.user.profile',
-            'quotedPost' => fn ($query) => $query->availableTo($viewer)
-                ->with(['actor.user.profile', 'community.actor', 'media.thumbnail', 'hashtags']),
+            ...$this->shareRelations($viewer),
+            'quotedPost.actor.user.profile', 'quotedPost.community.actor', 'quotedPost.media.thumbnail', 'quotedPost.hashtags',
+            'quotedActor.user.profile',
+            'quotedEvent.actor.user.profile', 'quotedEvent.location', 'quotedEvent.media.thumbnail',
+        ];
+    }
+
+    /** @return array<int|string, string|\Closure> */
+    public function shareRelations(Actor $viewer): array
+    {
+        return [
+            'quotedHashtag',
+            'quotedPost' => fn ($query) => $query->availableTo($viewer),
             'quotedActor' => fn ($query) => $query->where('type', Actor::TYPE_PERSON)
-                ->where('status', Actor::STATUS_ACTIVE)->where('remote_suspended', false)->with('user.profile'),
-            'quotedEvent' => fn ($query) => $query->where('status', '!=', Event::STATUS_DELETED)->visibleTo($viewer)
-                ->with(['actor.user.profile', 'location', 'media.thumbnail']),
+                ->where('status', Actor::STATUS_ACTIVE)->where('remote_suspended', false),
+            'quotedEvent' => fn ($query) => $query->where('status', '!=', Event::STATUS_DELETED)->visibleTo($viewer),
         ];
     }
 

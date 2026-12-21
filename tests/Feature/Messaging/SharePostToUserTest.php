@@ -110,6 +110,14 @@ class SharePostToUserTest extends TestCase
         $this->actingAs($bob)->get(route('posts.show', $post))->assertNotFound();
         $this->get(route('messages.show', $thread))->assertOk()->assertSee('Ciao Bob')->assertDontSee($post->body);
         $this->getJson(route('messages.feed', $thread))->assertOk()->assertJsonPath('messages.0.quote_html', '');
+
+        $this->actingAs($alice)->postJson(route('messages.store', $thread), [
+            'quoted_post_id' => $post->id,
+        ])->assertCreated();
+        $this->get(route('messages.index'))->assertOk()->assertSee(__('openbook.messages.shared_post_preview'));
+        $this->actingAs($bob)->get(route('messages.index'))->assertOk()
+            ->assertSee(__('openbook.messages.share_unavailable'))
+            ->assertDontSee(__('openbook.messages.shared_post_preview'));
     }
 
     public function test_a_private_message_can_cite_a_post_without_counting_as_a_public_share(): void

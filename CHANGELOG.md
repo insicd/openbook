@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le chat e le anteprime dei messaggi mostrano gli hashtag condivisi.
+  Il riferimento apre la pagina del tag senza seguirlo automaticamente
+  né aggiungere il messaggio al feed pubblico.
 - **Condivisioni nei messaggi privati federati**. Openbook invia e riconosce
   i riferimenti FEP-e232 a post, profili ed eventi. Il destinatario vede la
   scheda se può accedere al contenuto. Per i profili remoti il link nel

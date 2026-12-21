@@ -190,7 +190,7 @@ class ShareProfileToUserTest extends TestCase
             $bob->actor,
             'Ti consiglio questo profilo',
             $conversation,
-            quotedActor: $carol->actor,
+            shareIds: ['quoted_actor_id' => $carol->actor->id],
         );
         $note = NoteSerializer::forPost($message);
         $this->assertSame($carol->actor->activityPubId(), $note['tag'][1]['href']);

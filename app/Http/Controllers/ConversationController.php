@@ -22,6 +22,7 @@ use App\Http\Requests\Messages\StartMessageRequest;
 use App\Http\Requests\Messages\StoreMessageRequest;
 use App\Support\UserDate;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,13 +49,16 @@ class ConversationController extends Controller
         $viewer = $request->user()->actor;
         $paginator = $this->conversations->forActor($viewer);
 
-        $previews = [];
+        $previews = new Collection;
         $unreadFlags = [];
 
         foreach ($paginator as $conversation) {
             $previews[$conversation->id] = $this->conversations->latestMessagePreview($conversation);
             $unreadFlags[$conversation->id] = $this->readTracker->isUnread($conversation, $viewer);
         }
+
+        $previews->filter(fn (?Post $post) => $post !== null && blank($post->body))
+            ->load($this->conversations->shareRelations($viewer));
 
         return view('messages.index', [
             'conversations' => $paginator,
@@ -135,6 +139,8 @@ class ConversationController extends Controller
 
         $actors = $this->mentionSuggest->forPrefix($prefix, $viewer, includeRemoteApplications: true);
 
+        $shareQuery = $actors->isEmpty() ? [] : $this->shareQueryParameters($request);
+
         return response()->json([
             'suggestions' => $actors->map(fn (Actor $actor) => [
                 'handle' => $actor->isLocal()
@@ -143,7 +149,7 @@ class ConversationController extends Controller
                 'display_name' => $actor->displayNameForText(),
                 'avatar_url' => $actor->avatarUrl(),
                 'is_local' => $actor->isLocal(),
-                'open_url' => $this->openUrlFor($actor, $this->shareQueryParameters($request)),
+                'open_url' => $this->openUrlFor($actor, $shareQuery),
             ])->values(),
         ]);
     }
@@ -177,8 +183,6 @@ class ConversationController extends Controller
     }
 
     /**
-     * Parametro ?quote= (post) o ?share= (profilo) da portare nel thread.
-     *
      * @return array<string, string>
      */
     private function shareQueryParameters(Request $request): array
@@ -261,30 +265,12 @@ class ConversationController extends Controller
         $conversation->load(['participantLow', 'participantHigh']);
         $recipient = $conversation->otherParticipant($viewer);
 
-        $quotedId = $request->validated('quoted_post_id') ?? null;
-        $quoted = $this->quotedPostResolver->resolveForShare(
-            $viewer,
-            is_string($quotedId) ? $quotedId : null,
-        );
-        $quotedActorId = $request->validated('quoted_actor_id') ?? null;
-        $quotedActor = $this->quotedActorResolver->resolveForShare(
-            $viewer,
-            is_string($quotedActorId) ? $quotedActorId : null,
-        );
-        $quotedEventId = $request->validated('quoted_event_id') ?? null;
-        $quotedEvent = $this->quotedEventResolver->resolveForShare(
-            $viewer,
-            is_string($quotedEventId) ? $quotedEventId : null,
-        );
-
         $post = $this->messageComposer->send(
             $viewer,
             $recipient,
-            (string) ($request->validated('body') ?? ''),
+            (string) $request->validated('body'),
             $conversation,
-            $quoted,
-            $quotedActor,
-            $quotedEvent,
+            $request->safe()->except('body'),
         );
 
         if ($request->expectsJson()) {

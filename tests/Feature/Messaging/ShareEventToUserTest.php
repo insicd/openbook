@@ -95,6 +95,10 @@ class ShareEventToUserTest extends TestCase
             'quoted_event_id' => $event->id,
         ])->assertUnprocessable()->assertJsonValidationErrors('quoted_event_id');
 
+        $this->actingAs($bob)->postJson(route('messages.store', $conversation), [
+            'body' => 'Anche con testo', 'quoted_event_id' => $event->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('quoted_event_id');
+
         $this->assertDatabaseMissing('posts', ['quoted_event_id' => $event->id]);
     }
 
