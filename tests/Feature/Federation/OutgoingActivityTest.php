@@ -187,7 +187,13 @@ class OutgoingActivityTest extends TestCase
             'accepted_at' => now(),
         ]);
 
-        $post = app(PostComposer::class)->compose($author->actor, ['body' => 'Versione iniziale federata.']);
+        $post = app(PostComposer::class)->compose($author->actor, [
+            'body' => 'Versione iniziale federata.',
+            'generator' => ['name' => 'ImagoBook', 'version' => '0.1.0'],
+        ]);
+        $expected = ['type' => 'Application', 'name' => 'ImagoBook', 'softwareVersion' => '0.1.0'];
+        Queue::assertPushed(DeliverActivityJob::class, fn ($job) => $job->activity['type'] === 'Create'
+            && $job->activity['object']['generator'] === $expected);
 
         Queue::fake();
 
@@ -197,6 +203,8 @@ class OutgoingActivityTest extends TestCase
         ])->assertRedirect(route('posts.show', $post));
 
         $this->assertActivityDispatchedTo($follower->endpoints->shared_inbox, 'Update');
+        Queue::assertPushed(DeliverActivityJob::class, fn ($job) => $job->activity['type'] === 'Update'
+            && $job->activity['object']['generator'] === $expected);
     }
 
     public function test_deleting_a_local_post_delivers_a_delete_activity_to_a_remote_follower(): void

@@ -15,6 +15,7 @@ use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
+use App\Domain\Posts\PostGenerator;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Outbox\RemoteOutboxFetcher;
@@ -237,6 +238,15 @@ final class RemoteNoteUpserter
         RemoteReactionCountSync::applyFromNote($post, $note);
 
         $direct = $post->visibility === Post::VISIBILITY_DIRECT;
+        $generator = $note['generator'] ?? null;
+        if ($wasNew && ! $direct && ($generator['type'] ?? null) === 'Application') {
+            PostGenerator::recordFor($post, [
+                'name' => $generator['name'] ?? null,
+                'version' => $generator['softwareVersion'] ?? null,
+                'platform' => $generator['operatingSystem'] ?? null,
+            ]);
+        }
+
         if ($wasNew || ($direct && $post->conversation_id === null)) {
             $audience = RemotePostObject::recipientUris($note, $actor->uri);
             $recipient = $this->attachAudienceRecipients($post, $audience, $actor);

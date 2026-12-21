@@ -33,6 +33,7 @@ class NoteContentNegotiationTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/activity+json; charset=utf-8');
+        $response->assertJsonMissingPath('generator');
         $response->assertJsonPath('@context.1.Hashtag', 'as:Hashtag');
         $response->assertJson([
             'id' => url("/posts/{$post->id}"),
@@ -108,7 +109,10 @@ class NoteContentNegotiationTest extends TestCase
         $author = $this->createFullAccount('cancellatore');
         $post = $this->publishPost($author, 'Post che verra eliminato.');
 
+        $post->generator()->create(['software' => 'Example']);
+        $post->load('generator');
         $post->update(['status' => Post::STATUS_DELETED, 'body' => '']);
+        $this->assertNull($post->generator);
 
         $response = $this->get(route('posts.show', $post), ['Accept' => 'application/activity+json']);
 

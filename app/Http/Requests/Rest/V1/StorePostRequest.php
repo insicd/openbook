@@ -4,6 +4,7 @@ namespace App\Http\Requests\Rest\V1;
 
 use App\Application\Services\NearestCityFinder;
 use App\Domain\Posts\Post;
+use App\Domain\Posts\PostGenerator;
 use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Requests\Posts\AttachmentRules;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
@@ -62,9 +63,9 @@ final class StorePostRequest extends FormRequest
                 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
             'postGenerator' => ['sometimes', 'array'],
-            'postGenerator.name' => ['nullable', 'string', 'max:64'],
-            'postGenerator.platform' => ['nullable', 'string', 'max:32'],
-            'postGenerator.version' => ['nullable', 'string', 'max:32'],
+            'postGenerator.name' => ['nullable', 'string', 'max:'.PostGenerator::NAME_LIMIT],
+            'postGenerator.platform' => ['nullable', 'string', 'max:'.PostGenerator::PLATFORM_LIMIT],
+            'postGenerator.version' => ['nullable', 'string', 'max:'.PostGenerator::VERSION_LIMIT],
             'postAttributes' => ['sometimes', 'array'],
             'postAttributes.postLocation' => ['sometimes', 'array', 'required_array_keys:locationLatitude,locationLongitude'],
             'postAttributes.postLocation.locationLatitude' => ['required_with:postAttributes.postLocation', 'numeric:strict', 'between:-90,90'],

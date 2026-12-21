@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- OpenBook invia e riceve l’applicazione di origine dei post tramite
+  `generator` in ActivityPub. La versione, se indicata, è consultabile sui
+  post pubblici anche se non compare nelle risposte REST.
 - Le app possono indicare nome, piattaforma e versione con `postGenerator`
   alla creazione di un post via REST, anche con allegati. Le risposte REST
   mostrano solo nome e piattaforma quando disponibili.

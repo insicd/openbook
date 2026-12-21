@@ -51,6 +51,7 @@ final class RemoteActorDeletionService
             app(HashtagStats::class)->deletingActor($lockedActor->id);
 
             DB::table('post_hashtags')->whereIn('post_id', clone $authoredPostIds)->delete();
+            DB::table('posts_generator')->whereIn('post_id', clone $authoredPostIds)->delete();
             DB::table('post_locations')->whereIn('post_id', clone $authoredPostIds)->delete();
             Mention::query()
                 ->where('mentionable_type', (new Post)->getMorphClass())

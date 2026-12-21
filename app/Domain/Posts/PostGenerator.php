@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class PostGenerator extends Model
 {
+    public const NAME_LIMIT = 64;
+
+    public const PLATFORM_LIMIT = 32;
+
+    public const VERSION_LIMIT = 32;
+
     protected $table = 'posts_generator';
 
     protected $primaryKey = 'post_id';
@@ -18,17 +24,28 @@ class PostGenerator extends Model
 
     protected $fillable = ['software', 'platform', 'version'];
 
-    /** @param  array{name?: ?string, platform?: ?string, version?: ?string}  $generator */
+    /** @param  array{name?: mixed, platform?: mixed, version?: mixed}  $generator */
     public static function recordFor(Post $post, array $generator): void
     {
         $values = array_filter([
-            'software' => trim($generator['name'] ?? ''),
-            'platform' => trim($generator['platform'] ?? ''),
-            'version' => trim($generator['version'] ?? ''),
-        ], static fn (string $value): bool => $value !== '');
+            'software' => self::field($generator['name'] ?? null, self::NAME_LIMIT),
+            'platform' => self::field($generator['platform'] ?? null, self::PLATFORM_LIMIT),
+            'version' => self::field($generator['version'] ?? null, self::VERSION_LIMIT),
+        ], 'filled');
 
         if ($values !== []) {
-            $post->generator()->create($values);
+            $post->setRelation('generator', $post->generator()->create($values));
         }
+    }
+
+    private static function field(mixed $value, int $limit): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return mb_strlen($value) <= $limit ? $value : null;
     }
 }

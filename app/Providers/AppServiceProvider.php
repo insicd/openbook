@@ -69,6 +69,8 @@ class AppServiceProvider extends ServiceProvider
         Post::updated(function (Post $post): void {
             app(ConversationReadTracker::class)->invalidateOnPostChange($post);
             if ($post->wasChanged('status') && $post->status === Post::STATUS_DELETED) {
+                $post->generator()->delete();
+                $post->unsetRelation('generator');
                 app(PollLifecycle::class)->removeFromDeletedPost($post);
             }
         });

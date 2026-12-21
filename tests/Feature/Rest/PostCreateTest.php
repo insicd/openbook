@@ -78,6 +78,11 @@ class PostCreateTest extends TestCase
             'postContent' => 'Edited', 'postGenerator' => ['name' => 'Other', 'version' => '1.0'],
         ])->assertOk()->assertJsonPath('postGenerator', $visible);
         $this->getJson('/rest/v1/posts/'.$id)->assertOk()->assertJsonPath('postGenerator', $visible);
+        $this->get(route('posts.show', $id), ['Accept' => 'application/activity+json'])->assertOk()
+            ->assertJsonPath('generator.type', 'Application')
+            ->assertJsonPath('generator.name', 'ImagoBook')
+            ->assertJsonPath('generator.softwareVersion', '0.1.0')
+            ->assertJsonPath('generator.operatingSystem', 'iOS');
         $this->assertDatabaseHas('posts_generator', [
             'post_id' => $id, 'software' => 'ImagoBook', 'platform' => 'iOS', 'version' => '0.1.0',
         ]);

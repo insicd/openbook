@@ -27,10 +27,16 @@ class LocalPollFoundationsTest extends TestCase
             ->assertJsonPath('oneOf.0.replies.totalItems', 0)
             ->assertJsonPath('@context.1.votersCount', 'http://joinmastodon.org/ns#votersCount')
             ->assertJsonPath('@context.2.Hashtag', 'as:Hashtag')
+            ->assertJsonPath('@context.3.softwareVersion', 'https://schema.org/softwareVersion')
+            ->assertJsonPath('@context.3.operatingSystem', 'https://schema.org/operatingSystem')
+            ->assertJsonPath('generator.name', 'OpenBook')
+            ->assertJsonPath('generator.operatingSystem', 'Web')
+            ->assertJsonPath('generator.softwareVersion', config('openbook.version'))
             ->assertJsonPath('tag.0.name', '#weekend');
         $outbox = LocalActorUrls::forUsername($user->username)['outbox'];
         $this->get($outbox.'?page=1', ['Accept' => 'application/activity+json'])
             ->assertOk()->assertJsonPath('orderedItems.0.object.type', 'Question')
+            ->assertJsonPath('orderedItems.0.object.generator.softwareVersion', config('openbook.version'))
             ->assertJsonPath('orderedItems.0.object.id', NoteSerializer::postUri($post));
     }
 

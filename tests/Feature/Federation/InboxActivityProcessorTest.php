@@ -1002,6 +1002,37 @@ class InboxActivityProcessorTest extends TestCase
         $this->assertSame('2026-08-04 12:30:00', $post->published_at?->format('Y-m-d H:i:s'));
     }
 
+    public function test_only_the_original_application_is_imported_even_when_updates_replace_or_omit_it(): void
+    {
+        Queue::fake();
+        Http::preventStrayRequests();
+        $reader = $this->createFullAccount('appreader');
+        $author = $this->createRemoteActor('publisher');
+        app(FollowManager::class)->follow($reader->actor, $author)
+            ->update(['status' => Follow::STATUS_ACCEPTED, 'accepted_at' => now()]);
+        $uri = $author->uri.'/posts/app';
+        $generator = ['type' => 'Application', 'name' => 'ImagoBook', 'operatingSystem' => 'iOS', 'softwareVersion' => '0.1.0'];
+        foreach ([$generator, ['type' => 'Application', 'name' => 'Other'], null] as $revision => $app) {
+            $note = [
+                'type' => 'Note', 'id' => $uri, 'attributedTo' => $author->uri,
+                'to' => [NoteSerializer::PUBLIC_STREAM], 'content' => '<p>Revision '.$revision.'</p>',
+                'published' => now()->subMinute()->toAtomString(),
+                'updated' => now()->subSeconds(5 - $revision)->toAtomString(),
+            ];
+            if ($app !== null) {
+                $note['generator'] = $app;
+            }
+            $this->assertSame(InboxItem::STATUS_PROCESSED, $this->process([
+                'id' => $uri.'/activity/'.$revision, 'type' => $revision === 0 ? 'Create' : 'Update',
+                'actor' => $author->uri, 'object' => $note,
+            ], $author));
+            $post = Post::where('uri', $uri)->sole();
+            $this->assertSame('Revision '.$revision, $post->body);
+            $this->assertEquals($generator, NoteSerializer::forPost($post)['generator']);
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_a_remote_note_location_is_stored_as_a_snapshot(): void
     {
         Queue::fake();
@@ -1519,6 +1550,7 @@ class InboxActivityProcessorTest extends TestCase
             'published_at' => now(),
         ]);
 
+        $post->generator()->create(['software' => 'Example']);
         $activity = [
             'id' => $noteUri.'/elimina',
             'type' => 'Delete',
@@ -1532,6 +1564,7 @@ class InboxActivityProcessorTest extends TestCase
         $post->refresh();
         $this->assertSame(Post::STATUS_DELETED, $post->status);
         $this->assertSame('', $post->body);
+        $this->assertNull($post->generator);
     }
 
     public function test_a_delete_of_a_remote_actor_releases_its_identity_and_redacts_its_content(): void
@@ -1561,6 +1594,8 @@ class InboxActivityProcessorTest extends TestCase
             'status' => Post::STATUS_PUBLISHED,
             'published_at' => now(),
         ]);
+        $remotePost->generator()->create(['software' => 'Remote']);
+        $localPost->generator()->create(['software' => 'Local']);
         $remoteComment = Comment::query()->create([
             'post_id' => $localPost->id,
             'actor_id' => $remote->id,
@@ -1631,6 +1666,8 @@ class InboxActivityProcessorTest extends TestCase
         $this->assertDatabaseMissing('actor_endpoints', ['actor_id' => $remote->id]);
 
         $remotePost->refresh();
+        $this->assertNull($remotePost->generator);
+        $this->assertSame('Local', $localPost->fresh()->generator->software);
         $this->assertSame(Post::STATUS_DELETED, $remotePost->status);
         $this->assertSame('', $remotePost->body);
         $this->assertNull($remotePost->uri);

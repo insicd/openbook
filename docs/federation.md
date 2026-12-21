@@ -150,6 +150,22 @@ blocks access, the image may become unavailable. Content from some services
 depends on their federation behavior: for example, Threads makes posts received
 after following available when the account has enabled Fediverse sharing.
 
+## Publishing application
+
+When available, OpenBook includes the publishing application in the
+ActivityStreams `generator` of a post (`Note` or `Question`). The embedded
+`Application` can include `name`, `operatingSystem` and `softwareVersion`.
+OpenBook maps the latter two fields to [operatingSystem](https://schema.org/operatingSystem)
+and [softwareVersion](https://schema.org/softwareVersion) in the JSON-LD context.
+
+The application is self-reported. **The version can be read on public posts
+via ActivityPub**, even though REST responses omit it. Followers-only posts
+keep their audience. Comments and private messages omit the generator.
+
+OpenBook reads the embedded application when first importing a post.
+It ignores invalid fields and does not fetch application links. Edits
+preserve the original metadata. Other servers may ignore these fields.
+
 ## Sharing in private messages
 
 A private reply addressed to a different person goes to the conversation

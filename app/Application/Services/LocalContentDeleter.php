@@ -45,7 +45,6 @@ final class LocalContentDeleter
                 $statsBefore = app(HashtagStats::class)->snapshot($content);
                 $content->update(['title' => null, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
                 $content->location()->delete();
-                $content->generator()->delete();
                 app(HashtagStats::class)->changed($statsBefore, null);
             } elseif ($content instanceof Comment) {
                 $this->comments->delete($content);

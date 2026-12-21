@@ -4,8 +4,10 @@ namespace Tests\Feature\Federation;
 
 use App\Domain\Posts\Post;
 use App\Federation\Inbox\RemoteNoteUpserter;
+use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesRemoteActors;
 use Tests\TestCase;
@@ -104,6 +106,40 @@ class RemoteNoteUpserterTest extends TestCase
             'id' => $post->id,
             'published_at' => '2026-10-10 14:00:00',
         ]);
+    }
+
+    public function test_malformed_generators_and_links_do_not_prevent_import_or_trigger_fetches(): void
+    {
+        Http::preventStrayRequests();
+        $author = $this->createRemoteActor('badgenerator');
+        foreach (['https://other.example/app', ['type' => 'Link', 'href' => 'https://other.example/app'],
+            ['type' => 'Person', 'name' => 'Other'], ['type' => 'Application', 'name' => ['bad'],
+                'operatingSystem' => false, 'softwareVersion' => str_repeat('a', 33)],
+        ] as $index => $generator) {
+            $uri = $author->uri.'/statuses/'.$index;
+            $post = app(RemoteNoteUpserter::class)->upsertPost([
+                'id' => $uri, 'type' => 'Note', 'attributedTo' => $author->uri,
+                'to' => ['https://www.w3.org/ns/activitystreams#Public'], 'generator' => $generator,
+            ], $uri, $author, 'Still valid', now());
+            $this->assertSame('Still valid', $post->body);
+            $this->assertNull($post->generator);
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_a_valid_name_survives_invalid_optional_fields_without_extra_context(): void
+    {
+        $author = $this->createRemoteActor('partialgenerator');
+        $uri = $author->uri.'/statuses/1';
+        $post = app(RemoteNoteUpserter::class)->upsertPost([
+            'id' => $uri, 'type' => 'Note', 'attributedTo' => $author->uri,
+            'to' => [NoteSerializer::PUBLIC_STREAM],
+            'generator' => ['type' => 'Application', 'name' => 'Example', 'operatingSystem' => [], 'softwareVersion' => 42],
+        ], $uri, $author, 'Example', now());
+
+        $note = NoteSerializer::forPost($post->fresh());
+        $this->assertSame(['type' => 'Application', 'name' => 'Example'], $note['generator']);
+        $this->assertSame('https://www.w3.org/ns/activitystreams', $note['@context']);
     }
 
     private function savePost(string $published, ?Post $post = null, string $body = 'Post remoto', ?string $updatedAt = null): Post

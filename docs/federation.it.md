@@ -156,6 +156,24 @@ I contenuti di alcuni servizi dipendono dalle loro modalità di federazione:
 per esempio Threads rende disponibili i post ricevuti dopo il follow quando
 l’account ha abilitato la condivisione sul Fediverso.
 
+## Applicazione di origine
+
+Quando disponibile, OpenBook include l’applicazione di origine nella proprietà
+ActivityStreams `generator` del post (`Note` o `Question`). L’oggetto
+`Application` può contenere `name`, `operatingSystem` e `softwareVersion`.
+Nel contesto JSON-LD OpenBook associa gli ultimi due campi a
+[operatingSystem](https://schema.org/operatingSystem) e
+[softwareVersion](https://schema.org/softwareVersion).
+
+L’applicazione dichiara i propri dati. **La versione è consultabile sui post
+pubblici via ActivityPub**, anche se viene omessa nelle risposte REST.
+I post per soli follower mantengono gli stessi destinatari. Commenti
+e messaggi privati non includono il generatore.
+
+OpenBook legge l’applicazione incorporata alla prima importazione del post.
+Ignora i campi non validi senza scaricare i link alle applicazioni. Le
+modifiche conservano i metadati originali. Altri server possono ignorarli.
+
 ## Condivisioni nei messaggi privati
 
 Una risposta privata indirizzata a un’altra persona va nella chat con

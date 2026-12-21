@@ -27,6 +27,18 @@ final class NoteSerializer
 {
     public const PUBLIC_STREAM = 'https://www.w3.org/ns/activitystreams#Public';
 
+    private const BASE_RELATIONS = [
+        'actor.endpoints', 'media.thumbnail', 'hashtags', 'mentions.actor', 'quotedPost',
+        'community.actor', 'location', 'poll.options',
+    ];
+
+    public const POST_RELATIONS = [...self::BASE_RELATIONS, 'generator'];
+
+    private const GENERATOR_CONTEXT = [
+        'softwareVersion' => 'https://schema.org/softwareVersion',
+        'operatingSystem' => 'https://schema.org/operatingSystem',
+    ];
+
     public const HASHTAG_CONTEXT = ['Hashtag' => 'as:Hashtag'];
 
     /**
@@ -34,7 +46,8 @@ final class NoteSerializer
      */
     public static function forPost(Post $post, bool $includeInteractionTotals = false): array
     {
-        $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'community.actor', 'location', 'poll.options']);
+        $message = $post->visibility === Post::VISIBILITY_DIRECT || $post->conversation_id !== null;
+        $post->loadMissing($message ? self::BASE_RELATIONS : self::POST_RELATIONS);
 
         $actor = $post->actor;
         $uri = self::postUri($post);
@@ -162,6 +175,22 @@ final class NoteSerializer
             $note['@context'] = [...(array) $note['@context'], self::HASHTAG_CONTEXT];
         }
 
+        if ($message || $post->generator === null) {
+            return $note;
+        }
+
+        $generator = $post->generator;
+        $note['generator'] = array_filter([
+            'type' => 'Application',
+            'name' => $generator->software,
+            'softwareVersion' => $generator->version,
+            'operatingSystem' => $generator->platform,
+        ], 'filled');
+        $context = array_intersect_key(self::GENERATOR_CONTEXT, $note['generator']);
+        if ($context !== []) {
+            $note['@context'] = [...(array) $note['@context'], $context];
+        }
+
         return $note;
     }
 
@@ -198,7 +227,7 @@ final class NoteSerializer
      */
     public static function forComment(Comment $comment, ?CommentAudience $audience = null): array
     {
-        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media']);
+        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media.thumbnail']);
 
         $actor = $comment->actor;
         $uri = self::commentUri($comment);
@@ -450,8 +479,6 @@ final class NoteSerializer
      */
     private static function attachmentsFor(Post|Comment $content): array
     {
-        $content->loadMissing('media.thumbnail');
-
         return $content->media->map(function ($media) {
             $type = 'Image';
 

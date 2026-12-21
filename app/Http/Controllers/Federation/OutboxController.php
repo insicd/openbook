@@ -7,6 +7,7 @@ use App\Domain\Posts\Post;
 use App\Federation\Actors\LocalActorResolver;
 use App\Federation\Serialization\ActivitySerializer;
 use App\Federation\Serialization\CollectionSerializer;
+use App\Federation\Serialization\NoteSerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Support\ActivityPubNegotiation;
 use Illuminate\Http\JsonResponse;
@@ -83,7 +84,7 @@ final class OutboxController extends Controller
             ->forPage($pageNumber, $perPage)
             ->get();
         $posts = Post::query()
-            ->with(['actor.endpoints', 'media.thumbnail', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'community.actor', 'location', 'poll.options'])
+            ->with(NoteSerializer::POST_RELATIONS)
             ->whereIn('id', $rows->where('item_type', 'post')->pluck('id'))
             ->get()
             ->keyBy('id');
