@@ -24,6 +24,15 @@ class PostGenerator extends Model
 
     protected $fillable = ['software', 'platform', 'version'];
 
+    public function label(): ?string
+    {
+        if (blank($this->software)) {
+            return null;
+        }
+
+        return filled($this->platform) ? $this->software.' ('.$this->platform.')' : $this->software;
+    }
+
     /** @param  array{name?: mixed, platform?: mixed, version?: mixed}  $generator */
     public static function recordFor(Post $post, array $generator): void
     {

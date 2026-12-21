@@ -353,6 +353,7 @@ return [
     ],
 
     'posts' => [
+        'published_via' => 'Published via :app',
         'received_via_community_relay' => 'Post received in community :community through relay :relay',
         'received_via_community' => 'Post received in community :community',
         'received_via_relay' => 'Post received through relay :relay',

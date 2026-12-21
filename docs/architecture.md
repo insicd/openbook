@@ -33,6 +33,10 @@ as the application, Web as the platform and the version at submission time.
 Video processing and later edits preserve these values. Deleting the post
 also removes this information.
 
+The post detail page shows the application name reported by the client and,
+when available, the platform below the post actions. If the name is missing,
+the label is omitted. The page never displays the application version.
+
 Text supports Markdown, links, hashtags and mentions. You can attach images and
 audio; local video uploads are available when enabled by the administrator.
 Videos require processing and publish when it finishes. Content warnings let

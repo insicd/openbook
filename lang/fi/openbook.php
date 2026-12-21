@@ -337,6 +337,7 @@ return [
         'cmn' => 'Mandariinikiina',
     ],
     'posts' => [
+        'published_via' => 'Julkaistu sovelluksella :app',
         'received_via_community_relay' => 'Julkaisu vastaanotettu yhteisössä :community releen :relay kautta',
         'received_via_community' => 'Julkaisu vastaanotettu yhteisössä :community',
         'received_via_relay' => 'Julkaisu vastaanotettu releen :relay kautta',

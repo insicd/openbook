@@ -3868,6 +3868,15 @@ a.ob-post__menu-item {
   align-items: center;
 }
 
+.ob-post__generator {
+  margin: 0.25rem 0 0;
+  color: var(--ob-color-text-muted);
+  font-size: 0.7375rem;
+  font-style: italic;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 .ob-post__actions form {
   display: inline-flex;
   margin: 0;

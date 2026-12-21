@@ -2,15 +2,14 @@
 
 namespace App\Http\Resources\Rest\V1;
 
+use App\Domain\Posts\Post;
 use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class PostResource extends JsonResource
 {
-    public const GENERATOR = 'generator:post_id,software,platform';
-
-    public const RELATIONS = [self::GENERATOR, 'actor.user.profile', 'actor.community.actor', 'hashtags', 'location', 'media.thumbnail'];
+    public const RELATIONS = [Post::GENERATOR_LABEL, 'actor.user.profile', 'actor.community.actor', 'hashtags', 'location', 'media.thumbnail'];
 
     public static $wrap = null;
 

@@ -1,7 +1,6 @@
 @extends('layouts.app')
 
 @php
-    $displayName = $post->actor->displayNameForText();
     $displayName = $post->actor->displayName();
     $openGraphTitle = $post->title ?: __('openbook.posts.page_title', ['name' => $displayName]);
     $openGraphBodyHtml = (string) \App\Domain\Posts\PostBodyRenderer::render($post->body);
@@ -70,7 +69,7 @@
 @endif
 
 @section('content')
-    @include('posts._card', ['post' => $post, 'linkToPost' => false])
+    @include('posts._card', ['post' => $post, 'linkToPost' => false, 'generatorLabel' => $post->generator?->label()])
 
     <div id="commenta">
         @if (auth()->check() && ! $post->actor?->isRemotelySuspended())

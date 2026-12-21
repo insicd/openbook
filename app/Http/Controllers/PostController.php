@@ -203,7 +203,7 @@ class PostController extends Controller
             $post = Post::query()->whereKey($post->id)->visibleTo($viewer)->firstOrFail();
         }
 
-        $post->load(Post::CARD_RELATIONS);
+        $post->load([...Post::CARD_RELATIONS, Post::GENERATOR_LABEL]);
         Post::annotateViewerState([$post], $viewer);
 
         $comments = Comment::query()

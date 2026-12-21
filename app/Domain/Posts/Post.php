@@ -80,6 +80,8 @@ class Post extends Model
 
     public const STATUS_DELETED = 'deleted';
 
+    public const GENERATOR_LABEL = 'generator:post_id,software,platform';
+
     /**
      * Relazioni da eager-loadare insieme a ogni elenco di post, cosi' le
      * citazioni annidate non generano N+1 sul feed / profilo / ricerca.
