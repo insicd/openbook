@@ -7,7 +7,7 @@ Valgono le [convenzioni REST del progetto](REST_SERVICE.md).
 ## 1. Perimetro
 
 Il primo rilascio copre chat individuali. Un messaggio può contenere testo,
-una condivisione o entrambi. Nel backend è un post `direct` associato a una
+una condivisione o entrambi. Oggi nel backend è un post `direct` associato a una
 conversazione. Questa associazione lo distingue dagli altri post diretti
 e lo esclude dagli endpoint dei post. Le app usano `Conversation` e `Message`.
 
@@ -170,14 +170,9 @@ Ripetere la richiesta o ricevere una conferma arretrata da un secondo
 dispositivo non deve far ricomparire messaggi già letti. Un messaggio
 arrivato dopo quello indicato rimane da leggere.
 
-Applicare la stessa regola sul web. Rimuovere la conferma automatica da
-[MessageComposer](../app/Application/Services/MessageComposer.php).
-Oggi anche [ConversationController](../app/Http/Controllers/ConversationController.php)
-segna la lettura durante `show` e `feed`, prima della visualizzazione.
-Spostare la conferma nella [schermata della chat](../public/assets/js/messages-live.js)
-quando mostra i messaggi nella scheda visibile. Tenere separati l’ultimo
-messaggio scaricato e quello letto. La risposta all’invio da sola non deve
-far risultare letti messaggi precedenti mai mostrati.
+Sul web la [schermata della chat](../public/assets/js/messages-live.js)
+conferma la lettura quando mostra i messaggi nella scheda visibile.
+L’invio e il caricamento da soli non avanzano la posizione di lettura.
 
 ## 5. Autorizzazione e visibilità
 
@@ -267,7 +262,7 @@ Recuperare i dettagli via REST autenticata. Le push native restano fuori ambito.
 ## 7. Federazione
 
 **Decisione.** Per le condivisioni nei messaggi privati OpenBook invierà
-sempre `attachment`. In ricezione accetterà sia `attachment` sia i riferimenti
+sempre `attachment`. In ricezione accetta sia `attachment` sia i riferimenti
 [FEP-e232](https://codeberg.org/fediverse/fep/src/branch/main/fep/e232/fep-e232.md)
 in `tag`. La scelta riguarda la federazione. Le app continuano a usare
 lo stesso schema REST `Share` indipendentemente dal formato ricevuto.
@@ -324,7 +319,7 @@ La resa sulle altre piattaforme resta da verificare.
 - Continuare a leggere i `Link` FEP-e232 in `tag` anche quando il messaggio
   contiene altri allegati. Se i due formati indicano la stessa risorsa,
   generare una sola condivisione. In caso di riferimenti discordanti,
-  si propone di conservare il testo e i link senza scegliere arbitrariamente
+  conservare il testo e i link senza scegliere arbitrariamente
   un contenuto.
 - L’istanza del destinatario genera una sola notifica per messaggio nuovo.
   Usare `contentShared` per una condivisione risolta e `directMessage` per
@@ -332,9 +327,9 @@ La resa sulle altre piattaforme resta da verificare.
   caso conservare il link leggibile.
 
 In ingresso, [RemoteNoteUpserter](../app/Federation/Inbox/RemoteNoteUpserter.php)
-invoca `DirectMessageLinker` prima che
+associa il messaggio alla chat tramite `DirectMessageLinker` prima che
 [InboxActivityProcessor](../app/Federation/Inbox/InboxActivityProcessor.php)
-risolva la condivisione. Separare l’associazione alla chat dalla notifica.
+risolva la condivisione. Solo a quel punto viene creata la notifica.
 Scegliere una sola volta il tipo dopo la risoluzione, con la stessa regola
 dell’invio locale. Creare subito una `directMessage` e poi convertirla
 potrebbe aver già sovrascritto la notifica di un testo precedente.
@@ -346,6 +341,12 @@ stesso ramo, confrontare ogni blocco con il commit di chiusura del precedente.
 Se il diff cresce, separare in commit la logica di dominio e l’integrazione
 con il relativo client. Tenere i test accanto al comportamento verificato.
 Aggiornare OpenAPI e le guide insieme a ciascuna modifica del contratto.
+
+Per gli sprint 3–10 applicare i [criteri di review per separare messaggi
+e post](CONVERSATION_MESSAGES.md#criteri-di-review-per-gli-sprint-in-corso).
+Mantenere gli ID dei messaggi indipendenti dagli endpoint dei post e
+circoscrivere l’accesso a `posts` nei servizi della chat. La migrazione
+dello storico resta un intervento separato.
 
 | Sprint | Modifica | Prova di accettazione |
 | --- | --- | --- |
