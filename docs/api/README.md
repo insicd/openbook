@@ -364,6 +364,7 @@ This fragment shows all three optional fields.
 }
 ```
 
+Both JSON and multipart requests trim surrounding whitespace before validation.
 The limits are 64 characters for `name` and 32 each for `platform` and
 `version`. Null and blank fields are ignored. This information is self-reported.
 Edits preserve the original values. REST responses include only available

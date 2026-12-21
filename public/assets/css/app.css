@@ -3636,7 +3636,6 @@ a.ob-post__menu-item {
 }
 
 .ob-post__cw .ob-post__media:last-child,
-.ob-post__cw .ob-post__hashtags:last-child,
 .ob-post__cw .ob-post__quote:last-child {
   margin-bottom: 0;
 }
@@ -3848,8 +3847,17 @@ a.ob-post__menu-item {
   border-radius: var(--ob-radius);
 }
 
-.ob-post__hashtags {
+.ob-post__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
   margin-top: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.ob-post__hashtags {
+  margin: 0;
   font-size: 0.9rem;
 }
 
@@ -3869,12 +3877,11 @@ a.ob-post__menu-item {
 }
 
 .ob-post__generator {
-  margin: 0.25rem 0 0;
+  margin: 0 0 0 auto;
   color: var(--ob-color-text-muted);
   font-size: 0.7375rem;
   font-style: italic;
   text-align: right;
-  overflow-wrap: anywhere;
 }
 
 .ob-post__actions form {

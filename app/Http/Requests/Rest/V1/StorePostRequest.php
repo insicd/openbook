@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Requests\Posts\AttachmentRules;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -37,7 +38,6 @@ final class StorePostRequest extends FormRequest
         }
         try {
             $payload = json_decode($json, flags: JSON_THROW_ON_ERROR);
-            $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             abort(400);
         }
@@ -45,7 +45,20 @@ final class StorePostRequest extends FormRequest
             $this->invalid(['body' => ['The post must be a JSON object.']]);
         }
         $this->payload = $payload;
-        $this->postData = $this->multipart ? $data : $this->json()->all();
+        if (! $this->multipart) {
+            $this->postData = $this->json()->all();
+
+            return;
+        }
+
+        $this->postData = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        // The multipart JSON part bypasses Laravel's TrimStrings middleware.
+        if (is_array($this->postData['postGenerator'] ?? null)) {
+            $this->postData['postGenerator'] = array_map(
+                static fn ($value) => is_string($value) ? Str::trim($value) : $value,
+                $this->postData['postGenerator']
+            );
+        }
     }
 
     public function validationData(): array

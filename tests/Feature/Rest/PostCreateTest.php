@@ -83,7 +83,7 @@ class PostCreateTest extends TestCase
             ->assertJsonPath('generator.name', 'ImagoBook')
             ->assertJsonPath('generator.softwareVersion', '0.1.0')
             ->assertJsonPath('generator.operatingSystem', 'iOS');
-        $this->assertDatabaseHas('posts_generator', [
+        $this->assertDatabaseHas('post_generators', [
             'post_id' => $id, 'software' => 'ImagoBook', 'platform' => 'iOS', 'version' => '0.1.0',
         ]);
     }
@@ -94,10 +94,10 @@ class PostCreateTest extends TestCase
             $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => $generator]))
                 ->assertCreated()->assertJsonMissingPath('postGenerator');
         }
-        $this->assertDatabaseCount('posts_generator', 0);
+        $this->assertDatabaseCount('post_generators', 0);
         $response = $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => ['version' => '0']]))
             ->assertCreated()->assertJsonMissingPath('postGenerator');
-        $this->assertDatabaseHas('posts_generator', ['post_id' => $response->json('postId'), 'version' => '0']);
+        $this->assertDatabaseHas('post_generators', ['post_id' => $response->json('postId'), 'version' => '0']);
         $this->postJson('/rest/v1/posts', $this->payload(['postGenerator' => ['platform' => 'Web']]))
             ->assertCreated()->assertJsonPath('postGenerator', ['platform' => 'Web']);
     }

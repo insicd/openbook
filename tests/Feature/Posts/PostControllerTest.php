@@ -40,7 +40,7 @@ class PostControllerTest extends TestCase
         $post = Post::query()->where('body', 'Il mio post dalla richiesta HTTP.')->first();
         $this->assertNotNull($post);
         $response->assertRedirect(route('posts.show', $post));
-        $this->assertDatabaseHas('posts_generator', [
+        $this->assertDatabaseHas('post_generators', [
             'post_id' => $post->id,
             'software' => 'OpenBook',
             'platform' => 'Web',

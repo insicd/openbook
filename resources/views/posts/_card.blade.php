@@ -308,9 +308,6 @@
                 @endif
                 <x-post-source :via="$post->received_via" />
             </div>
-            @isset($generatorLabel)
-                <p class="ob-post__generator">{{ __('openbook.posts.published_via', ['app' => $generatorLabel]) }}</p>
-            @endisset
         @endunless
     @endif
 </article>

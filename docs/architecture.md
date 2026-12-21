@@ -34,7 +34,7 @@ Video processing and later edits preserve these values. Deleting the post
 also removes this information.
 
 The post detail page shows the application name reported by the client and,
-when available, the platform below the post actions. If the name is missing,
+when available, the platform to the right of the hashtags above the post actions. If the name is missing,
 the label is omitted. The page never displays the application version.
 
 Text supports Markdown, links, hashtags and mentions. You can attach images and

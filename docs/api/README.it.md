@@ -379,6 +379,7 @@ Questo frammento mostra i tre campi facoltativi.
 }
 ```
 
+Sia per JSON sia per multipart, il server rimuove gli spazi iniziali e finali prima della validazione.
 Il limite è di 64 caratteri per `name` e di 32 ciascuno per `platform` e
 `version`. I campi nulli o vuoti vengono ignorati. I dati sono dichiarati dal
 client. Le modifiche conservano i valori originali. Le risposte REST includono

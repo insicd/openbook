@@ -33,7 +33,7 @@ applicazione di origine, la piattaforma Web e la versione in uso all’invio.
 Questi dati restano invariati durante l’elaborazione dei video e le modifiche
 successive. Eliminando il post si eliminano anche i dati di origine.
 
-Nel dettaglio del post, sotto le azioni, puoi vedere il nome dell’applicazione
+Nel dettaglio del post, a destra degli hashtag e sopra le azioni, puoi vedere il nome dell’applicazione
 dichiarato dal client e, se presente, la piattaforma. Se manca il nome, la
 dicitura viene omessa. La versione non compare nella pagina.
 

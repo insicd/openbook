@@ -3,6 +3,7 @@
 namespace App\Domain\Posts;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class PostGenerator extends Model
 {
@@ -11,8 +12,6 @@ class PostGenerator extends Model
     public const PLATFORM_LIMIT = 32;
 
     public const VERSION_LIMIT = 32;
-
-    protected $table = 'posts_generator';
 
     protected $primaryKey = 'post_id';
 
@@ -53,7 +52,7 @@ class PostGenerator extends Model
             return null;
         }
 
-        $value = trim($value);
+        $value = Str::trim($value);
 
         return mb_strlen($value) <= $limit ? $value : null;
     }

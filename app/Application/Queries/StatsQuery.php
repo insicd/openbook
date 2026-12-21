@@ -25,7 +25,7 @@ final class StatsQuery
     public function postGenerators(CarbonImmutable $from, CarbonImmutable $to, string $group): Builder
     {
         $query = $this->posts($from, $to)
-            ->join('posts_generator as g', 'g.post_id', '=', 'p.id')
+            ->join('post_generators as g', 'g.post_id', '=', 'p.id')
             ->selectRaw('COUNT(*) AS total, SUM(CASE WHEN a.is_local = 1 THEN 1 ELSE 0 END) AS local_count')
             ->orderByDesc('total');
 

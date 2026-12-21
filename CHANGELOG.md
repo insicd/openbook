@@ -22,13 +22,14 @@ la [roadmap](docs/roadmap.md).
 - In Admin → Applicazioni gli amministratori possono confrontare i post
   pubblici per app, piattaforma e versione dichiarate negli ultimi 7, 30 o
   90 giorni, con conteggi separati per autori locali e remoti.
-- Il dettaglio web del post mostra in piccolo l’applicazione di origine
+- Il dettaglio web del post mostra a destra degli hashtag l’applicazione di origine
   e l’eventuale piattaforma, per esempio «Pubblicato tramite ImagoBook (iOS)».
 - OpenBook invia e riceve l’applicazione di origine dei post tramite
   `generator` in ActivityPub. La versione, se indicata, è consultabile sui
   post pubblici anche se non compare nelle risposte REST.
 - Le app possono indicare nome, piattaforma e versione con `postGenerator`
-  alla creazione di un post via REST, anche con allegati. Le risposte REST
+  alla creazione di un post via REST, anche con allegati. Il server rimuove
+  gli spazi iniziali e finali prima di verificare le lunghezze. Le risposte REST
   mostrano solo nome e piattaforma quando disponibili.
 - Per i nuovi post pubblicati dal sito, OpenBook registra il nome del
   software, la piattaforma web e la versione in uso al momento dell’invio.

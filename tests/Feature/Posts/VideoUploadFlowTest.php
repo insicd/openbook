@@ -55,7 +55,7 @@ class VideoUploadFlowTest extends TestCase
         $publication = PendingPostPublication::query()->sole();
         $this->assertSame('OpenBook', $publication->payload['generator']['name']);
         $this->assertSame(config('openbook.version'), $publication->payload['generator']['version']);
-        $this->assertDatabaseCount('posts_generator', 0);
+        $this->assertDatabaseCount('post_generators', 0);
         $this->assertDatabaseCount('posts', 0);
         $this->actingAs($user)->get(route('feed.index'))->assertSee('Video dal browser.');
 

@@ -73,7 +73,7 @@ class PostTest extends TestCase
 
         DB::enableQueryLog();
         $response = $this->getJson('/rest/v1/posts')->assertOk()->assertJsonCount(2);
-        $queries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'posts_generator'));
+        $queries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'post_generators'));
         DB::disableQueryLog();
 
         $this->assertCount(1, $queries);

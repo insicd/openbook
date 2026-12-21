@@ -12302,7 +12302,7 @@
       },
       "PostGenerator": {
         "type": "object",
-        "description": "Optional application metadata declared by the publishing client. It is not a verified identity. All fields are optional. Null or blank fields and unknown properties are ignored. Later edits preserve the original values. Responses omit this object when neither name nor platform is available.",
+        "description": "Optional application metadata declared by the publishing client. It is not a verified identity. All fields are optional. Leading and trailing whitespace is removed before length validation. Null or blank fields and unknown properties are ignored. Later edits preserve the original values. Responses omit this object when neither name nor platform is available.",
         "properties": {
           "name": {
             "type": [

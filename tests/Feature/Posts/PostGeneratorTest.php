@@ -47,6 +47,19 @@ class PostGeneratorTest extends TestCase
         ];
     }
 
+    public function test_generator_follows_hashtags_above_the_actions(): void
+    {
+        Queue::fake();
+        $author = $this->createFullAccount('taggedpost');
+        $post = app(PostComposer::class)->compose($author->actor, [
+            'body' => 'Test #lake #walk', 'generator' => ['name' => 'ExampleApp'],
+        ]);
+
+        $this->get(route('posts.show', $post))->assertOk()->assertSeeInOrder([
+            'ob-post__metadata', 'ob-post__hashtags', '#lake', 'ob-post__generator', 'ExampleApp', 'ob-post__actions',
+        ]);
+    }
+
     public function test_a_quote_displays_only_its_own_generator(): void
     {
         Queue::fake();

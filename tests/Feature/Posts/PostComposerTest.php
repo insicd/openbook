@@ -70,7 +70,7 @@ class PostComposerTest extends TestCase
         $this->assertNull($generator->platform);
 
         $post->delete();
-        $this->assertDatabaseCount('posts_generator', 0);
+        $this->assertDatabaseCount('post_generators', 0);
     }
 
     public function test_empty_generator_is_ignored(): void
@@ -80,7 +80,7 @@ class PostComposerTest extends TestCase
             'body' => 'No origin',
             'generator' => ['name' => null, 'platform' => ' ', 'version' => ''],
         ]);
-        $this->assertDatabaseCount('posts_generator', 0);
+        $this->assertDatabaseCount('post_generators', 0);
     }
 
     public function test_it_extracts_and_links_hashtags(): void
@@ -219,6 +219,6 @@ class PostComposerTest extends TestCase
         }
 
         $this->assertDatabaseCount('posts', 0);
-        $this->assertDatabaseCount('posts_generator', 0);
+        $this->assertDatabaseCount('post_generators', 0);
     }
 }

@@ -47,7 +47,7 @@ stesse autorizzazioni del post e prevenire query per singola riga nelle liste.
 
 ## Persistenza e pubblicazione
 
-- Tabella `posts_generator` con `post_id` UUID, chiave primaria e chiave
+- Tabella `post_generators` con `post_id` UUID, chiave primaria e chiave
   esterna verso `posts.id` con cancellazione a cascata. Le tre colonne della
   tabella sopra sono nullable. Nessun catalogo, nessuna modifica a `posts`,
   nessun recupero retroattivo. Inserire al massimo una riga per post.
@@ -62,12 +62,9 @@ stesse autorizzazioni del post e prevenire query per singola riga nelle liste.
   federati. I post precedenti e le vecchie pubblicazioni in attesa restano validi.
 - La cancellazione logica locale elimina esplicitamente il generatore,
   come per la posizione. La cascata copre la rimozione fisica del post.
-- Indice `(software, platform, version)`. Su 30.000 post sintetici, con
-  `EXPLAIN` MySQL i conteggi globali per software e per tutte e tre le
-  dimensioni passano da scansione della tabella con tabella temporanea
-  a scansione del solo indice. Per una finestra temporale con distinzione
-  locale/remoto il piano parte invece dai post e usa la chiave primaria
-  del generatore. I risultati delle query definitive sono riportati in fondo.
+- Una migration reversibile rimuove l’indice composito sperimentato per i
+  conteggi globali. Una seconda rinomina `posts_generator` in `post_generators`
+  preservando i dati delle installazioni già aggiornate.
 
 ## Federazione
 
@@ -113,7 +110,7 @@ attori o rendering HTML dei valori ricevuti.
 3. **Federazione**. Serializzazione e importazione. Testare andata e ritorno,
    aggiornamenti, metadati incompleti e isolamento dei messaggi privati.
 4. **Dettaglio web**. Solo nel dettaglio, testo piccolo, corsivo, secondario
-   e allineato a destra. Mostrare il nome e, se presente, la piattaforma.
+   e allineato a destra degli hashtag, sopra le azioni. Mostrare il nome e, se presente, la piattaforma.
    Senza nome omettere la dicitura. Nessuna versione, tooltip o voce in timeline.
 5. **Statistiche amministrative**. Contare i post per software, piattaforma
    e versione, distinguendo autori locali e remoti. Rendere esplicita la
@@ -134,6 +131,6 @@ attori o rendering HTML dei valori ricevuti.
 - Una sola aggregazione su richiesta, ordinata per numero di post e poi per
   campi del gruppo. Pagine da 25 righe senza conteggio aggiuntivo dei gruppi.
 - Con 30.000 post sintetici, MySQL ha usato la chiave primaria di
-  `posts_generator` per il join in tutte le nove combinazioni di periodo e
+  `post_generators` per il join in tutte le nove combinazioni di periodo e
   raggruppamento. L’indice composito utile per i conteggi globali non è stato
   scelto per queste query filtrate per periodo.

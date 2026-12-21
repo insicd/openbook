@@ -134,7 +134,7 @@ class RemoteNoteUpserterTest extends TestCase
         $post = app(RemoteNoteUpserter::class)->upsertPost([
             'id' => $uri, 'type' => 'Note', 'attributedTo' => $author->uri,
             'to' => [NoteSerializer::PUBLIC_STREAM],
-            'generator' => ['type' => 'Application', 'name' => 'Example', 'operatingSystem' => [], 'softwareVersion' => 42],
+            'generator' => ['type' => 'Application', 'name' => "\u{00a0}Example\u{00a0}", 'operatingSystem' => [], 'softwareVersion' => 42],
         ], $uri, $author, 'Example', now());
 
         $note = NoteSerializer::forPost($post->fresh());

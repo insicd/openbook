@@ -141,13 +141,13 @@ class PostPublicationStagerTest extends TestCase
         $post->load('media.thumbnail');
 
         $this->assertSame($post->id, $samePost->id);
-        $this->assertDatabaseHas('posts_generator', [
+        $this->assertDatabaseHas('post_generators', [
             'post_id' => $post->id,
             'software' => 'ImagoBook',
             'platform' => 'iOS',
             'version' => '0.1.0',
         ]);
-        $this->assertDatabaseCount('posts_generator', 1);
+        $this->assertDatabaseCount('post_generators', 1);
         $this->assertArrayNotHasKey('generator', $publication->fresh()->payload);
         $this->assertDatabaseCount('posts', 1);
         $this->assertSame('video/mp4', $post->media->first()->mime_type);

@@ -103,6 +103,19 @@ SH;
             ->assertCreated()->assertJsonPath('postContent', 'Lake walk')->assertJsonPath('postVisibility', 'public');
     }
 
+    public function test_json_and_multipart_trim_generator_fields_before_checking_limits(): void
+    {
+        $name = str_repeat('a', 64);
+        $data = ['postContent' => 'Test', 'postVisibility' => 'public', 'postGenerator' => [
+            'name' => " $name ", 'platform' => "\u{00a0}iOS\u{00a0}", 'version' => "\u{00a0}1.0 ",
+        ]];
+        foreach ([$this->postJson('/rest/v1/posts', $data), $this->upload($data)] as $response) {
+            $response->assertCreated()->assertJsonPath('postGenerator', ['name' => $name, 'platform' => 'iOS']);
+            $this->assertDatabaseHas('post_generators', ['post_id' => $response->json('postId'), 'version' => '1.0']);
+        }
+        $this->upload(['postGenerator' => ['name' => $name.'x']])->assertUnprocessable();
+    }
+
     public function test_unresolved_location_does_not_prevent_publication_with_attachments(): void
     {
         $this->upload([
@@ -273,12 +286,13 @@ SH;
             'feature_code' => 'PPLC', 'population' => 658864, 'catalog_batch' => 'test',
         ]);
         $response = $this->upload(['postContent' => '', 'postVisibility' => 'followers',
-            'postGenerator' => ['name' => 'Video app', 'version' => '2.0'],
+            'postGenerator' => ['name' => ' Video app ', 'version' => ' 2.0 '],
             'postAttributes' => ['postLocation' => ['locationLatitude' => 60.1708, 'locationLongitude' => 24.9375]], 'postAttachments' => [
                 ['filePart' => 'image', 'mediaAltText' => 'A lake'], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
             ]], ['video' => $this->video(), 'image' => UploadedFile::fake()->image('lake.jpg')])->assertStatus(202);
         $publication = PendingPostPublication::query()->sole();
         $this->assertSame(658225, $publication->payload['location_id']);
+        $this->assertSame(['name' => 'Video app', 'version' => '2.0'], $publication->payload['generator']);
         $this->assertArrayNotHasKey('postAttributes', $publication->payload);
         $response->assertExactJson(['postPublicationId' => $publication->id, 'postPublicationStatus' => 'pending', 'postId' => null])
             ->assertHeader('Location', route('rest.v1.postPublication.show', $publication->id));
@@ -295,7 +309,7 @@ SH;
         $this->getJson($this->url($publication))->assertOk()->assertExactJson([
             'postPublicationId' => $publication->id, 'postPublicationStatus' => 'published', 'postId' => $publication->post_id,
         ]);
-        $this->assertDatabaseHas('posts_generator', ['post_id' => $publication->post_id, 'version' => '2.0']);
+        $this->assertDatabaseHas('post_generators', ['post_id' => $publication->post_id, 'version' => '2.0']);
         $this->getJson('/rest/v1/posts/'.$publication->post_id)->assertOk()->assertJsonPath('postContent', '')
             ->assertJsonPath('postGenerator', ['name' => 'Video app'])
             ->assertJsonPath('postAttributes.postLocation.locationName', 'Helsinki')

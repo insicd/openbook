@@ -30,12 +30,23 @@
     </div>
 @endif
 
-@if ($post->hashtags->isNotEmpty())
-    <p class="ob-post__hashtags">
-        @foreach ($post->hashtags as $hashtag)
-            <a href="{{ route('hashtags.show', $hashtag->name) }}">#{{ $hashtag->name }}</a>
-        @endforeach
-    </p>
+@php
+    $hasTags = $post->hashtags->isNotEmpty();
+    $showGenerator = ! $embed && isset($generatorLabel);
+@endphp
+@if ($hasTags || $showGenerator)
+    <div class="ob-post__metadata">
+        @if ($hasTags)
+            <p class="ob-post__hashtags">
+                @foreach ($post->hashtags as $hashtag)
+                    <a href="{{ route('hashtags.show', $hashtag->name) }}">#{{ $hashtag->name }}</a>
+                @endforeach
+            </p>
+        @endif
+        @if ($showGenerator)
+            <p class="ob-post__generator">{{ __('openbook.posts.published_via', ['app' => $generatorLabel]) }}</p>
+        @endif
+    </div>
 @endif
 
 @if ($post->quotedPost && $embedDepth < 1 && app(\App\Application\Services\PublicWebVisibility::class)->allowsContent($post->quotedPost))
