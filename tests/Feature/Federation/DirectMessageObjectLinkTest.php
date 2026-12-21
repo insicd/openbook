@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Federation;
 
+use App\Application\Services\MessageComposer;
 use App\Domain\Accounts\User;
 use App\Domain\Events\Event;
 use App\Domain\Moderation\DomainBlock;
@@ -62,6 +63,44 @@ class DirectMessageObjectLinkTest extends TestCase
         $this->assertSame(InboxItem::STATUS_PROCESSED, app(InboxActivityProcessor::class)->process($item));
 
         return Post::where('uri', $id)->sole();
+    }
+
+    public function test_each_share_round_trips_with_and_without_message_text(): void
+    {
+        Http::fake();
+        $author = $this->createFullAccount('carol')->actor;
+        $post = Post::create(['actor_id' => $author->id, 'body' => 'Originale', 'visibility' => 'public',
+            'status' => 'published', 'published_at' => now()]);
+        $event = Event::create(['actor_id' => $author->id, 'uri' => 'https://openbook.test/eventi/1',
+            'name' => 'Mostra', 'status' => 'scheduled', 'visibility' => 'public', 'start_at' => now()->addDay()]);
+        $tag = Hashtag::create(['name' => 'fotografia']);
+
+        foreach ([
+            'quoted_actor_id' => $author->id,
+            'quoted_post_id' => $post->id,
+            'quoted_event_id' => $event->id,
+            'quoted_hashtag_id' => $tag->id,
+        ] as $field => $id) {
+            foreach (['', 'Guarda qui'] as $body) {
+                $message = app(MessageComposer::class)->send($this->recipient->actor, $this->sender, $body, shareIds: [$field => $id]);
+                $note = NoteSerializer::forPost($message);
+                $this->assertSame([$this->sender->uri], $note['to']);
+                $this->assertSame(['Mention'], array_column($note['tag'], 'type'));
+                $this->assertCount(1, $note['attachment']);
+                $link = $note['attachment'][0];
+                $url = $link['type'] === 'Hashtag' ? $link['href'] : $link['name'];
+                $this->assertStringContainsString('href="'.$url.'"', $note['content']);
+
+                // Simulate the peer sending the same content back in its own envelope.
+                $received = $this->receive($url, [
+                    'content' => $note['content'], 'attachment' => $note['attachment'],
+                    'quoteUrl' => $note['quoteUrl'] ?? null, 'tag' => [],
+                ]);
+                $this->assertSame($id, $received->$field, $field);
+                $this->assertSame($body, $received->body);
+            }
+        }
+        Http::assertNothingSent();
     }
 
     public function test_hashtag_attachment_is_resolved_locally_before_notifying_once(): void
@@ -142,6 +181,9 @@ class DirectMessageObjectLinkTest extends TestCase
         $message = $this->receive($url, ['attachment' => [$image, $link], 'tag' => [$link + ['name' => $url]]]);
         $this->assertSame($profile->id, $message->quoted_actor_id);
         $this->assertSame($image['url'], $message->media->sole()->remote_url);
+        $serialized = NoteSerializer::forPost($message);
+        $this->assertSame(['Image', 'Link'], array_column($serialized['attachment'], 'type'));
+        $this->assertSame($image['url'], $serialized['attachment'][0]['url']);
         $this->assertSame('Guarda', $message->body);
         $this->assertSame($profile->id, $this->receive($profile->uri, ['tag' => [], 'attachment' => $link])->quoted_actor_id);
         Http::assertNothingSent();

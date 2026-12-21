@@ -152,15 +152,16 @@ after following available when the account has enabled Fediverse sharing.
 
 ## Sharing in private messages
 
-An outgoing message that shares a hashtag includes a link to the tag’s web page.
-
-When you share a post, profile or event in a chat, Openbook sends a readable
-link and a [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) reference
-to the original object. Remote profile links point to the original server.
-Sharing a profile does not add that person to the conversation.
+When you share a post, profile, event or hashtag in a chat, Openbook sends
+one reference in `attachment` alongside any media. The message includes
+a readable link even when you add no text. Remote profile links point to
+the original server. Sharing a profile does not add that person to the
+conversation. The link in the text points to the hashtag page
+on the sending server.
 
 On receipt, Openbook recognises posts, profiles and events shared through
-`attachment` or FEP-e232 in `tag`. An explicit `Hashtag` attachment opens
+`attachment` or [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.
+An explicit `Hashtag` attachment opens
 the local tag page. Openbook uses the name without fetching the remote
 link or following the tag. A hashtag in the text or in `tag` alone does
 not create a card.

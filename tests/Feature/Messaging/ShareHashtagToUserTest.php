@@ -4,6 +4,7 @@ namespace Tests\Feature\Messaging;
 
 use App\Application\Services\ConversationResolver;
 use App\Domain\Posts\Hashtag;
+use App\Federation\Serialization\NoteSerializer;
 use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -74,6 +75,14 @@ class ShareHashtagToUserTest extends TestCase
         $this->actingAs($alice)->postJson(route('messages.store', $chat), [
             'body' => 'Guarda qui', 'quoted_hashtag_id' => $tag->id,
         ])->assertCreated();
-        Queue::assertPushed(DeliverActivityJob::class, fn ($job) => str_contains($job->activity['object']['content'], route('hashtags.show', $tag->name)));
+        $url = route('hashtags.show', $tag->name);
+        Queue::assertPushed(DeliverActivityJob::class, function (DeliverActivityJob $job) use ($url) {
+            $note = $job->activity['object'];
+            $this->assertContains(NoteSerializer::HASHTAG_CONTEXT, $note['@context']);
+            $this->assertSame([['type' => 'Hashtag', 'href' => $url, 'name' => '#fotografia']], $note['attachment']);
+            $this->assertSame(['Mention'], array_column($note['tag'], 'type'));
+
+            return str_contains($note['content'], $url);
+        });
     }
 }

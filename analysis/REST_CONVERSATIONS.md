@@ -261,7 +261,7 @@ Recuperare i dettagli via REST autenticata. Le push native restano fuori ambito.
 
 ## 7. Federazione
 
-**Decisione.** Per le condivisioni nei messaggi privati OpenBook invierà
+**Decisione.** Per le condivisioni nei messaggi privati OpenBook invia
 sempre `attachment`. In ricezione accetta sia `attachment` sia i riferimenti
 [FEP-e232](https://codeberg.org/fediverse/fep/src/branch/main/fep/e232/fep-e232.md)
 in `tag`. La scelta riguarda la federazione. Le app continuano a usare
@@ -269,12 +269,12 @@ lo stesso schema REST `Share` indipendentemente dal formato ricevuto.
 
 ### Uscita
 
-In [NoteSerializer](../app/Federation/Serialization/NoteSerializer.php)
-aggiungere alla lista `attachment` della `Note` un solo elemento per la
-condivisione, preservando eventuali allegati multimediali. Mantenere in
-`tag` le menzioni e gli hashtag del testo, senza duplicare la condivisione
-come collegamento FEP-e232. Conservare il link HTML in `content` anche
-quando manca il testo dell’utente, per i client che ignorano l’allegato.
+[NoteSerializer](../app/Federation/Serialization/NoteSerializer.php)
+aggiunge alla lista `attachment` della `Note` un solo elemento per la
+condivisione, preservando eventuali allegati multimediali. In `tag` restano
+menzioni e hashtag del testo. Il link HTML in `content` resta leggibile
+anche senza testo per i client che ignorano l’allegato. Per i post
+condivisi si conserva anche il campo `quoteUrl` già emesso in precedenza.
 
 | `shareType` REST | `attachment[].type` | `href` | Altri campi |
 | --- | --- | --- | --- |

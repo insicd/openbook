@@ -19,16 +19,15 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
-- I messaggi privati ricevuti da altre istanze riconoscono anche post,
-  profili, eventi e hashtag condivisi tramite `attachment`. Se i riferimenti
-  sono discordanti, la chat conserva il testo e i link originali.
+- **Condivisioni nei messaggi privati federati**. Openbook invia e riceve
+  post, profili, eventi e hashtag tramite `attachment`, mantenendo un link
+  leggibile anche senza testo. I link ai profili remoti puntano al server
+  di origine. In ricezione resta il supporto ai riferimenti FEP-e232.
+  La chat mostra la scheda se il destinatario può accedere al contenuto.
+  Se i riferimenti sono discordanti, conserva il testo e i link originali.
 - Le chat e le anteprime dei messaggi mostrano gli hashtag condivisi.
   Il riferimento apre la pagina del tag senza seguirlo automaticamente
   né aggiungere il messaggio al feed pubblico.
-- **Condivisioni nei messaggi privati federati**. Openbook invia e riconosce
-  i riferimenti FEP-e232 a post, profili ed eventi. Il destinatario vede la
-  scheda se può accedere al contenuto. Per i profili remoti il link nel
-  messaggio punta al server di origine.
 - **Hashtag nelle API REST**: dettaglio, elenco paginato dei tag seguiti
   e classifica delle tendenze come sul web. La ricerca senza filtro include
   profili e hashtag. Con `type=hashtag` o `type=profile` si ottiene una sola

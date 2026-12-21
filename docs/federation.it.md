@@ -158,15 +158,16 @@ l’account ha abilitato la condivisione sul Fediverso.
 
 ## Condivisioni nei messaggi privati
 
-Per un hashtag condiviso, il messaggio in uscita include un link alla pagina web del tag.
-
-Quando condividi un post, un profilo o un evento in chat, Openbook invia un
-link leggibile e un riferimento [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/)
-al contenuto originale. Il link a un profilo remoto punta al server di origine.
-Condividere un profilo non aggiunge quella persona alla conversazione.
+Quando condividi un post, un profilo, un evento o un hashtag in chat,
+Openbook invia un riferimento in `attachment` insieme agli eventuali media.
+Il messaggio include un link leggibile anche se non aggiungi testo.
+Il link a un profilo remoto punta al server di origine. Condividere un
+profilo non aggiunge quella persona alla conversazione. Per gli hashtag,
+il link nel testo punta alla pagina del tag sul server del mittente.
 
 In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
-`attachment` o FEP-e232 in `tag`. Un allegato esplicito di tipo `Hashtag`
+`attachment` o [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.
+Un allegato esplicito di tipo `Hashtag`
 apre la pagina locale del tag. Openbook usa il nome senza interrogare il
 link remoto né seguire il tag. Un hashtag nel testo o nel solo campo `tag`
 non genera una scheda.

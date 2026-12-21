@@ -12,8 +12,12 @@ final readonly class ObjectLink
     public function __construct(public string $uri, public string $label, public ?string $hashtag = null) {}
 
     /** @return array<string, string> */
-    public function tag(): array
+    public function toArray(): array
     {
+        if ($this->hashtag !== null) {
+            return ['type' => 'Hashtag', 'href' => $this->uri, 'name' => '#'.$this->hashtag];
+        }
+
         return ['type' => 'Link', 'mediaType' => self::MEDIA_TYPE, 'href' => $this->uri, 'name' => $this->label];
     }
 

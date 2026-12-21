@@ -147,8 +147,8 @@ class SharePostToUserTest extends TestCase
         $this->assertSame($original->id, $message->quoted_post_id);
         $note = NoteSerializer::forPost($message);
         $this->assertSame(NoteSerializer::postUri($original), $note['quoteUrl']);
-        $this->assertSame('Link', $note['tag'][1]['type']);
-        $this->assertSame($note['quoteUrl'], $note['tag'][1]['href']);
+        $this->assertSame('Link', $note['attachment'][0]['type']);
+        $this->assertSame($note['quoteUrl'], $note['attachment'][0]['href']);
         $this->assertSame(0, $original->fresh()->announces_count);
         $this->assertDatabaseMissing('notifications', [
             'type' => Notification::TYPE_QUOTE,

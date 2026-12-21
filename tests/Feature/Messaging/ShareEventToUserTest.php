@@ -50,8 +50,8 @@ class ShareEventToUserTest extends TestCase
         $message = Post::query()->where('conversation_id', $conversation->id)->sole();
         $this->assertSame($event->id, $message->quoted_event_id);
         Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Create'
-            && $job->activity['object']['tag'][1]['type'] === 'Link'
-            && $job->activity['object']['tag'][1]['href'] === $event->uri
+            && $job->activity['object']['attachment'][0]['type'] === 'Link'
+            && $job->activity['object']['attachment'][0]['href'] === $event->uri
             && str_contains((string) ($job->activity['object']['content'] ?? ''), route('events.show', $event))
         );
     }

@@ -4,6 +4,7 @@ namespace App\Federation\Serialization;
 
 use App\Domain\Comments\Comment;
 use App\Domain\Feeds\FeedActorIdentity;
+use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostBodyRenderer;
@@ -33,7 +34,7 @@ final class NoteSerializer
      */
     public static function forPost(Post $post, bool $includeInteractionTotals = false): array
     {
-        $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'quotedHashtag', 'community.actor', 'location', 'poll.options']);
+        $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'community.actor', 'location', 'poll.options']);
 
         $actor = $post->actor;
         $uri = self::postUri($post);
@@ -44,11 +45,9 @@ final class NoteSerializer
             $post->setRelation('actor', $actor);
         }
 
-        $objectLink = self::sharedObject($post);
-        $label = $objectLink?->label;
-        if ($post->isDirectMessage() && $post->quotedHashtag !== null) {
-            $label = route('hashtags.show', $post->quotedHashtag->name);
-        }
+        $quoteUri = $post->quotedPost === null ? null : self::postUri($post->quotedPost);
+        $share = $post->isDirectMessage() ? self::messageShare($post, $quoteUri) : null;
+        $label = $share?->label ?? $quoteUri;
         if ($label !== null) {
             $url = e($label);
             $content .= '<p><a href="'.$url.'">'.$url.'</a></p>';
@@ -74,8 +73,8 @@ final class NoteSerializer
             $note['name'] = $post->title;
         }
 
-        if ($post->quotedPost !== null) {
-            $note['quoteUrl'] = self::postUri($post->quotedPost);
+        if ($quoteUri !== null) {
+            $note['quoteUrl'] = $quoteUri;
         }
 
         if (filled($post->content_warning)) {
@@ -102,6 +101,9 @@ final class NoteSerializer
         }
 
         $attachments = self::attachmentsFor($post);
+        if ($share !== null) {
+            $attachments[] = $share->toArray();
+        }
 
         if ($attachments !== []) {
             $note['attachment'] = $attachments;
@@ -142,10 +144,6 @@ final class NoteSerializer
             ];
         }
 
-        if ($post->isDirectMessage() && $objectLink !== null) {
-            $tags[] = $objectLink->tag();
-        }
-
         if ($tags !== []) {
             $note['tag'] = $tags;
         }
@@ -160,21 +158,20 @@ final class NoteSerializer
             $note = LocalPollSerializer::forPost($note, $post->poll);
         }
 
-        if ($post->hashtags->isNotEmpty()) {
+        if ($post->hashtags->isNotEmpty() || $share?->hashtag !== null) {
             $note['@context'] = [...(array) $note['@context'], self::HASHTAG_CONTEXT];
         }
 
         return $note;
     }
 
-    private static function sharedObject(Post $post): ?ObjectLink
+    private static function messageShare(Post $post, ?string $quoteUri): ?ObjectLink
     {
-        if ($post->quotedPost !== null) {
-            $uri = self::postUri($post->quotedPost);
-
-            return new ObjectLink($uri, $uri);
+        if ($quoteUri !== null) {
+            return new ObjectLink($quoteUri, $quoteUri);
         }
 
+        $post->loadMissing(['quotedActor', 'quotedEvent', 'quotedHashtag']);
         if ($post->quotedActor !== null) {
             $actor = $post->quotedActor;
             $uri = $actor->activityPubId();
@@ -186,7 +183,14 @@ final class NoteSerializer
             return new ObjectLink($post->quotedEvent->uri, route('events.show', $post->quotedEvent));
         }
 
-        return null;
+        return $post->quotedHashtag === null ? null : self::hashtagLink($post->quotedHashtag);
+    }
+
+    private static function hashtagLink(Hashtag $tag): ObjectLink
+    {
+        $url = route('hashtags.show', $tag->name);
+
+        return new ObjectLink($url, $url, $tag->name);
     }
 
     /**
@@ -479,11 +483,7 @@ final class NoteSerializer
      */
     private static function hashtagTagsFor(Post $post): SupportCollection
     {
-        return $post->hashtags->map(fn ($hashtag) => [
-            'type' => 'Hashtag',
-            'href' => route('hashtags.show', $hashtag->name),
-            'name' => '#'.$hashtag->name,
-        ]);
+        return $post->hashtags->map(fn (Hashtag $tag) => self::hashtagLink($tag)->toArray());
     }
 
     /**
