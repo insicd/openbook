@@ -77,7 +77,7 @@ class ConversationController extends Controller
 
         abort_unless($conversation->involves($viewer), 404);
 
-        $conversation->load(['participantLow.user.profile', 'participantHigh.user.profile']);
+        $conversation->load(ConversationListQuery::PARTICIPANT_RELATIONS);
         $other = $conversation->otherParticipant($viewer);
         $messages = $this->conversations->messagesFor($conversation, $viewer);
 
@@ -101,9 +101,7 @@ class ConversationController extends Controller
         abort_unless($conversation->involves($viewer), 404);
 
         $data = $request->validate(['message_id' => ['required', 'uuid']]);
-        $message = $conversation->messages()
-            ->where('actor_id', '!=', $viewer->id)
-            ->findOrFail($data['message_id']);
+        $message = $this->conversations->receivedMessage($conversation, $viewer, $data['message_id']) ?? abort(404);
         $this->readTracker->markRead($conversation, $viewer, $message);
 
         return response()->noContent();

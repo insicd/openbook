@@ -14,7 +14,7 @@ Non è un’API Mastodon né una rappresentazione ActivityPub. La preparazione o
 
 ## Funzionalità disponibili
 
-Sono rappresentate Instance, Me, Person, PersonReference, Follow, Hashtag, Notification, Message, Share, Post, Comment e Collection.
+Sono rappresentate Instance, Me, Person, PersonReference, Follow, Hashtag, Notification, Conversation, Message, Share, Post, Comment e Collection.
 NewPost e PatchPost descrivono gli input dei post; PatchFollowRequest accetta
 le richieste ricevute. Media e Location sono oggetti già incorporati nei Post,
 senza endpoint autonomi di upload o gestione.
@@ -32,6 +32,8 @@ senza endpoint autonomi di upload o gestione.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
+| Conversation | `GET /rest/v1/conversations/{conversationId}` | Partecipanti, ultimo messaggio e posizione di lettura personale |
+| Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Conferma fino a quale messaggio hai letto |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
 | Message | `POST /rest/v1/conversations/{conversationId}/messages` | Invia un messaggio in una conversazione esistente |
 | Person | `GET /rest/v1/persons/{personId}` | Dettaglio del profilo |
@@ -255,6 +257,31 @@ ricava il destinatario dal percorso. La risposta `201` contiene il
 `Message` salvato. La consegna remota può avvenire in seguito. L’invio
 lascia invariata la posizione di lettura. Ripetere la richiesta può
 creare un secondo messaggio.
+
+## Dettaglio della conversazione e posizione di lettura
+
+Usa l’ID della conversazione ricevuto nel messaggio o nella notifica con
+`GET /rest/v1/conversations/{conversationId}`. La GET è privata, supporta
+`If-None-Match` e lascia invariata la lettura di messaggi e notifiche.
+Restituisce entrambi i partecipanti, la tua posizione di lettura,
+`conversationUnread`, `conversationCanSend` e l’ultimo messaggio disponibile,
+anche se inviato da te. In una chat vuota l’ultimo messaggio è nullo.
+
+Dopo aver mostrato un messaggio ricevuto, invia il suo ID a
+`PATCH /rest/v1/conversations/{conversationId}`.
+
+```json
+{
+  "conversationLastReadMessageId": "01900000-0000-7000-8000-000000000006"
+}
+```
+
+La PATCH restituisce `200 Conversation` con la posizione effettiva.
+Le conferme ripetute o arretrate non la fanno retrocedere. Vengono segnate
+come lette solo le notifiche fino a quel messaggio. Conta l’ordine di arrivo
+locale e, a parità di data, l’ID del messaggio. Un messaggio inviato da te,
+eliminato o estraneo alla chat dà `422`. Entrambi gli endpoint restituiscono
+`404` per chat inesistenti o di cui non fai parte.
 
 ## Ricerca
 

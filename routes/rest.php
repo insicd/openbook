@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Rest\V1\CollectionController;
+use App\Http\Controllers\Rest\V1\ConversationController;
 use App\Http\Controllers\Rest\V1\FollowRequestController;
 use App\Http\Controllers\Rest\V1\HashtagController;
 use App\Http\Controllers\Rest\V1\HashtagFollowController;
@@ -43,6 +44,8 @@ Route::delete('/posts/{postId}', [PostController::class, 'destroy'])->name('rest
 Route::put('/posts/{postId}/like', [PostController::class, 'like'])->name('rest.v1.posts.like');
 Route::delete('/posts/{postId}/like', [PostController::class, 'unlike'])->name('rest.v1.posts.unlike');
 Route::post('/persons/{personId}/messages', [MessageController::class, 'toPerson'])->name('rest.v1.persons.messages.store');
+Route::get('/conversations/{conversationId}', [ConversationController::class, 'show'])->name('rest.v1.conversations.show');
+Route::patch('/conversations/{conversationId}', [ConversationController::class, 'update'])->name('rest.v1.conversations.update');
 Route::post('/conversations/{conversationId}/messages', [MessageController::class, 'toConversation'])->name('rest.v1.conversations.messages.store');
 
 Route::get('/persons/{personId}', [PersonController::class, 'show'])->name('rest.v1.persons.show');

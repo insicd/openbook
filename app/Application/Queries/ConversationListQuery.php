@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
  */
 final class ConversationListQuery
 {
+    public const PARTICIPANT_RELATIONS = ['participantLow.user.profile', 'participantHigh.user.profile'];
+
     public function findForActor(Actor $viewer, string $id): ?Conversation
     {
         return Str::isUuid($id) ? $this->participantConversations($viewer)->find($id) : null;
@@ -25,10 +27,7 @@ final class ConversationListQuery
     {
         return $this->participantConversations($viewer)
             ->whereNotNull('last_message_at')
-            ->with([
-                'participantLow.user.profile',
-                'participantHigh.user.profile',
-            ])
+            ->with(self::PARTICIPANT_RELATIONS)
             ->withCount(['messages'])
             ->orderByDesc('last_message_at')
             ->paginate($perPage);
@@ -45,6 +44,11 @@ final class ConversationListQuery
             ->orderByDesc('id')
             ->limit($limit)
             ->get()->reverse()->values();
+    }
+
+    public function receivedMessage(Conversation $conversation, Actor $viewer, string $messageId): ?Post
+    {
+        return $this->messageQuery($conversation)->where('actor_id', '!=', $viewer->id)->find($messageId);
     }
 
     public function latestMessagePreview(Conversation $conversation): ?Post

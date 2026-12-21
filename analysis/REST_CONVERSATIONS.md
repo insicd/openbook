@@ -1,7 +1,7 @@
 # Conversazioni private nelle API REST
 
-**Stato** — Implementati gli sprint 1–7, inclusi notifiche e invio REST.
-Restano pianificati dettaglio, lettura, storico ed elenco delle conversazioni.
+**Stato** — Implementati gli sprint 1–8, inclusi dettaglio e lettura REST.
+Restano pianificati storico ed elenco delle conversazioni.
 Il contratto pubblicato resta [OpenAPI](../docs/api/openapi.json).
 Valgono le [convenzioni REST del progetto](REST_SERVICE.md).
 
@@ -60,6 +60,7 @@ può mostrare il separatore dei non letti quando ha caricato la posizione
 indicata. `conversationUnread` considera solo i messaggi ricevuti, quindi
 inviare un messaggio non rende la propria chat da leggere.
 
+`conversationCanSend` verifica sia la conferma email sia la politica del destinatario.
 L’app identifica l’interlocutore confrontando i `personId` con il proprio.
 Un client che supporta solo chat individuali consente l’invio dalla chat
 solo per `individual` con `conversationCanSend` vero. Un tipo sconosciuto
@@ -165,8 +166,10 @@ Content-Type: application/json
 }
 ```
 
-Il corpo della PATCH accetta soltanto l’ID dell’ultimo messaggio letto.
-Deve appartenere a quella conversazione. La posizione può solo avanzare.
+Il corpo della PATCH accetta soltanto l’ID dell’ultimo messaggio ricevuto
+e visualizzato, come sul web. Per un messaggio proprio, eliminato o
+estraneo alla chat risponde `422`. Per una chat estranea risponde `404`
+prima di validare il corpo. La posizione può solo avanzare.
 Ripetere la richiesta o ricevere una conferma arretrata da un secondo
 dispositivo non deve far ricomparire messaggi già letti. Un messaggio
 arrivato dopo quello indicato rimane da leggere.
@@ -182,8 +185,8 @@ L’invio e il caricamento da soli non avanzano la posizione di lettura.
   del destinatario. Rivalutare `conversationCanSend` a ogni invio.
 - Limitare elenco, dettaglio, storico e modifiche ai partecipanti. Restituire
   `404` per conversazioni inesistenti o estranee. Verificare anche i cursori
-  e la posizione di lettura prima di accettarli. Se si introduce ETag,
-  autorizzare prima di un eventuale `304`.
+  e la posizione di lettura prima di accettarli. La GET autorizza
+  prima di un eventuale `304`.
 - Restituire `403` per un invio vietato e `422` per dati non validi.
   Evitare che la risposta riveli il contenuto di conversazioni altrui.
 

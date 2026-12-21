@@ -31,8 +31,7 @@ final class ConversationReadTracker
             // Serializza le conferme da schede diverse anche alla prima lettura.
             Conversation::query()->lockForUpdate()->findOrFail($conversation->id, ['id']);
 
-            $read = ConversationRead::query()
-                ->where('conversation_id', $conversation->id)->where('user_id', $userId)->first();
+            $read = $this->position($conversation, $userId);
 
             if ($read?->last_read_message_id !== null
                 && ($read->last_read_at->timestamp > $lastMessage->created_at->timestamp
@@ -62,6 +61,16 @@ final class ConversationReadTracker
             // Il badge chat cambia anche quando la notifica generale era già letta.
             User::query()->whereKey($userId)->increment('notifications_revision');
         });
+    }
+
+    public function lastReadMessageId(Conversation $conversation, Actor $viewer): ?string
+    {
+        return $viewer->user_id === null ? null : $this->position($conversation, $viewer->user_id)?->last_read_message_id;
+    }
+
+    private function position(Conversation $conversation, string $userId): ?ConversationRead
+    {
+        return ConversationRead::query()->where('conversation_id', $conversation->id)->where('user_id', $userId)->first();
     }
 
     public function unreadCountFor(Actor $viewer): int

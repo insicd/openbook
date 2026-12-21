@@ -14,7 +14,7 @@ Mastodon API nor an ActivityPub representation. Deployment preparation is descri
 
 ## Supported operations
 
-Entities cover Instance, Me, Person, PersonReference, Follow, Hashtag, Notification, Message, Share, Post, Comment and Collection.
+Entities cover Instance, Me, Person, PersonReference, Follow, Hashtag, Notification, Conversation, Message, Share, Post, Comment and Collection.
 NewPost and PatchPost define post inputs; PatchFollowRequest accepts incoming
 requests. Media and Location are already embedded in Post, without standalone
 upload or management endpoints.
@@ -32,6 +32,8 @@ upload or management endpoints.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Unfollow a hashtag |
 | Me | `GET /rest/v1/me` | Get the authenticated user |
 | Me | `GET /rest/v1/me/posts` | List posts published by the authenticated user |
+| Conversation | `GET /rest/v1/conversations/{conversationId}` | Get participants, latest message and your read position |
+| Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Confirm how far you have read |
 | Message | `POST /rest/v1/persons/{personId}/messages` | Start or continue a private conversation |
 | Message | `POST /rest/v1/conversations/{conversationId}/messages` | Send a message in an existing conversation |
 | Person | `GET /rest/v1/persons/{personId}` | Get a person |
@@ -245,6 +247,30 @@ A verified email and permission to message the recipient are required
 determines the recipient from the path. A `201` response contains the
 saved `Message`. Remote delivery may still be pending. Sending leaves
 the read position unchanged. Retrying can create a second message.
+
+## Conversation details and read position
+
+Use the conversation ID from a message or notification with
+`GET /rest/v1/conversations/{conversationId}`. This private, conditional
+GET leaves messages and notifications unread. It returns both participants,
+your own read position, `conversationUnread`, `conversationCanSend` and the
+latest available message, which may be yours. The last message is null
+in an empty conversation.
+
+After displaying an incoming message, send its ID to
+`PATCH /rest/v1/conversations/{conversationId}`.
+
+```json
+{
+  "conversationLastReadMessageId": "01900000-0000-7000-8000-000000000006"
+}
+```
+
+The PATCH returns `200 Conversation` with the effective read position.
+Repeated or older confirmations cannot move it backwards. Only notifications
+through that message are marked as read. Order follows local arrival time
+and then message ID. An outgoing, deleted or unrelated message returns
+`422`. Both endpoints return `404` for unknown conversations and non-participants.
 
 ## Search
 

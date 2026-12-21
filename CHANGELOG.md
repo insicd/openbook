@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app possono consultare il dettaglio di una conversazione e confermare
+  la lettura fino a un messaggio ricevuto. La consultazione lascia invariata
+  la lettura. Una conferma arretrata da un altro dispositivo non fa
+  ricomparire messaggi già letti.
 - Le app possono inviare messaggi privati via REST a una persona o in una
   conversazione esistente. Ogni messaggio può includere testo, un post,
   un profilo, un evento o un hashtag. L’invio lascia invariata la lettura

@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, conversations, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {
@@ -2557,6 +2557,172 @@
           },
           "422": {
             "$ref": "#/components/responses/MessageInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}": {
+      "get": {
+        "operationId": "getConversation",
+        "summary": "Get a private conversation",
+        "description": "Returns the current state without marking messages or notifications as read. Only participants have access.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The conversation for this participant.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound",
+            "description": "The conversation does not exist or the authenticated person is not a participant."
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateConversation",
+        "summary": "Confirm the last read message",
+        "description": "After displaying incoming messages, confirm the most recent one shown. This marks conversation notifications through that message as read. Later messages remain unread. Repeated or earlier positions leave the current position unchanged. Local arrival time and then message ID determine the order.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchConversation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The conversation with the effective read position.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound",
+            "description": "The conversation does not exist or the authenticated person is not a participant."
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "description": "Invalid body, unsupported field, or the specified ID does not identify an available incoming message in this conversation.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyValidationProblemDetails"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RestRateLimited"
@@ -11032,6 +11198,85 @@
             "personDomain": "social.example",
             "personName": "Alex Example"
           }
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "description": "A private conversation as seen by the authenticated participant. Read positions of other participants are private.",
+        "required": [
+          "conversationId",
+          "conversationType",
+          "conversationParticipants",
+          "conversationUnread",
+          "conversationLastReadMessageId",
+          "conversationCanSend",
+          "conversationLastMessage"
+        ],
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationType": {
+            "type": "string",
+            "enum": [
+              "individual"
+            ],
+            "description": "An individual conversation has two participants."
+          },
+          "conversationParticipants": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/PersonReference"
+            },
+            "description": "Both participants, including the authenticated person. Identify the other person by personId, regardless of order."
+          },
+          "conversationUnread": {
+            "type": "boolean",
+            "description": "Whether any incoming message is newer than the authenticated person’s read position in local arrival order."
+          },
+          "conversationLastReadMessageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Last confirmed incoming message for the authenticated person, or null before the first confirmation. The message may since have been removed."
+          },
+          "conversationCanSend": {
+            "type": "boolean",
+            "description": "Whether this account can currently send a message. Permission is checked again on each send."
+          },
+          "conversationLastMessage": {
+            "description": "Most recent available message in local arrival order, including outgoing messages. Null for an empty conversation.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Message"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PatchConversation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "conversationLastReadMessageId"
+        ],
+        "properties": {
+          "conversationLastReadMessageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID of the latest incoming message displayed to the authenticated participant. It must still be available in this conversation."
+          }
+        },
+        "example": {
+          "conversationLastReadMessageId": "01900000-0000-7000-8000-000000000006"
         }
       },
       "NewMessage": {
