@@ -43,6 +43,13 @@ Videos require processing and publish when it finishes. Content warnings let
 readers choose when to reveal text and attachments. Click an image to open it
 full screen; use arrows to browse and Esc to close.
 
+For new post and comment attachments and event covers, AVIF-capable
+instances store JPEG, WebP and AVIF images as full-resolution AVIF.
+PNG stays lossless and GIF files are preserved. For static images larger
+than 640 pixels on their longest side, previews use AVIF when available,
+then WebP or the source format. Existing images are unchanged.
+GD re-encoding does not preserve HDR or the original ICC profile.
+
 Icons below a post let you like, comment and share it. The three-dot menu offers
 available content actions, including editing and deleting your own posts.
 Shares retain the link to the original and appear in the sharer’s timeline.

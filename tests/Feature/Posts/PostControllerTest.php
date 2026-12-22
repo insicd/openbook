@@ -18,6 +18,28 @@ class PostControllerTest extends TestCase
 {
     use CreatesAccounts, RefreshDatabase;
 
+    public function test_web_post_accepts_a_static_avif_attachment_when_supported(): void
+    {
+        if (! function_exists('imageavif') || ! function_exists('imagecreatefromavif')) {
+            $this->markTestSkipped('AVIF requires GD support.');
+        }
+
+        Storage::fake('public');
+        $user = $this->createFullAccount('avifauthor');
+        ob_start();
+        imageavif(imagecreatetruecolor(400, 800));
+        $file = UploadedFile::fake()->createWithContent('portrait.avif', ob_get_clean());
+        $this->actingAs($user)->post(route('posts.store'), [
+            'body' => 'Portrait',
+            'visibility' => Post::VISIBILITY_PUBLIC,
+            'images' => [$file],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $media = Post::sole()->media()->sole();
+        $this->assertSame('image/avif', $media->mime_type);
+        $this->assertSame([320, 640], [$media->thumbnail->width, $media->thumbnail->height]);
+    }
+
     #[DataProvider('emailVerificationStates')]
     public function test_an_authenticated_user_can_publish_a_post(bool $verified): void
     {

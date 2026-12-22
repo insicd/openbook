@@ -12270,12 +12270,12 @@
           },
           "mediaPreviewUrl": {
             "type": "string",
-            "description": "The preview URL provided by OpenBook; it may equal mediaUrl.",
+            "description": "The preview may use a different format from the full-size file. Read its Content-Type when fetching it. This URL may equal mediaUrl.",
             "format": "uri"
           },
           "mediaMimeType": {
             "type": "string",
-            "description": "The MIME type of the media."
+            "description": "The MIME type of the published file at mediaUrl. It may differ from the upload format."
           },
           "mediaWidth": {
             "type": [
@@ -13126,7 +13126,7 @@
       },
       "NewPostAttachment": {
         "type": "object",
-        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier.",
+        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. JPEG and WebP images may be published as AVIF.",
         "additionalProperties": true,
         "required": [
           "filePart"

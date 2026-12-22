@@ -11,6 +11,7 @@ use App\Domain\Events\EventCommentAttachment;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostAttachment;
 use App\Federation\Actors\Actor;
+use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Media\Media;
 use Illuminate\Support\Facades\DB;
 
@@ -125,9 +126,9 @@ final class RemoteAttachmentIngester
 
     private static function guessRemoteMime(string $url): string
     {
-        $extension = strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION));
+        $path = (string) parse_url($url, PHP_URL_PATH);
 
-        return match ($extension) {
+        return match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
             'webm' => 'video/webm',
             'mp4', 'm4v', 'mov' => 'video/mp4',
             'mp3' => 'audio/mpeg',
@@ -136,7 +137,7 @@ final class RemoteAttachmentIngester
             'm4a' => 'audio/mp4',
             'flac' => 'audio/flac',
             'aac' => 'audio/aac',
-            default => 'image/jpeg',
+            default => AttachmentImageFormats::mimeForPath($path) ?? 'image/jpeg',
         };
     }
 }

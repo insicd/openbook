@@ -116,6 +116,29 @@ SH;
         $this->upload(['postGenerator' => ['name' => $name.'x']])->assertUnprocessable();
     }
 
+    public function test_avif_upload_is_available_only_with_codec_support(): void
+    {
+        $supported = function_exists('imageavif') && function_exists('imagecreatefromavif');
+        $this->assertSame($supported, in_array('image/avif', config('openbook.media.allowed_mime_types'), true));
+        $parts = ['postAttachments' => [['filePart' => 'photo']]];
+        $invalid = UploadedFile::fake()->createWithContent('invalid.avif', pack('N', 24).'ftypavif'.pack('N', 0).'avifmif1');
+        $this->upload($parts, ['photo' => $invalid])->assertUnprocessable();
+        $this->assertDatabaseCount('media', 0);
+        if (! $supported) {
+            return;
+        }
+
+        ob_start();
+        imageavif(imagecreatetruecolor(640, 240), null, 95);
+        $file = UploadedFile::fake()->createWithContent('photo.avif', ob_get_clean());
+        $this->upload($parts, ['photo' => $file])->assertCreated()
+            ->assertJsonPath('postAttachments.0.mediaMimeType', 'image/avif');
+        $media = Media::sole();
+        $this->assertNull($media->thumbnail);
+        $this->assertStringEndsWith('.avif', $media->path);
+        $this->assertSame('image/avif', getimagesizefromstring(Storage::disk('public')->get($media->path))['mime']);
+    }
+
     public function test_unresolved_location_does_not_prevent_publication_with_attachments(): void
     {
         $this->upload([
@@ -123,7 +146,7 @@ SH;
             'postAttachments' => [['filePart' => 'image']],
         ], ['image' => UploadedFile::fake()->image('lake.jpg')])->assertCreated()
             ->assertJsonPath('postAttributes.postLocation', null)
-            ->assertJsonPath('postAttachments.0.mediaMimeType', 'image/jpeg');
+            ->assertJsonPath('postAttachments.0.mediaMimeType', function_exists('imageavif') ? 'image/avif' : 'image/jpeg');
         $this->assertDatabaseCount('posts', 1);
         $this->assertDatabaseCount('post_locations', 0);
         $this->assertDatabaseCount('post_publication_queue', 0);
@@ -139,7 +162,7 @@ SH;
             ->assertCreated()->assertJsonPath('postVisibility', 'followers')
             ->assertJsonPath('postAttachments.0.mediaAltText', 'Second file shown first')
             ->assertJsonPath('postAttachments.0.mediaMimeType', 'image/png')
-            ->assertJsonPath('postAttachments.1.mediaMimeType', 'image/jpeg')
+            ->assertJsonPath('postAttachments.1.mediaMimeType', function_exists('imageavif') ? 'image/avif' : 'image/jpeg')
             ->assertJsonPath('postAttachments.1.mediaAltText', null);
         $response->assertHeader('Location', route('rest.v1.posts.show', $response->json('postId')));
         $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
@@ -274,6 +297,24 @@ SH;
         $this->assertDatabaseCount('media', 0);
         $this->assertSame([], Storage::disk('public')->allFiles());
         Queue::assertNothingPushed();
+    }
+
+    public function test_avif_stays_an_image_when_staged_alongside_video(): void
+    {
+        if (! function_exists('imageavif') || ! function_exists('imagecreatefromavif')) {
+            $this->markTestSkipped('AVIF requires GD support.');
+        }
+        $this->enableVideo();
+        $photo = new UploadedFile(base_path('tests/Fixtures/Media/apple-grid.avif'), 'photo.avif', test: true);
+        $this->upload(['postAttachments' => [['filePart' => 'photo'], ['filePart' => 'clip']]],
+            ['photo' => $photo, 'clip' => $this->video()])->assertStatus(202);
+
+        $image = PendingPostPublication::sole()->attachments->firstWhere('mime_type', 'image/avif');
+        $this->assertStringEndsWith('.avif', $image->path);
+        $this->assertSame([1536, 1152], [$image->width, $image->height]);
+        $this->artisan('openbook:process-videos', ['--once' => true])->assertSuccessful();
+        $media = Media::where('mime_type', 'image/avif')->sole();
+        $this->assertSame([640, 480], [$media->thumbnail->width, $media->thumbnail->height]);
     }
 
     public function test_video_and_mixed_attachments_are_staged_then_published_and_remain_readable(): void

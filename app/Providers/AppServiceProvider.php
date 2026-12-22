@@ -25,6 +25,7 @@ use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
+use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Push\BrowserPushGateway;
 use App\Infrastructure\Push\WebPushGateway;
 use App\Infrastructure\Security\Http\DnsResolver;
@@ -62,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        config(['openbook.media.allowed_mime_types' => AttachmentImageFormats::uploadTypes(
+            config('openbook.media.allowed_mime_types', [])
+        )]);
+
         Storage::extend('objectStorage', fn () => $this->app->make(ObjectStorageSettings::class)->disk());
 
         Blade::directive('userdate', fn (string $expression): string => '<?php echo e(app(\\'.UserDate::class.'::class)->format('.$expression.')); ?>');

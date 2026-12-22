@@ -6,6 +6,7 @@ use App\Domain\Posts\PostLanguage;
 use App\Federation\Serialization\NoteSerializer;
 use App\Federation\Support\ActivityPubUri;
 use App\Federation\Support\JsonLdLanguage;
+use App\Infrastructure\Media\AttachmentImageFormats;
 
 /**
  * Riconosce e normalizza gli oggetti ActivityStreams usati come "post"
@@ -533,7 +534,7 @@ final class RemotePostObject
                     if ($descriptor !== null) {
                         $found[$descriptor['url']] = $descriptor;
                     }
-                } elseif (is_string($preview) && self::isSafeHttpUrl($preview) && self::looksLikeImageUrl($preview)) {
+                } elseif (is_string($preview) && self::isSafeHttpUrl($preview) && self::imageMimeFromUrl($preview) !== null) {
                     $found[$preview] = ['url' => $preview, 'mime' => null, 'alt' => null];
                 }
             }
@@ -971,7 +972,7 @@ final class RemotePostObject
         $url = self::extractUrl($object['url'] ?? null, preferHtml: false)
             ?? (is_string($object['href'] ?? null) ? $object['href'] : null);
 
-        if ($url === null && is_string($object['id'] ?? null) && self::looksLikeImageUrl($object['id'])) {
+        if ($url === null && is_string($object['id'] ?? null) && self::imageMimeFromUrl($object['id']) !== null) {
             $url = $object['id'];
         }
 
@@ -979,26 +980,12 @@ final class RemotePostObject
             return null;
         }
 
-        $isImageType = self::hasType($type, 'Image')
-            || ($mime !== null && str_starts_with($mime, 'image/'))
-            || (self::hasType($type, 'Document') && $mime !== null && str_starts_with($mime, 'image/'))
-            || self::looksLikeImageUrl($url);
-
-        if (! $isImageType) {
+        $urlMime = self::imageMimeFromUrl($url);
+        if ($urlMime === null && ! self::hasType($type, 'Image') && ! str_starts_with($mime ?? '', 'image/')) {
             return null;
         }
 
-        if ($mime === null && self::looksLikeImageUrl($url)) {
-            $mime = match (strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION))) {
-                'png' => 'image/png',
-                'gif' => 'image/gif',
-                'webp' => 'image/webp',
-                'jpg', 'jpeg' => 'image/jpeg',
-                default => 'image/jpeg',
-            };
-        }
-
-        return ['url' => $url, 'mime' => $mime, 'alt' => $alt];
+        return ['url' => $url, 'mime' => $mime ?? $urlMime, 'alt' => $alt];
     }
 
     private static function isSafeHttpUrl(string $url): bool
@@ -1012,11 +999,9 @@ final class RemotePostObject
         return in_array($scheme, ['http', 'https'], true);
     }
 
-    private static function looksLikeImageUrl(string $url): bool
+    private static function imageMimeFromUrl(string $url): ?string
     {
-        $path = strtolower((string) (parse_url($url, PHP_URL_PATH) ?? ''));
-
-        return (bool) preg_match('/\.(jpe?g|png|gif|webp|avif)(\?|$)/', $path);
+        return AttachmentImageFormats::mimeForPath((string) parse_url($url, PHP_URL_PATH));
     }
 
     private static function looksLikeVideoUrl(string $url): bool

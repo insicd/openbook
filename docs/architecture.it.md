@@ -44,6 +44,14 @@ Gli avvisi sui contenuti permettono al lettore di scegliere quando mostrare
 il testo e gli allegati. Clicca un’immagine per aprirla a schermo intero;
 usa le frecce per scorrere e Esc per chiudere.
 
+Per i nuovi allegati di post, commenti e copertine degli eventi, le istanze
+con supporto AVIF salvano JPEG, WebP e AVIF in AVIF a piena risoluzione.
+I PNG conservano la compressione senza perdita e le GIF restano invariate.
+Per le immagini statiche oltre 640 pixel sul lato maggiore, la miniatura
+usa AVIF se disponibile, altrimenti WebP o il formato di partenza.
+Le immagini pubblicate in precedenza restano invariate.
+La ricodifica GD non conserva l’HDR né il profilo ICC originale.
+
 Le icone sotto il post permettono di mettere Mi piace, commentare e condividere.
 Il menu a tre puntini contiene le azioni disponibili sul contenuto, fra cui
 modifica ed eliminazione dei propri post. La condivisione mantiene il

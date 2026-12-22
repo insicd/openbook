@@ -156,6 +156,13 @@ I contenuti di alcuni servizi dipendono dalle loro modalità di federazione:
 per esempio Threads rende disponibili i post ricevuti dopo il follow quando
 l’account ha abilitato la condivisione sul Fediverso.
 
+## Formato degli allegati
+
+Gli allegati ActivityPub puntano al file a piena risoluzione. Il campo
+`mediaType` indica il formato pubblicato, quindi un JPEG o WebP caricato
+può essere distribuito come `image/avif`. Gli URL AVIF remoti restano
+remoti anche sulle istanze senza encoder AVIF.
+
 ## Applicazione di origine
 
 Quando disponibile, OpenBook include l’applicazione di origine nella proprietà

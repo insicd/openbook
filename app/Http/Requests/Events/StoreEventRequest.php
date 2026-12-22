@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Events;
 
 use App\Domain\Events\Event;
+use App\Infrastructure\Media\AttachmentImageFormats;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -17,15 +18,10 @@ class StoreEventRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $imageTypes = array_values(array_filter(
-            (array) config('openbook.media.allowed_mime_types'),
-            fn (string $mime): bool => str_starts_with($mime, 'image/'),
-        ));
-
         return [
             'name' => ['required', 'string', 'max:500'],
             'content' => ['required', 'string', 'max:'.(int) config('openbook.events.max_content_length', 20000)],
-            'cover' => ['nullable', 'file', 'mimetypes:'.implode(',', $imageTypes), 'max:'.(int) config('openbook.media.max_size_kb')],
+            'cover' => ['nullable', 'file', 'mimetypes:'.implode(',', AttachmentImageFormats::allowedImages()), 'max:'.(int) config('openbook.media.max_size_kb')],
             'cover_alt' => ['nullable', 'string', 'max:1000'],
             'sensitive' => ['nullable', 'boolean'],
             'start_at' => ['required', 'date_format:Y-m-d\TH:i'],

@@ -150,6 +150,12 @@ blocks access, the image may become unavailable. Content from some services
 depends on their federation behavior: for example, Threads makes posts received
 after following available when the account has enabled Fediverse sharing.
 
+## Attachment formats
+
+ActivityPub attachments link to the full-size file. Its `mediaType` matches
+the published format, so a JPEG or WebP upload can appear as `image/avif`.
+Remote AVIF links remain remote even on instances without an AVIF encoder.
+
 ## Publishing application
 
 When available, OpenBook includes the publishing application in the

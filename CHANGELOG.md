@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le istanze con GD in grado di leggere e scrivere AVIF accettano immagini
+  AVIF negli allegati e nelle copertine degli eventi, anche tramite le API
+  REST di creazione dei post.
 - In Admin → Applicazioni gli amministratori possono confrontare i post
   pubblici per app, piattaforma e versione dichiarate negli ultimi 7, 30 o
   90 giorni, con conteggi separati per autori locali e remoti.
@@ -105,6 +108,11 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- Con il supporto AVIF di GD, OpenBook salva i nuovi allegati JPEG, WebP e
+  AVIF a piena risoluzione in AVIF 90 e genera miniature AVIF 80. I PNG
+  mantengono la compressione senza perdita e le GIF restano invariate.
+  Senza encoder AVIF i file principali conservano il formato di origine
+  e le miniature usano WebP 88 quando disponibile.
 - **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e
   `contentShared`, `notificationTarget` usa `conversationId` e `messageId`
   al posto di `postId`. Le condivisioni includono `notificationShare` solo

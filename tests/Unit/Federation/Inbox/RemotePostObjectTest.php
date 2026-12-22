@@ -138,6 +138,15 @@ class RemotePostObjectTest extends TestCase
         ]));
     }
 
+    public function test_avif_attachment_without_media_type_uses_its_url(): void
+    {
+        $attachments = RemotePostObject::mediaAttachments([
+            'attachment' => ['type' => 'Document', 'url' => 'https://remote.example/photo.avif?size=large'],
+        ]);
+
+        $this->assertSame('image/avif', $attachments[0]['mime']);
+    }
+
     public function test_image_attachments_extract_pixelfed_style_documents(): void
     {
         $attachments = RemotePostObject::imageAttachments([

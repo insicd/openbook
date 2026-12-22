@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Media\Concerns;
 
+use App\Infrastructure\Media\AttachmentImageFormats;
 use RuntimeException;
 
 /**
@@ -21,18 +22,20 @@ trait ManipulatesImagesWithGd
         return match ($mimeType) {
             'image/jpeg' => @imagecreatefromjpeg($path) ?: null,
             'image/png' => @imagecreatefrompng($path) ?: null,
-            'image/webp' => @imagecreatefromwebp($path) ?: null,
+            'image/webp' => function_exists('imagecreatefromwebp') ? (@imagecreatefromwebp($path) ?: null) : null,
+            'image/avif' => AttachmentImageFormats::decodeAvif($path),
             'image/gif' => @imagecreatefromgif($path) ?: null,
             default => null,
         };
     }
 
-    private function outputImage($image, string $mimeType): void
+    private function outputImage($image, string $mimeType, int $quality = 88): bool
     {
-        match ($mimeType) {
-            'image/jpeg' => imagejpeg($image, null, 88),
+        return match ($mimeType) {
+            'image/jpeg' => imagejpeg($image, null, $quality),
             'image/png' => imagepng($image),
-            'image/webp' => imagewebp($image, null, 88),
+            'image/webp' => imagewebp($image, null, $quality),
+            'image/avif' => imageavif($image, null, $quality),
             'image/gif' => imagegif($image),
             default => throw new RuntimeException("Formato immagine non gestito: {$mimeType}."),
         };
@@ -45,7 +48,7 @@ trait ManipulatesImagesWithGd
     {
         $resized = imagecreatetruecolor($targetWidth, $targetHeight);
 
-        if ($mimeType === 'image/png' || $mimeType === 'image/gif') {
+        if ($mimeType !== 'image/jpeg') {
             imagealphablending($resized, false);
             imagesavealpha($resized, true);
         }

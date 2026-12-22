@@ -57,7 +57,7 @@
             <div class="ob-event-composer__grid">
                 <div class="ob-field">
                     <label for="event-cover">{{ __('openbook.events.composer.cover') }}</label>
-                    <input type="file" id="event-cover" name="cover" accept="image/jpeg,image/png,image/webp,image/gif">
+                    <input type="file" id="event-cover" name="cover" accept="{{ implode(',', \App\Infrastructure\Media\AttachmentImageFormats::allowedImages()) }}">
                     <p class="ob-field__help">{{ __($editing && $event->media->isNotEmpty() ? 'openbook.events.composer.cover_replace_help' : 'openbook.events.composer.cover_help') }}</p>
                 </div>
                 <div class="ob-field">

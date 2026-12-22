@@ -5,6 +5,7 @@ namespace App\Application\Services;
 use App\Domain\Posts\PendingPostAttachment;
 use App\Domain\Posts\PendingPostPublication;
 use App\Federation\Actors\Actor;
+use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Media\VideoProbe;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -15,13 +16,6 @@ use InvalidArgumentException;
 /** Salva un post con video nel deposito privato in attesa di pubblicazione. */
 final class PostPublicationStager
 {
-    private const IMAGE_MIME_TYPES = [
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-        'image/gif',
-    ];
-
     public function __construct(private readonly VideoProbe $videoProbe, private readonly LocalPollPublisher $pollPublisher) {}
 
     /**
@@ -86,7 +80,7 @@ final class PostPublicationStager
 
                     $metadata = $mediaType === 'video'
                         ? $this->videoMetadata(Storage::disk('local')->path($path), $mimeType, $byteSize)
-                        : $this->nonVideoMetadata($file, $mediaType);
+                        : $this->nonVideoMetadata($file, $mediaType, $mimeType);
 
                     PendingPostAttachment::query()->create(array_merge($metadata, [
                         'publication_id' => $publication->id,
@@ -134,7 +128,7 @@ final class PostPublicationStager
 
     private function mediaType(string $mimeType): string
     {
-        if (in_array($mimeType, self::IMAGE_MIME_TYPES, true)) {
+        if (AttachmentImageFormats::allows($mimeType)) {
             return 'image';
         }
 
@@ -162,11 +156,7 @@ final class PostPublicationStager
 
     private function extension(string $mimeType): string
     {
-        return match ($mimeType) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            'image/gif' => 'gif',
+        return AttachmentImageFormats::EXTENSIONS[$mimeType] ?? match ($mimeType) {
             'audio/mpeg' => 'mp3',
             'audio/ogg' => 'ogg',
             'audio/wav', 'audio/x-wav' => 'wav',
@@ -183,19 +173,13 @@ final class PostPublicationStager
     }
 
     /** @return array<string, mixed> */
-    private function nonVideoMetadata(UploadedFile $file, string $mediaType): array
+    private function nonVideoMetadata(UploadedFile $file, string $mediaType, string $mimeType): array
     {
         $width = null;
         $height = null;
 
         if ($mediaType === 'image') {
-            $dimensions = @getimagesize($file->getRealPath());
-
-            if ($dimensions === false) {
-                throw new InvalidArgumentException('Il file non e\' un\'immagine valida.');
-            }
-
-            [$width, $height] = $dimensions;
+            [$width, $height] = AttachmentImageFormats::dimensions($file->getRealPath(), $mimeType);
         }
 
         return [

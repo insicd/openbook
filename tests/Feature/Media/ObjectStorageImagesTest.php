@@ -120,11 +120,28 @@ class ObjectStorageImagesTest extends TestCase
         $author = $this->createFullAccount('objectstream');
         $media = app(MediaUploader::class)->store($this->image(), $author->actor);
         $disk = Storage::disk(MediaStorage::OBJECT_DISK);
-        $this->get($media->url())->assertOk()->assertHeader('Content-Type', 'image/jpeg')
+        $this->get($media->url())->assertOk()->assertHeader('Content-Type', $media->mime_type)
             ->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeaderMissing('Location')
             ->assertStreamedContent($disk->get($media->path));
         $this->get($media->thumbnailUrl())->assertOk()->assertStreamedContent($disk->get($media->thumbnail->path));
-        $this->head($media->url())->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertContent('');
+        $this->head($media->url())->assertOk()->assertHeader('Content-Type', $media->mime_type)->assertContent('');
+    }
+
+    public function test_proxy_uses_the_stored_thumbnail_format_including_legacy_files(): void
+    {
+        $author = $this->createFullAccount('objectpreview');
+        $file = UploadedFile::fake()->image('photo.png', 641, 320);
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+        $this->assertSame('image/png', $media->mime_type);
+        $disk = Storage::disk(MediaStorage::OBJECT_DISK);
+        $bytes = $disk->get($media->thumbnail->path);
+        $mime = getimagesizefromstring($bytes)['mime'];
+        $this->get($media->thumbnailUrl())->assertOk()->assertHeader('Content-Type', $mime)->assertStreamedContent($bytes);
+        $this->head($media->thumbnailUrl())->assertOk()->assertHeader('Content-Type', $mime);
+
+        $disk->put('legacy_thumb.png', $file->getContent());
+        $media->thumbnail->update(['path' => 'legacy_thumb.png']);
+        $this->head($media->thumbnailUrl())->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_direct_urls_are_shared_by_rest_federation_and_web_even_when_new_uploads_are_disabled(): void
@@ -140,7 +157,10 @@ class ObjectStorageImagesTest extends TestCase
         $rest = (new MediaResource($media))->resolve();
         $this->assertSame($url, $rest['mediaUrl']);
         $this->assertSame($media->thumbnailUrl(), $rest['mediaPreviewUrl']);
-        $this->assertSame($url, NoteSerializer::forPost($post)['attachment'][0]['url']);
+        $attachment = NoteSerializer::forPost($post)['attachment'][0];
+        $this->assertSame($url, $attachment['url']);
+        $this->assertSame($media->mime_type, $attachment['mediaType']);
+        $this->assertSame($media->mime_type, $rest['mediaMimeType']);
         $this->actingAs($author)->get(route('posts.show', $post))->assertOk()->assertSee($media->thumbnailUrl(), false);
         SystemSetting::putBool('object_storage_enabled', false);
         $this->assertSame($url, $media->url());
