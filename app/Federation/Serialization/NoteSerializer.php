@@ -28,7 +28,7 @@ final class NoteSerializer
     public const PUBLIC_STREAM = 'https://www.w3.org/ns/activitystreams#Public';
 
     private const BASE_RELATIONS = [
-        'actor.endpoints', 'media.thumbnail', 'hashtags', 'mentions.actor', 'quotedPost',
+        'actor.endpoints', 'media.variants', 'hashtags', 'mentions.actor', 'quotedPost',
         'community.actor', 'location', 'poll.options',
     ];
 
@@ -227,7 +227,7 @@ final class NoteSerializer
      */
     public static function forComment(Comment $comment, ?CommentAudience $audience = null): array
     {
-        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media.thumbnail']);
+        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media.variants']);
 
         $actor = $comment->actor;
         $uri = self::commentUri($comment);

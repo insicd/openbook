@@ -14,7 +14,7 @@ final class QuotedEventResolver
         }
 
         $event = Event::query()
-            ->with(['actor.user.profile', 'location', 'media.thumbnail', 'attributions.user.profile'])
+            ->with(['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'])
             ->whereKey($eventId)
             ->where('status', '!=', Event::STATUS_DELETED)
             ->visibleTo($viewer)

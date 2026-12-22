@@ -45,7 +45,8 @@ full screen; use arrows to browse and Esc to close.
 
 OpenBook publishes new JPEG, WebP and AVIF attachments for posts, comments
 and event covers as WebP at quality 91. With libvips, supported Ultra HDR
-JPEGs and HDR AVIFs without alpha are saved as Ultra HDR JPEG at quality 90.
+JPEGs and HDR AVIFs without alpha produce two full-size files at quality 90.
+Web and REST clients receive a 10-bit HDR AVIF. ActivityPub uses the Ultra HDR JPEG.
 Standard JPEG readers display the SDR image. Transparency takes priority
 over HDR. PNG stays lossless and GIF files are preserved. For static images
 larger than 640 pixels on their longest side, previews use AVIF at quality

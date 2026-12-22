@@ -19,7 +19,7 @@ final class ActorMediaQuery
 
         return Media::query()
             ->with([
-                'thumbnail',
+                'variants',
                 'posts' => fn ($query) => $query
                     ->where('posts.actor_id', $actor->id)
                     ->where('posts.status', Post::STATUS_PUBLISHED)

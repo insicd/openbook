@@ -21,7 +21,8 @@ la [roadmap](docs/roadmap.md).
 ### Added
 - Da Admin → Immagini si può attivare libvips per conservare l’HDR dei
   JPEG Ultra HDR e degli AVIF HDR compatibili negli allegati e nelle copertine degli eventi.
-  Se la conversione fallisce, OpenBook riprova con GD. L’immagine Docker
+  Se fallisce la conversione della principale o della miniatura, OpenBook
+  riprova con GD. L’immagine Docker
   include ora GD con supporto AVIF.
 - Le istanze con libvips attivo o GD in grado di leggere AVIF accettano immagini
   AVIF negli allegati e nelle copertine degli eventi, anche tramite le API
@@ -114,7 +115,8 @@ la [roadmap](docs/roadmap.md).
 ### Changed
 - Per migliorare la compatibilità con Mastodon, le nuove foto JPEG, WebP e
   AVIF vengono pubblicate in WebP 91. Con libvips, le foto HDR riconosciute
-  senza trasparenza vengono pubblicate in JPEG Ultra HDR 90. Le miniature
+  senza trasparenza usano AVIF HDR 90 a piena risoluzione sul web e via REST
+  e JPEG Ultra HDR 90 in ActivityPub. Le miniature
   locali usano AVIF 80 o WebP 88 quando disponibile. I PNG restano senza
   perdita e le GIF invariate. Nessuna modifica alle foto già pubblicate.
 - **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e

@@ -15,6 +15,8 @@ final class VipsImageProcessor
 
     private const ULTRA_HDR = '.jpg[Q='.self::HDR_QUALITY.',keep=icc]';
 
+    private const HDR_AVIF = '.avif[Q='.self::HDR_QUALITY.',keep=icc,bitdepth=10]';
+
     private const PREVIEW = '.avif[Q='.AttachmentImageFormats::AVIF_THUMBNAIL_QUALITY.',keep=icc,bitdepth=10]';
 
     /** @return array{version:?string,error:?string} */
@@ -70,7 +72,7 @@ final class VipsImageProcessor
         return null;
     }
 
-    /** @return array{string,string,int,int,?array}|null */
+    /** @return array{string,string,int,int,array}|null */
     public function convert(string $path, string $mime, int $limit): ?array
     {
         $binary = config('openbook.media.vips_path');
@@ -87,8 +89,9 @@ final class VipsImageProcessor
 
             $contents = $this->run($binary, ['autorot', $path, $options]);
             [$width, $height] = $this->dimensions($contents, $target);
+            $variants = $target === 'image/jpeg' ? $this->hdrVariants($binary, $path, $width, $height) : [];
             if (max($width, $height) <= $limit) {
-                return [$target, $contents, $width, $height, null];
+                return [$target, $contents, $width, $height, $variants];
             }
 
             $preview = $this->run($binary, ['thumbnail', $path, self::PREVIEW, (string) $limit, '--size', 'down']);
@@ -97,9 +100,11 @@ final class VipsImageProcessor
                 throw new RuntimeException('Unexpected preview dimensions.');
             }
 
-            return [$target, $contents, $width, $height, [
+            $variants[MediaVariant::TYPE_THUMBNAIL] = [
                 'mime' => 'image/avif', 'contents' => $preview, 'width' => $w, 'height' => $h,
-            ]];
+            ];
+
+            return [$target, $contents, $width, $height, $variants];
         } catch (Throwable $exception) {
             // Process exceptions can include paths, metadata and binary output.
             logger()->warning('libvips conversion failed, retrying with GD.', ['mime' => $mime, 'error' => $exception::class]);
@@ -110,6 +115,26 @@ final class VipsImageProcessor
                 @unlink($linear);
             }
         }
+    }
+
+    /** @return array<string, array{mime:string,contents:string,width:int,height:int}> */
+    private function hdrVariants(string $binary, string $path, int $width, int $height): array
+    {
+        try {
+            $contents = $this->run($binary, ['autorot', $path, self::HDR_AVIF]);
+            if ($this->dimensions($contents, 'image/avif') !== [$width, $height]) {
+                throw new RuntimeException('Unexpected HDR dimensions.');
+            }
+        } catch (Throwable $exception) {
+            // The Ultra HDR JPEG is already usable. Retrying with GD would lose its gain map.
+            logger()->warning('HDR AVIF unavailable, keeping Ultra HDR JPEG.', ['error' => $exception::class]);
+
+            return [];
+        }
+
+        return [MediaVariant::TYPE_HDR => [
+            'mime' => 'image/avif', 'contents' => $contents, 'width' => $width, 'height' => $height,
+        ]];
     }
 
     /** @return array{string, string} */

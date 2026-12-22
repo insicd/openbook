@@ -90,7 +90,7 @@ class HashtagController extends Controller
 
         $events = $hashtag !== null
             ? $hashtag->events()
-                ->with(['actor.user.profile', 'location', 'media.thumbnail', 'attributions.user.profile'])
+                ->with(['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'])
                 ->visibleTo($viewer)
                 ->where(function (Builder $query) use ($viewer): void {
                     $query->where('visibility', Event::VISIBILITY_PUBLIC);

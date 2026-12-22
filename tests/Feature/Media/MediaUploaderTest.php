@@ -93,6 +93,30 @@ class MediaUploaderTest extends TestCase
         Storage::disk('public')->assertExists([$media->path, $media->thumbnail->path]);
     }
 
+    public function test_failed_optional_avif_keeps_the_completed_jpeg_instead_of_retrying_with_gd(): void
+    {
+        Storage::fake('public');
+        $binary = Storage::disk('public')->path('vips');
+        file_put_contents($binary.'header', "#!/bin/sh\necho uhdrload\n");
+        file_put_contents($binary, <<<'SH'
+            #!/bin/sh
+            case "$3" in
+                .jpg*) cat "$2"; printf 'completed-jpeg' ;;
+                .avif*) exit 1 ;;
+            esac
+            SH);
+        chmod($binary.'header', 0700);
+        chmod($binary, 0700);
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
+        $actor = $this->createFullAccount('vipshdrfallback')->actor;
+        $media = app(MediaUploader::class)->store(UploadedFile::fake()->image('photo.jpg', 320, 240), $actor);
+
+        $this->assertStringEndsWith('completed-jpeg', Storage::disk('public')->get($media->path));
+        $this->assertSame('image/jpeg', $media->clientMimeType());
+        $this->assertSame($media->url(), $media->clientUrl());
+        $this->assertEmpty($media->variants);
+    }
+
     public function test_it_discards_the_vips_primary_if_the_preview_fails(): void
     {
         Storage::fake('public');

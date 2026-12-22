@@ -19,6 +19,8 @@ class MediaVariant extends Model
 {
     use HasUuids;
 
+    public const TYPE_HDR = 'hdr';
+
     public const TYPE_THUMBNAIL = 'thumbnail';
 
     /**

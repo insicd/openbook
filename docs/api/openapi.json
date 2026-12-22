@@ -12266,7 +12266,7 @@
           },
           "mediaUrl": {
             "type": "string",
-            "description": "The absolute URL of the media.",
+            "description": "The absolute URL of the media. Supported HDR photos may be served as full-resolution AVIF.",
             "format": "uri"
           },
           "mediaPreviewUrl": {
@@ -13127,7 +13127,7 @@
       },
       "NewPostAttachment": {
         "type": "object",
-        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. The published format may differ from the upload. For example, an AVIF photo may be served as WebP or JPEG.",
+        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. The published format may differ from the upload. For example, an SDR AVIF photo may be served as WebP and an Ultra HDR JPEG may be served as AVIF.",
         "additionalProperties": true,
         "required": [
           "filePart"

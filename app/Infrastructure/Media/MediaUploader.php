@@ -123,16 +123,19 @@ final class MediaUploader
             throw new InvalidArgumentException('Il file supera la dimensione massima consentita.');
         }
 
-        [$mimeType, $contents, $width, $height, $thumbnail] = $this->prepareImage($file->getRealPath(), $mimeType);
+        [$mimeType, $contents, $width, $height, $variants] = $this->prepareImage($file->getRealPath(), $mimeType);
 
         $disk = app(MediaStorage::class)->uploadDisk();
         $directory = 'media/'.date('Y/m');
         $base = $directory.'/'.Str::uuid();
         $path = $base.'.'.AttachmentImageFormats::EXTENSIONS[$mimeType];
-        $thumbnailPath = $thumbnail === null ? null : $base.'_thumb.'.AttachmentImageFormats::EXTENSIONS[$thumbnail['mime']];
-        $paths = $thumbnailPath === null ? [$path] : [$path, $thumbnailPath];
+        $paths = [];
+        foreach ($variants as $type => $variant) {
+            $suffix = $type === MediaVariant::TYPE_THUMBNAIL ? 'thumb' : $type;
+            $paths[$type] = $base.'_'.$suffix.'.'.AttachmentImageFormats::EXTENSIONS[$variant['mime']];
+        }
 
-        return $this->storeFiles($disk, $paths, function () use ($file, $actor, $disk, $directory, $path, $thumbnailPath, $contents, $mimeType, $width, $height, $altText, $thumbnail): Media {
+        return $this->storeFiles($disk, [$path, ...array_values($paths)], function () use ($file, $actor, $disk, $directory, $path, $paths, $contents, $mimeType, $width, $height, $altText, $variants): Media {
             if (! Storage::disk($disk)->put($path, $contents)) {
                 throw new \RuntimeException;
             }
@@ -152,30 +155,28 @@ final class MediaUploader
                 'height' => $height,
                 'alt_text' => $altText,
             ]);
-            if ($thumbnail === null) {
-                return $media;
+            foreach ($variants as $type => $variant) {
+                $variantPath = $paths[$type];
+                if (! Storage::disk($disk)->put($variantPath, $variant['contents'])) {
+                    throw new \RuntimeException;
+                }
+                if ($disk === 'public') {
+                    $this->ensurePublicFileIsReadable($variantPath);
+                }
+                $media->variants()->create([
+                    'type' => $type,
+                    'disk' => $disk,
+                    'path' => $variantPath,
+                    'width' => $variant['width'],
+                    'height' => $variant['height'],
+                ]);
             }
-
-            if (! Storage::disk($disk)->put($thumbnailPath, $thumbnail['contents'])) {
-                throw new \RuntimeException;
-            }
-            if ($disk === 'public') {
-                $this->ensurePublicFileIsReadable($thumbnailPath);
-            }
-            MediaVariant::query()->create([
-                'media_id' => $media->id,
-                'type' => MediaVariant::TYPE_THUMBNAIL,
-                'disk' => $disk,
-                'path' => $thumbnailPath,
-                'width' => $thumbnail['width'],
-                'height' => $thumbnail['height'],
-            ]);
 
             return $media;
         });
     }
 
-    /** @return array{string, string, int, int, ?array} */
+    /** @return array{string, string, int, int, array} */
     private function prepareImage(string $sourcePath, string $mimeType): array
     {
         $useVips = config('openbook.media.vips_enabled');
@@ -186,7 +187,7 @@ final class MediaUploader
                 throw new InvalidArgumentException('Impossibile leggere il file immagine.');
             }
 
-            return [$mimeType, $contents, $width, $height, null];
+            return [$mimeType, $contents, $width, $height, []];
         }
 
         if ($useVips) {
@@ -212,7 +213,9 @@ final class MediaUploader
             throw new InvalidArgumentException('Impossibile codificare il file immagine.');
         }
 
-        return [$encoded[0], $encoded[1], $width, $height, $this->generateThumbnail($image, $mimeType)];
+        $thumbnail = $this->generateThumbnail($image, $mimeType);
+
+        return [$encoded[0], $encoded[1], $width, $height, $thumbnail ? [MediaVariant::TYPE_THUMBNAIL => $thumbnail] : []];
     }
 
     private function storeAudio(UploadedFile $file, Actor $actor, string $mimeType, ?string $altText): Media

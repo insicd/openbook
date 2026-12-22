@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Media legato a un contenuto: gestito dall'istanza su disco o object storage,
@@ -86,9 +86,46 @@ class Media extends Model
         return $this->belongsToMany(EventComment::class, 'event_comment_attachments');
     }
 
-    public function thumbnail(): HasOne
+    public function variants(): HasMany
     {
-        return $this->hasOne(MediaVariant::class)->where('type', MediaVariant::TYPE_THUMBNAIL);
+        return $this->hasMany(MediaVariant::class);
+    }
+
+    public function getThumbnailAttribute(): ?MediaVariant
+    {
+        return $this->variants->firstWhere('type', MediaVariant::TYPE_THUMBNAIL);
+    }
+
+    private function hdrVariant(): ?MediaVariant
+    {
+        if ($this->isRemote() || $this->mime_type !== 'image/jpeg') {
+            return null;
+        }
+
+        return $this->variants->firstWhere('type', MediaVariant::TYPE_HDR);
+    }
+
+    public function clientUrl(): string
+    {
+        $hdr = $this->hdrVariant();
+
+        return $hdr ? app(MediaStorage::class)->url($this, $hdr) : $this->url();
+    }
+
+    public function clientMimeType(): string
+    {
+        return $this->hdrVariant() ? 'image/avif' : $this->mime_type;
+    }
+
+    /** @return list<array{string, string}> */
+    public function storedFiles(): array
+    {
+        $files = [[$this->disk, $this->path]];
+        foreach ($this->variants as $variant) {
+            $files[] = [$variant->disk, $variant->path];
+        }
+
+        return $files;
     }
 
     public function isRemote(): bool
@@ -121,13 +158,9 @@ class Media extends Model
             return (string) $this->remote_url;
         }
 
-        $thumbnail = $this->relationLoaded('thumbnail') ? $this->thumbnail : $this->thumbnail()->first();
+        $thumbnail = $this->thumbnail;
 
-        if ($thumbnail === null) {
-            return $this->url();
-        }
-
-        return app(MediaStorage::class)->url($this, $thumbnail);
+        return $thumbnail ? app(MediaStorage::class)->url($this, $thumbnail) : $this->clientUrl();
     }
 
     /**

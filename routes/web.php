@@ -70,7 +70,7 @@ Route::get('/privacy', [PrivacyPolicyController::class, 'show'])->name('instance
 Route::get('/manifest.webmanifest', [SiteManifestController::class, 'show'])->name('site.manifest');
 
 Route::get('/media-files/{media}/{variant?}', [MediaFileController::class, 'show'])
-    ->whereUuid('media')->where('variant', 'thumbnail')->name('media.files.show');
+    ->whereUuid('media')->whereIn('variant', ['thumbnail', 'hdr'])->name('media.files.show');
 
 Route::get('/asset-files/{kind}/{id}/{slot}/{version}', [AssetFileController::class, 'show'])
     ->where('kind', 'profile|community|actor|instance')->where('version', '[a-f0-9]{40}')->name('assets.files.show');

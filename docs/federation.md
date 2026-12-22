@@ -154,7 +154,8 @@ after following available when the account has enabled Fediverse sharing.
 
 ActivityPub attachments link to the full-size file. Its `mediaType` matches
 the published format. An AVIF upload may appear as `image/webp` or
-`image/jpeg` (including Ultra HDR). AVIF previews stay local. Receiving
+`image/jpeg` (including Ultra HDR). The full-size HDR AVIF and AVIF preview
+used by Web and REST clients stay local. Receiving
 servers may generate their own previews and lose HDR during re-encoding.
 Remote AVIF links remain remote even on instances without an AVIF encoder.
 

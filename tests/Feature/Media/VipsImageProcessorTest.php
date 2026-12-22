@@ -5,8 +5,10 @@ namespace Tests\Feature\Media;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Media\MediaUploader;
+use App\Infrastructure\Media\MediaVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
@@ -42,10 +44,17 @@ class VipsImageProcessorTest extends TestCase
             $media = $uploader->store($this->fixture($type), $this->actor);
             $this->assertSame('image/jpeg', $media->mime_type);
             $this->assertSame('uhdrload', $this->field($media->path, 'vips-loader'));
+            $hdr = $media->variants->sole('type', MediaVariant::TYPE_HDR);
+            $this->assertSame([800, 400], [$hdr->width, $hdr->height]);
+            $this->assertSame('10', $this->field($hdr->path, 'bits-per-sample'));
+            $this->assertSame($transfer, $this->field($hdr->path, 'cicp-transfer-characteristics'));
+            $this->assertSame($disk->url($hdr->path), $media->clientUrl());
             $this->assertSame($transfer, $this->field($media->thumbnail->path, 'cicp-transfer-characteristics'));
             $this->assertSame('image/jpeg', getimagesizefromstring($disk->get($media->path))['mime']);
             $jpeg = new UploadedFile($disk->path($media->path), 'photo.jpg', test: true);
             $again = $uploader->store($jpeg, $this->actor);
+            $avif = $again->variants->sole('type', MediaVariant::TYPE_HDR);
+            $this->assertSame('16', $this->field($avif->path, 'cicp-transfer-characteristics'));
             $this->assertSame('uhdrload', $this->field($again->path, 'vips-loader'));
         }
     }
@@ -61,11 +70,39 @@ class VipsImageProcessorTest extends TestCase
         $portrait = $uploader->store(UploadedFile::fake()->createWithContent('portrait.jpg', $rotated), $this->actor);
         $this->assertSame([400, 800], [$portrait->width, $portrait->height]);
         $this->assertSame('uhdrload', $this->field($portrait->path, 'vips-loader'));
+        $hdr = $portrait->variants->sole('type', MediaVariant::TYPE_HDR);
+        $this->assertSame([400, 800], [$hdr->width, $hdr->height]);
+        $this->assertSame('16', $this->field($hdr->path, 'cicp-transfer-characteristics'));
         $encoded = $disk->get($portrait->path);
         $this->assertStringNotContainsString("Exif\0\0", $encoded);
         $gainMap = substr($encoded, strrpos($encoded, "\xff\xd8"));
         $this->assertSame([200, 400], array_slice(getimagesizefromstring($gainMap), 0, 2));
         $this->assertSame([320, 640], [$portrait->thumbnail->width, $portrait->thumbnail->height]);
+    }
+
+    public function test_small_hdr_photos_use_the_full_avif_as_their_preview(): void
+    {
+        $small = new Process([config('openbook.media.vips_path'), 'thumbnail', $this->fixture('pq')->getRealPath(), '.avif[bitdepth=10]', '320']);
+        $upload = UploadedFile::fake()->createWithContent('small.avif', $small->mustRun()->getOutput());
+        $media = app(MediaUploader::class)->store($upload, $this->actor);
+        $this->assertNull($media->thumbnail);
+        $this->assertSame('image/avif', $media->clientMimeType());
+        $this->assertSame($media->clientUrl(), $media->thumbnailUrl());
+        $this->assertNotSame($media->url(), $media->clientUrl());
+    }
+
+    public function test_rollback_removes_both_full_size_files_and_thumbnail(): void
+    {
+        DB::beginTransaction();
+        try {
+            $media = app(MediaUploader::class)->store($this->fixture('pq'), $this->actor);
+            $this->assertCount(3, $media->storedFiles());
+        } finally {
+            DB::rollBack();
+        }
+
+        Storage::disk('public')->assertDirectoryEmpty('/');
+        $this->assertDatabaseCount('media_variants', 0);
     }
 
     public function test_transparency_takes_priority_over_hdr(): void
@@ -87,6 +124,8 @@ class VipsImageProcessorTest extends TestCase
             UploadedFile::fake()->image('photo.png', 800, 600),
         ] as $file) {
             $media = $uploader->store($file, $this->actor);
+            $this->assertCount(1, $media->variants);
+            $this->assertSame($media->url(), $media->clientUrl());
             $primary = getimagesizefromstring($disk->get($media->path));
             if ($file->getMimeType() === 'image/png') {
                 $this->assertSame('image/png', $primary['mime']);

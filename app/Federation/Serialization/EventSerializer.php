@@ -13,7 +13,7 @@ final class EventSerializer
     /** @return array<string, mixed> */
     public static function serialize(Event $event): array
     {
-        $event->loadMissing(['actor.endpoints', 'location', 'media.thumbnail', 'hashtags', 'mentions.actor']);
+        $event->loadMissing(['actor.endpoints', 'location', 'media', 'hashtags', 'mentions.actor']);
 
         $actor = $event->actor;
         $followers = $actor->isLocal()

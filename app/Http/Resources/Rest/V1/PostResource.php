@@ -9,7 +9,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class PostResource extends JsonResource
 {
-    public const RELATIONS = [Post::GENERATOR_LABEL, 'actor.user.profile', 'actor.community.actor', 'hashtags', 'location', 'media.thumbnail'];
+    public const RELATIONS = [Post::GENERATOR_LABEL, 'actor.user.profile', 'actor.community.actor', 'hashtags', 'location', 'media.variants'];
 
     public static $wrap = null;
 

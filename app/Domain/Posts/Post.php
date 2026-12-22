@@ -93,18 +93,18 @@ class Post extends Model
         'actor.endpoints',
         'poll.options',
         'community.actor',
-        'media.thumbnail',
+        'media.variants',
         'hashtags',
         'location',
         'quotedPost.actor.user.profile',
         'quotedPost.actor.endpoints',
         'quotedPost.poll.options',
-        'quotedPost.media.thumbnail',
+        'quotedPost.media.variants',
         'quotedPost.hashtags',
         'quotedPost.location',
         'quotedEvent.actor.user.profile',
         'quotedEvent.location',
-        'quotedEvent.media.thumbnail',
+        'quotedEvent.media.variants',
     ];
 
     /**

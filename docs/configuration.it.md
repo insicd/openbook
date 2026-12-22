@@ -167,10 +167,15 @@ se disponibile nel PATH di PHP o il percorso assoluto, ad esempio
 
 All’attivazione OpenBook verifica libvips 8.19.0 o successivo, i codec
 JPEG, Ultra HDR, PNG, WebP e HEIF e la scrittura e lettura AVIF a 10 bit.
+Per le nuove foto HDR compatibili senza trasparenza, prevedi spazio per
+due file a piena risoluzione (JPEG Ultra HDR e AVIF HDR), oltre all’eventuale
+miniatura. Disattivare libvips non modifica i file già pubblicati.
 Per i JPEG Ultra HDR che richiedono rotazione EXIF serve spazio nella
 directory temporanea di PHP (circa 12 byte per pixel). OpenBook rigenera
 la Gain Map dopo la rotazione e rimuove il file temporaneo a fine elaborazione.
-Se la conversione fallisce, registra un avviso e riprova con GD, con
+Se fallisce solo la codifica AVIF a piena risoluzione, anche Web e REST
+usano il JPEG Ultra HDR. Se fallisce la conversione del file principale
+o della miniatura, OpenBook registra un avviso e riprova con GD, con
 possibile perdita dell’HDR. Senza un decoder disponibile rifiuta il file.
 Con libvips disattivato e GD assente, i formati accettati vengono salvati
 senza ricodifica, rimozione dei metadati o miniature.

@@ -16,7 +16,7 @@ final class MediaFileResponder
     public function respond(Request $request, Media $media, ?string $variant): Response
     {
         abort_if($media->isRemote() || ! preg_match('~^(image|audio|video)/~', $media->mime_type), 404);
-        $file = $variant === 'thumbnail' ? $media->thumbnail : $media;
+        $file = $variant === null ? $media : $media->variants->firstWhere('type', $variant);
         abort_unless($file !== null && $file->disk === MediaStorage::OBJECT_DISK, 404);
         $mime = $file instanceof MediaVariant
             ? AttachmentImageFormats::mimeForPath($file->path) ?? ($media->isVideo() ? 'image/jpeg' : $media->mime_type)

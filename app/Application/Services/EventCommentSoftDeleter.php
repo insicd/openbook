@@ -14,7 +14,7 @@ final class EventCommentSoftDeleter
             return false;
         }
 
-        $media = $comment->media()->with('thumbnail')->get();
+        $media = $comment->media()->with('variants')->get();
 
         DB::transaction(function () use ($comment): void {
             $comment->attachments()->delete();
@@ -30,28 +30,7 @@ final class EventCommentSoftDeleter
         });
 
         foreach ($media as $item) {
-            if ($item->posts()->exists() || $item->comments()->exists() || $item->events()->exists() || $item->eventComments()->exists()) {
-                continue;
-            }
-
-            $paths = [[$item->disk, $item->path]];
-
-            if ($item->thumbnail !== null) {
-                $paths[] = [$item->thumbnail->disk, $item->thumbnail->path];
-            }
-
-            if ($item->isRemote()) {
-                $item->delete();
-            } else {
-                DB::afterCommit(function () use ($item, $paths): void {
-                    foreach ($paths as [$disk, $path]) {
-                        if (! app(MediaStorage::class)->cleanup($disk, [$path])) {
-                            return;
-                        }
-                    }
-                    $item->delete();
-                });
-            }
+            app(MediaStorage::class)->deleteIfOrphaned($item);
         }
 
         return true;

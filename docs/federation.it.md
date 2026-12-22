@@ -160,8 +160,9 @@ l’account ha abilitato la condivisione sul Fediverso.
 
 Gli allegati ActivityPub puntano al file a piena risoluzione. Il campo
 `mediaType` indica il formato pubblicato. Una foto AVIF può essere distribuita
-come `image/webp` o `image/jpeg` (anche Ultra HDR). La miniatura AVIF
-rimane locale. Il server destinatario può generare la propria anteprima
+come `image/webp` o `image/jpeg` (anche Ultra HDR). La variante AVIF HDR
+a piena risoluzione e la miniatura AVIF per Web e REST restano locali.
+Il server destinatario può generare la propria anteprima
 e perdere l’HDR durante la ricodifica. Gli URL AVIF remoti restano
 remoti anche sulle istanze senza encoder AVIF.
 

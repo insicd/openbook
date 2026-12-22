@@ -141,9 +141,9 @@ final class ConversationListQuery
     {
         return [
             ...$this->messageReferences($viewer),
-            'quotedPost.actor.user.profile', 'quotedPost.community.actor', 'quotedPost.media.thumbnail', 'quotedPost.hashtags',
+            'quotedPost.actor.user.profile', 'quotedPost.community.actor', 'quotedPost.media.variants', 'quotedPost.hashtags',
             'quotedActor.user.profile',
-            'quotedEvent.actor.user.profile', 'quotedEvent.location', 'quotedEvent.media.thumbnail',
+            'quotedEvent.actor.user.profile', 'quotedEvent.location', 'quotedEvent.media.variants',
         ];
     }
 

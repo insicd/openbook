@@ -171,6 +171,36 @@ class ObjectStorageImagesTest extends TestCase
         $this->get($media->url())->assertOk();
     }
 
+    public function test_hdr_variant_is_served_to_web_and_rest_but_not_federated(): void
+    {
+        $author = $this->createFullAccount('hdrclient');
+        $post = app(PostComposer::class)->compose($author->actor, ['body' => 'Photo', 'images' => [$this->image()]]);
+        $media = $post->media()->firstOrFail();
+        $media->update(['mime_type' => 'image/jpeg', 'path' => 'photo.jpg']);
+        $this->get($media->url().'/hdr')->assertNotFound();
+        $this->assertSame($media->url(), $media->clientUrl());
+        $disk = Storage::disk(MediaStorage::OBJECT_DISK);
+        $bytes = file_get_contents(base_path('tests/Fixtures/Media/10bit-pq.avif'));
+        $disk->put('photo_hdr.avif', $bytes);
+        $media->variants()->create(['type' => MediaVariant::TYPE_HDR, 'path' => 'photo_hdr.avif', 'disk' => $media->disk]);
+        $media->refresh();
+        $post->unsetRelation('media');
+        $rest = (new MediaResource($media))->resolve();
+        $this->assertSame('image/avif', $rest['mediaMimeType']);
+        $this->assertSame($media->url().'/hdr', $rest['mediaUrl']);
+        $this->assertSame($media->thumbnailUrl(), $rest['mediaPreviewUrl']);
+        $this->get($rest['mediaUrl'])->assertOk()->assertHeader('Content-Type', 'image/avif')->assertStreamedContent($bytes);
+        $this->actingAs($author)->get(route('posts.show', $post))->assertOk()->assertSee('data-full-src="'.$rest['mediaUrl'].'"', false);
+        $attachment = NoteSerializer::forPost($post)['attachment'][0];
+        $this->assertSame('image/jpeg', $attachment['mediaType']);
+        $this->assertSame($media->url(), $attachment['url']);
+
+        SystemSetting::putBool('object_storage_direct', true);
+        SystemSetting::put('object_storage_public_url', 'https://media.example/');
+        $this->assertSame('https://media.example/photo_hdr.avif', $media->clientUrl());
+        $this->assertSame('https://media.example/photo.jpg', $media->url());
+    }
+
     public function test_new_endpoint_never_serves_remote_local_media_or_arbitrary_paths(): void
     {
         $author = $this->createFullAccount('objectlimits');
@@ -256,13 +286,16 @@ class ObjectStorageImagesTest extends TestCase
         $this->assertSame(MediaStorage::OBJECT_DISK, $comment->media()->first()->disk);
         $composer = app(EventComposer::class);
         $event = $composer->compose($owner->actor, $this->eventData(['cover' => $this->image()]));
-        $old = $event->media()->with('thumbnail')->first();
+        $old = $event->media()->with('variants')->first();
+        $old->variants()->create(['type' => MediaVariant::TYPE_HDR, 'disk' => $old->disk, 'path' => 'old_hdr.avif']);
+        Storage::disk($old->disk)->put('old_hdr.avif', 'hdr');
         $event = $composer->update($owner->actor, $event, $this->eventData(['cover' => $this->image()]));
+        Storage::disk($old->disk)->assertMissing('old_hdr.avif');
         $this->assertSame(MediaStorage::OBJECT_DISK, $event->media()->first()->disk);
         Storage::disk(MediaStorage::OBJECT_DISK)->assertMissing([$old->path, $old->thumbnail->path]);
         $this->assertDatabaseMissing('media', ['id' => $old->id]);
         $reply = app(EventCommentComposer::class)->compose($owner->actor, $event, 'Event photo', images: [$this->image()]);
-        $media = $reply->media()->with('thumbnail')->first();
+        $media = $reply->media()->with('variants')->first();
         $this->assertSame(MediaStorage::OBJECT_DISK, $media->disk);
         app(EventCommentSoftDeleter::class)->delete($reply);
         Storage::disk(MediaStorage::OBJECT_DISK)->assertMissing([$media->path, $media->thumbnail->path]);
@@ -274,7 +307,7 @@ class ObjectStorageImagesTest extends TestCase
         $owner = $this->createFullAccount('objectdeletefailure');
         $event = app(EventComposer::class)->compose($owner->actor, $this->eventData());
         $reply = app(EventCommentComposer::class)->compose($owner->actor, $event, 'Photo', images: [$this->image()]);
-        $media = $reply->media()->with('thumbnail')->first();
+        $media = $reply->media()->with('variants')->first();
         $disk = Mockery::mock(FilesystemAdapter::class);
         $disk->shouldReceive('delete')->andReturnFalse();
         Storage::set(MediaStorage::OBJECT_DISK, $disk);
@@ -326,7 +359,7 @@ class ObjectStorageImagesTest extends TestCase
         } catch (\RuntimeException $exception) {
             $this->assertSame('Delivery failed', $exception->getMessage());
             $event = Event::query()->sole();
-            $media = $event->media()->with('thumbnail')->sole();
+            $media = $event->media()->with('variants')->sole();
             Storage::disk(MediaStorage::OBJECT_DISK)->assertExists([$media->path, $media->thumbnail->path]);
         }
     }

@@ -2,13 +2,13 @@
 
 ## Logica di salvataggio
 
-Per ogni nuovo allegato locale si salva una sola immagine principale a piena risoluzione e, quando prevista, una sola miniatura. Il formato di ciascuna dipende dai codec disponibili sul server al momento della pubblicazione.
+ActivityPub usa sempre il file principale. Per i nuovi upload HDR compatibili con libvips, Web e REST preferiscono una seconda codifica a piena risoluzione in AVIF.
 
-Mastodon Uno 5.0.4 ha classificato un allegato AVIF come `unknown`, restituendo 404 per le proprie varianti. ActivityPub distribuisce la principale. Per l’interoperabilità riserviamo AVIF alle anteprime locali, senza duplicare la foto per la federazione.
+Mastodon Uno 5.0.4 non visualizza l’allegato AVIF e ImagoBook su iPhone può mostrare la base SDR del JPEG Ultra HDR. Generare AVIF 90 a 10 bit e JPEG Ultra HDR 90 dalla sorgente, prima della scrittura. Registrare l’AVIF come variante `hdr` in media_variants anche sotto 640 px. Usare URL distinti e stabili anche dopo la disattivazione di libvips. Nessuna negoziazione HTTP. In assenza della variante servire la principale anche sul Web e via REST. Verificare MIME e URL per ciascun canale, rotazione, rollback e cancellazione di tutte le varianti.
 
 | File caricato | Principale con libvips | Principale con GD | Miniatura |
 | --- | --- | --- | --- |
-| JPEG Ultra HDR o AVIF HDR riconosciuto senza alfa | JPEG Ultra HDR 90 | WebP 91 SDR | AVIF 80, HDR con libvips se supportato |
+| JPEG Ultra HDR o AVIF HDR riconosciuto senza alfa | JPEG Ultra HDR 90 + variante AVIF HDR 90 | WebP 91 SDR | AVIF 80, HDR con libvips se supportato |
 | JPEG, WebP o AVIF SDR | WebP 91 | WebP 91 | AVIF 80 |
 | WebP o AVIF con alfa | WebP 91 | WebP 91 | AVIF 80 |
 | PNG | PNG lossless | PNG lossless | AVIF 80 |
@@ -21,14 +21,14 @@ Mastodon Uno 5.0.4 ha classificato un allegato AVIF come `unknown`, restituendo 
 - **Trasparenza.** In presenza di alfa privilegiare WebP rispetto al JPEG anche a costo di perdere l’HDR. I PNG restano separati.
 - **GD.** Applicare l’orientamento EXIF dei JPEG. Se manca WebP o la scrittura fallisce, usare JPEG 88 per JPEG e PNG per WebP o AVIF decodificabili, per conservare l’alfa. Accettare AVIF se è possibile decodificarlo. Non salvare i byte grezzi dopo una conversione fallita.
 - **PNG.** Mantenere la ricodifica PNG lossless dell'immagine principale e preservare la trasparenza. La miniatura può usare compressione con perdita.
-- Applicare la politica dell'immagine principale anche alle foto con lato massimo di 640 px, che non richiedono una miniatura. Creare entrambe le versioni dagli stessi pixel decodificati e orientati. La qualità è fissa, senza confronto del peso fra codec o conservazione di un secondo originale.
+- Applicare la politica dell'immagine principale anche alle foto con lato massimo di 640 px, che non richiedono una miniatura. Produrre tutte le versioni con lo stesso orientamento e qualità fisse.
 - Calcolare percorso, estensione, MIME, peso e dimensioni dal risultato effettivo della codifica. Conservare il nome di upload in `original_name`. Ad esempio, un JPEG convertito avrà percorso `.webp`, MIME `image/webp` e, in caso di rotazione di 90°, larghezza e altezza scambiate. Limitare la conversione a MediaUploader, evitando di cambiare il comportamento JPEG del trait per gli altri uploader.
 
 ## Perimetro
 
 - Includere gli allegati locali di post e commenti, le copertine degli eventi e i commenti agli eventi. Usano tutti [MediaUploader](../app/Infrastructure/Media/MediaUploader.php). Includere creazione, modifica e pubblicazione differita dove previste.
 - Generare una sola miniatura sulle nuove immagini con lato maggiore di 640 px. Mantenere proporzioni e arrotondamento attuali, senza ingrandimenti. Lasciare inalterati GIF, poster JPEG dei video e allegati remoti.
-- Nessuna rigenerazione dello storico, dipendenza obbligatoria o negoziazione per client. Il fallback dipende dal server. Le app che non leggono le miniature AVIF possono usare il file principale.
+- Nessuna rigenerazione dello storico, dipendenza obbligatoria o negoziazione per client. Il fallback dipende dal server. Per le foto HDR con variante, anche mediaUrl richiede un lettore AVIF.
 - Avatar, copertine di profili e comunità, icone di istanza e sfondi usano flussi distinti. Restano fuori da questo intervento. Per estenderli vanno rivisti anche i validatori, i campi HTML, gli uploader dedicati e la mappa in [AssetStorage](../app/Infrastructure/Media/AssetStorage.php). La regola Laravel `image` attualmente installata esclude AVIF.
 
 ## 1. Formati disponibili e ingresso
@@ -52,7 +52,7 @@ In [MediaUploader](../app/Infrastructure/Media/MediaUploader.php) scegliere il s
 
 Controllare anche il buffer prodotto, perché [imageavif()](https://www.php.net/manual/en/function.imageavif.php) può restituire successo senza produrre l'immagine. Chiudere il buffer anche in caso di eccezione. Limitare il ripiego agli errori di codifica. Errori di scrittura o del database devono continuare ad annullare il salvataggio.
 
-Preparare i byte e i percorsi effettivi della principale e della miniatura **prima** di chiamare [MediaStorage::storeFiles()](../app/Infrastructure/Media/MediaStorage.php). La funzione registra i percorsi da eliminare in caso di rollback. Se un tentativo AVIF passa a WebP, il percorso registrato deve essere quello WebP effettivamente scritto.
+Preparare i byte e i percorsi effettivi della principale e di tutte le varianti **prima** di chiamare [MediaStorage::storeFiles()](../app/Infrastructure/Media/MediaStorage.php). La funzione registra i percorsi da eliminare in caso di rollback. Se un tentativo AVIF passa a WebP, il percorso registrato deve essere quello WebP effettivamente scritto.
 
 **Nessuna migration necessaria.** [MediaVariant](../app/Infrastructure/Media/MediaVariant.php) conserva già il percorso generato dal server. Per le varianti, [MediaFileResponder](../app/Infrastructure/Media/MediaFileResponder.php) può ricavare il MIME dall'estensione del percorso persistito mediante una mappa chiusa, con la regola precedente per eventuali percorsi storici non riconosciuti. Mantenere il MIME corretto anche dopo un cambio delle capacità GD. Evitare richieste allo storage per rilevare il formato.
 
@@ -61,7 +61,7 @@ Verificare separatamente il disco pubblico, gli URL diretti di object storage/CD
 ## 3. Contratti e federazione
 
 - Web e REST consumano già gli URL delle anteprime. In [OpenAPI](../docs/api/openapi.json) chiarire che `mediaMimeType` descrive `mediaUrl` e che `mediaPreviewUrl` può avere un altro formato o coincidere con l'originale. Il client può usare il Content-Type della risposta. Nessun campo aggiuntivo necessario.
-- [NoteSerializer](../app/Federation/Serialization/NoteSerializer.php) pubblica URL e MIME dell'immagine principale. I poster video restano JPEG. REST e ActivityPub espongono il JPEG Ultra HDR come `image/jpeg` e il WebP come `image/webp`. In caso di fallback entrambi esporranno il formato effettivo. La miniatura locale non sostituisce l'allegato federato.
+- ActivityPub pubblica un solo allegato con URL e MIME della principale. I poster video restano JPEG. REST espone la variante HDR come `image/avif`.
 - In ingresso [RemotePostObject](../app/Federation/Inbox/RemotePostObject.php) deduce il MIME degli URL .avif senza `mediaType` dalla stessa mappa usata in [RemoteAttachmentIngester](../app/Federation/Inbox/RemoteAttachmentIngester.php). Non richiedere GD per registrare un URL remoto.
 - All'implementazione aggiornare le guide in italiano e inglese, i requisiti opzionali dell'hosting, OpenAPI e changelog.
 
@@ -85,13 +85,15 @@ come per FFmpeg. Verificare prima del salvataggio libvips 8.19+, lettori
 JPEG, Ultra HDR, PNG, WebP e HEIF, scrittura PNG, WebP e Ultra HDR, vipsheader e conversione reale AVIF
 10 bit. Ripetere il controllo nella pagina, senza avviare sonde a ogni richiesta.
 
-Con libvips attivo, usare la CLI senza shell per l’immagine principale e la
-miniatura, con timeout. Codificare le anteprime AVIF 80 a 10 bit. Mantenere orientamento, trasparenza e regole
+Con libvips attivo, usare la CLI senza shell per l’immagine principale e le
+varianti, con timeout. Codificare le anteprime AVIF 80 a 10 bit. Mantenere orientamento, trasparenza e regole
 di storage. Conservare solo i profili colore necessari, eliminare EXIF e XMP personali, mantenendo i metadati tecnici HDR.
 Le GIF seguono il percorso invariato. Sul JPEG Ultra HDR esportato da Foto abbiamo verificato la lettura HDR con libultrahdr, la base SDR con GD e la miniatura AVIF PQ con libvips 8.19.0 su macOS.
 La lettura HEIC rimane fuori perimetro. Il risultato HDR dipende dalla sorgente.
 
-Se il processo fallisce durante un upload, scartare entrambi i risultati e
+Se fallisce solo la variante AVIF a piena risoluzione, registrare un avviso
+e mantenere il JPEG Ultra HDR anche per Web e REST. Se fallisce la conversione
+della principale o della miniatura, scartare i risultati di libvips e
 riprovare con GD, registrando un avviso senza metadati personali. In assenza
 di un decoder valido rifiutare il file. Verificare anche la pubblicazione
 differita sullo stesso ambiente e il funzionamento senza AVIF in GD.
