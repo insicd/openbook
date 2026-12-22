@@ -138,6 +138,76 @@ class RemotePostObjectTest extends TestCase
         ]));
     }
 
+    public function test_alternative_does_not_duplicate_a_jpeg_also_embedded_in_html(): void
+    {
+        $jpeg = 'https://example.org/photo.jpg';
+        $avif = 'https://example.org/full.avif';
+        $attachments = RemotePostObject::imageAttachments([
+            'content' => '<img src="'.$jpeg.'"><img src="'.$avif.'">',
+            'attachment' => ['type' => 'Image', 'name' => 'Sunset', 'url' => $jpeg, 'schema:encoding' => [
+                ['schema:encodingFormat' => 'image/png', 'schema:contentUrl' => 'https://example.org/other.png'],
+                ['schema:encodingFormat' => 'image/avif', 'schema:contentUrl' => $avif],
+            ]],
+        ]);
+        $this->assertSame([['url' => $avif, 'mime' => 'image/avif', 'alt' => 'Sunset']], $attachments);
+    }
+
+    public function test_invalid_or_unrelated_encodings_do_not_replace_the_original(): void
+    {
+        $original = 'https://example.org/photo.jpg';
+        $image = ['type' => 'Image', 'url' => $original];
+        foreach (['javascript:alert(1)', 'https://u:p@example.org/a', 'https://example.org/'.str_repeat('x', 2048), [], $original] as $url) {
+            $image['schema:encoding'] = [
+                ['schema:encodingFormat' => 'image/avif', 'schema:contentUrl' => $url],
+                ['schema:encodingFormat' => 'image/png', 'schema:contentUrl' => 'https://example.org/other.png'],
+                ['type' => 'schema:VideoObject', 'schema:encodingFormat' => 'image/avif', 'schema:contentUrl' => 'https://example.org/video'],
+            ];
+            $this->assertSame([['url' => $original, 'mime' => 'image/jpeg', 'alt' => null]], RemotePostObject::imageAttachments($image));
+        }
+    }
+
+    public function test_fep_1311_prefers_resolution_then_avif_and_keeps_one_attachment(): void
+    {
+        $jpeg = ['type' => 'Link', 'mediaType' => 'image/jpeg', 'href' => 'https://example.org/photo', 'width' => 1200, 'height' => 800];
+        $avif = ['type' => 'Link', 'mediaType' => 'image/avif', 'href' => 'https://example.org/avif'];
+        $photo = ['type' => 'Document', 'name' => 'Sunset', 'mediaType' => 'image/jpeg'];
+        foreach ([600 => $jpeg, 1200 => $avif, 2400 => $avif] as $width => $expected) {
+            $photo['url'] = [
+                ['href' => 'file:///local', 'width' => 8000] + $jpeg,
+                ['mediaType' => 'video/mp4', 'width' => 8000] + $jpeg,
+                $jpeg, $avif + ['width' => $width, 'height' => 800],
+            ];
+            $this->assertSame([['url' => $expected['href'], 'mime' => $expected['mediaType'], 'alt' => 'Sunset']],
+                RemotePostObject::mediaAttachments(['attachment' => [$photo]]));
+        }
+
+        $this->assertSame('image/avif', RemotePostObject::imageAttachments([
+            'type' => 'Image', 'url' => [array_diff_key($jpeg, ['width' => 1, 'height' => 1]), $avif],
+        ])[0]['mime']);
+    }
+
+    public function test_fep_1311_rejected_links_do_not_override_a_legacy_image_url(): void
+    {
+        $jpeg = 'https://example.org/photo.jpg';
+        $photo = ['type' => 'Image', 'url' => [
+            ['type' => 'Link', 'mediaType' => 'image/svg+xml', 'href' => 'https://example.org/unsupported.svg'],
+            ['type' => 'Link', 'mediaType' => 'image/avif', 'href' => 'https://user@example.org/photo.avif'],
+            $jpeg,
+        ]];
+
+        $this->assertSame([$jpeg], array_column(RemotePostObject::imageAttachments($photo), 'url'));
+    }
+
+    public function test_fep_1311_keeps_video_links_separate_from_images(): void
+    {
+        $video = ['type' => 'Video', 'url' => [
+            ['type' => 'Link', 'mediaType' => 'video/mp4', 'href' => 'https://example.org/small.mp4', 'width' => 256, 'height' => 144],
+            ['type' => 'Link', 'mediaType' => 'video/mp4', 'href' => 'https://example.org/full.mp4', 'width' => 1920, 'height' => 1080],
+        ]];
+        $this->assertSame('https://example.org/full.mp4', RemotePostObject::mediaAttachments(['attachment' => [$video]])[0]['url']);
+        $this->assertSame([], RemotePostObject::imageAttachments(['attachment' => [$video]]));
+    }
+
     public function test_avif_attachment_without_media_type_uses_its_url(): void
     {
         $attachments = RemotePostObject::mediaAttachments([

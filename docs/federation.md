@@ -152,12 +152,19 @@ after following available when the account has enabled Fediverse sharing.
 
 ## Attachment formats
 
-ActivityPub attachments link to the full-size file. Its `mediaType` matches
-the published format. An AVIF upload may appear as `image/webp` or
-`image/jpeg` (including Ultra HDR). The full-size HDR AVIF and AVIF preview
-used by Web and REST clients stay local. Receiving
-servers may generate their own previews and lose HDR during re-encoding.
-Remote AVIF links remain remote even on instances without an AVIF encoder.
+For a local HDR photo, OpenBook sends a single attachment with a string
+`url` and `mediaType` set to `image/jpeg`. When the full-size HDR AVIF is
+available, OpenBook advertises it through [schema:encoding](https://schema.org/encoding)
+with the `schema` prefix defined on the attachment. The thumbnail stays local.
+A receiving server may select the Ultra HDR JPEG and lose HDR if it re-encodes it.
+
+On receipt, OpenBook prefers a valid AVIF encoding of the JPEG. For arrays
+of links described by [draft FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions),
+OpenBook selects the highest resolution and prefers AVIF for equally sized
+photos, including when all dimensions are missing. The format alone does
+not guarantee HDR. OpenBook stores only the chosen URL and MIME type without
+downloading the file. Web and REST clients use it for both preview and detail.
+If the chosen URL stops working, OpenBook has no second copy to serve.
 
 ## Publishing application
 

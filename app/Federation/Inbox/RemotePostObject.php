@@ -467,6 +467,7 @@ final class RemotePostObject
     {
         $found = [];
         $hasImageAttachment = false;
+        $links = new RemoteMediaLinks;
 
         $attachments = $document['attachment'] ?? null;
 
@@ -480,11 +481,12 @@ final class RemotePostObject
                     continue;
                 }
 
+                $item = $links->select($item);
                 $descriptor = self::videoDescriptorFromObject($item)
                     ?? self::audioDescriptorFromObject($item);
 
                 if ($descriptor === null) {
-                    $descriptor = self::imageDescriptorFromObject($item);
+                    $descriptor = self::imageDescriptorFromObject($item, $links);
                     $hasImageAttachment = $hasImageAttachment || $descriptor !== null;
                 }
 
@@ -495,7 +497,7 @@ final class RemotePostObject
         }
 
         if (self::hasType($document['type'] ?? null, 'Image')) {
-            $descriptor = self::imageDescriptorFromObject($document);
+            $descriptor = self::imageDescriptorFromObject($links->select($document), $links);
 
             if ($descriptor !== null) {
                 $found[$descriptor['url']] = $descriptor;
@@ -504,7 +506,7 @@ final class RemotePostObject
         }
 
         if (! $hasVideoPreview && self::hasType($document['type'] ?? null, 'Video')) {
-            $descriptor = self::videoDescriptorFromObject($document);
+            $descriptor = self::videoDescriptorFromObject($links->select($document));
 
             if ($descriptor !== null) {
                 $found[$descriptor['url']] = $descriptor;
@@ -512,7 +514,7 @@ final class RemotePostObject
         }
 
         if (self::hasType($document['type'] ?? null, 'Audio')) {
-            $descriptor = self::audioDescriptorFromObject($document);
+            $descriptor = self::audioDescriptorFromObject($links->select($document));
 
             if ($descriptor !== null) {
                 $found[$descriptor['url']] = $descriptor;
@@ -529,7 +531,7 @@ final class RemotePostObject
                 $preview = $document[$field] ?? null;
 
                 if (is_array($preview)) {
-                    $descriptor = self::imageDescriptorFromObject($preview);
+                    $descriptor = self::imageDescriptorFromObject($preview, $links);
 
                     if ($descriptor !== null) {
                         $found[$descriptor['url']] = $descriptor;
@@ -542,12 +544,14 @@ final class RemotePostObject
 
         $contentHtml = self::rawContent($document);
 
-        foreach (RemoteContentSanitizer::extractInlineImages($contentHtml) as $descriptor) {
-            $found[$descriptor['url']] = $descriptor;
-        }
-
-        foreach (RemoteContentSanitizer::extractInlineVideos($contentHtml) as $descriptor) {
-            $found[$descriptor['url']] = $descriptor;
+        $inline = array_merge(
+            RemoteContentSanitizer::extractInlineImages($contentHtml),
+            RemoteContentSanitizer::extractInlineVideos($contentHtml),
+        );
+        foreach ($inline as $descriptor) {
+            if (! $links->isAlternative($descriptor['url'])) {
+                $found[$descriptor['url']] ??= $descriptor;
+            }
         }
 
         return self::deduplicateMediaAttachments(array_values($found));
@@ -959,7 +963,7 @@ final class RemotePostObject
      * @param  array<string, mixed>  $object
      * @return array{url: string, mime: string|null, alt: string|null}|null
      */
-    private static function imageDescriptorFromObject(array $object): ?array
+    private static function imageDescriptorFromObject(array $object, RemoteMediaLinks $links): ?array
     {
         $type = $object['type'] ?? null;
         $mime = is_string($object['mediaType'] ?? null) ? strtolower($object['mediaType']) : null;
@@ -985,7 +989,15 @@ final class RemotePostObject
             return null;
         }
 
-        return ['url' => $url, 'mime' => $mime ?? $urlMime, 'alt' => $alt];
+        $mime ??= $urlMime;
+        if ($mime === 'image/jpeg') {
+            $avif = $links->avifEncoding($object, $url);
+            if ($avif !== null) {
+                return ['url' => $avif, 'mime' => 'image/avif', 'alt' => $alt];
+            }
+        }
+
+        return ['url' => $url, 'mime' => $mime, 'alt' => $alt];
     }
 
     private static function isSafeHttpUrl(string $url): bool

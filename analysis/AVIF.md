@@ -2,7 +2,7 @@
 
 ## Logica di salvataggio
 
-ActivityPub usa sempre il file principale. Per i nuovi upload HDR compatibili con libvips, Web e REST preferiscono una seconda codifica a piena risoluzione in AVIF.
+ActivityPub usa sempre il file principale come URL primario. Per i nuovi upload HDR compatibili con libvips, Web e REST preferiscono una seconda codifica a piena risoluzione in AVIF.
 
 Mastodon Uno 5.0.4 non visualizza l’allegato AVIF e ImagoBook su iPhone può mostrare la base SDR del JPEG Ultra HDR. Generare AVIF 90 a 10 bit e JPEG Ultra HDR 90 dalla sorgente, prima della scrittura. Registrare l’AVIF come variante `hdr` in media_variants anche sotto 640 px. Usare URL distinti e stabili anche dopo la disattivazione di libvips. Nessuna negoziazione HTTP. In assenza della variante servire la principale anche sul Web e via REST. Verificare MIME e URL per ciascun canale, rotazione, rollback e cancellazione di tutte le varianti.
 
@@ -97,3 +97,31 @@ della principale o della miniatura, scartare i risultati di libvips e
 riprovare con GD, registrando un avviso senza metadati personali. In assenza
 di un decoder valido rifiutare il file. Verificare anche la pubblicazione
 differita sullo stesso ambiente e il funzionamento senza AVIF in GD.
+
+## 5. Allegati HDR tra istanze
+
+Il JPEG Ultra HDR resta leggibile dai software che accettano solo un URL
+per allegato. Alcuni client ne mostrano solo la base SDR. Per questi client
+l’istanza ricevente può scegliere l’AVIF HDR già generato dal mittente.
+
+1. Per post, commenti, eventi e risposte agli eventi mantenere un unico
+   allegato con URL stringa, MIME e testo alternativo invariati. Solo se
+   esiste la variante locale HDR, aggiungere [schema:encoding](https://schema.org/encoding)
+   come `schema:ImageObject`, con `schema:encodingFormat` pari a `image/avif`
+   e `schema:contentUrl` a piena risoluzione. Dichiarare il prefisso
+   `schema` sull’allegato. È una convenzione OpenBook, non una garanzia
+   che un qualsiasi AVIF ricevuto sia HDR.
+2. In ingresso preferire l’alternativa AVIF valida del JPEG. Per gli array
+   di Link descritti dalla [bozza FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions)
+   scegliere una sola rappresentazione compatibile con il tipo di allegato.
+   Preferire la risoluzione maggiore, poi AVIF per le foto a parità di area
+   anche se le misure mancano. A parità di preferenza rispettare l’ordine.
+   Ignorare le alternative malformate e mantenere il file principale valido.
+3. Salvare solo URL e MIME selezionati nel media remoto. Nessun download,
+   migration o variante remota. Il fallback avviene durante la selezione,
+   non dopo un eventuale errore HTTP del CDN. Web e REST mantengono il
+   comportamento attuale, con lo stesso URL per anteprima e dettaglio remoti.
+   Nessuna modifica alle miniature o ai poster video.
+4. Verificare ciclo di andata e ritorno, URL non validi, risoluzioni diverse,
+   aggiornamenti e compatibilità con allegati tradizionali. Nessuna
+   rigenerazione dello storico.

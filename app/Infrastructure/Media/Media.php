@@ -105,11 +105,16 @@ class Media extends Model
         return $this->variants->firstWhere('type', MediaVariant::TYPE_HDR);
     }
 
-    public function clientUrl(): string
+    public function hdrUrl(): ?string
     {
         $hdr = $this->hdrVariant();
 
-        return $hdr ? app(MediaStorage::class)->url($this, $hdr) : $this->url();
+        return $hdr ? app(MediaStorage::class)->url($this, $hdr) : null;
+    }
+
+    public function clientUrl(): string
+    {
+        return $this->hdrUrl() ?? $this->url();
     }
 
     public function clientMimeType(): string

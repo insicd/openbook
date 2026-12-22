@@ -13,7 +13,7 @@ final class EventSerializer
     /** @return array<string, mixed> */
     public static function serialize(Event $event): array
     {
-        $event->loadMissing(['actor.endpoints', 'location', 'media', 'hashtags', 'mentions.actor']);
+        $event->loadMissing(['actor.endpoints', 'location', 'media.variants', 'hashtags', 'mentions.actor']);
 
         $actor = $event->actor;
         $followers = $actor->isLocal()
@@ -78,12 +78,7 @@ final class EventSerializer
             $object['location'] = self::location($event);
         }
 
-        $attachments = $event->media->map(fn ($media): array => [
-            'type' => 'Image',
-            'mediaType' => $media->mime_type,
-            'url' => $media->url(),
-            'name' => $media->alt_text ?: '',
-        ])->values()->all();
+        $attachments = MediaAttachmentSerializer::serialize($event->media);
 
         if ($attachments !== []) {
             $object['attachment'] = $attachments;

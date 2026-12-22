@@ -47,7 +47,8 @@ usa le frecce per scorrere e Esc per chiudere.
 OpenBook pubblica i nuovi allegati JPEG, WebP e AVIF di post, commenti e
 copertine degli eventi in WebP 91. Con libvips, i JPEG Ultra HDR e gli AVIF
 HDR compatibili senza canale alfa generano due file a piena risoluzione e
-qualità 90. Web e REST ricevono un AVIF HDR a 10 bit. ActivityPub usa il JPEG Ultra HDR.
+qualità 90. Web e REST ricevono un AVIF HDR a 10 bit. ActivityPub mantiene
+il JPEG Ultra HDR come principale e segnala l’AVIF come alternativa.
 I lettori JPEG tradizionali visualizzano la versione SDR. La trasparenza
 ha priorità sull’HDR. I PNG restano senza perdita e le GIF invariate.
 Oltre 640 pixel sul lato maggiore, le miniature delle immagini statiche

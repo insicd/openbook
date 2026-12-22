@@ -142,6 +142,15 @@ class RemotePostRefreshTest extends TestCase
             'https://cdn.example/fourth.jpg',
         ];
 
+        $attachments = array_map(
+            fn (string $url): array => ['type' => 'Document', 'mediaType' => 'image/jpeg', 'url' => $url],
+            $images,
+        );
+        $attachments[0]['schema:encoding'] = [
+            'schema:encodingFormat' => 'image/avif',
+            'schema:contentUrl' => 'https://cdn.example/first_hdr.avif',
+        ];
+
         Http::fake([$post->uri => Http::response([
             'id' => $post->uri,
             'type' => 'Note',
@@ -150,10 +159,7 @@ class RemotePostRefreshTest extends TestCase
             'published' => $post->published_at->toAtomString(),
             'updated' => $updated->toAtomString(),
             'to' => ['https://www.w3.org/ns/activitystreams#Public'],
-            'attachment' => array_map(
-                fn (string $url): array => ['type' => 'Document', 'mediaType' => 'image/jpeg', 'url' => $url],
-                $images,
-            ),
+            'attachment' => $attachments,
         ], 200, ['Content-Type' => 'application/activity+json'])]);
 
         $this->actingAs($viewer)
@@ -162,6 +168,7 @@ class RemotePostRefreshTest extends TestCase
             ->assertRedirect(route('posts.show', $post));
 
         $this->assertSame('Versione corrente.', $post->fresh()->body);
+        $images[0] = 'https://cdn.example/first_hdr.avif';
         $this->assertSame($images, $post->media()->pluck('remote_url')->all());
     }
 

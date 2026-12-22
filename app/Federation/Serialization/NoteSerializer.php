@@ -113,7 +113,7 @@ final class NoteSerializer
             );
         }
 
-        $attachments = self::attachmentsFor($post);
+        $attachments = MediaAttachmentSerializer::serialize($post->media);
         if ($share !== null) {
             $attachments[] = $share->toArray();
         }
@@ -258,7 +258,7 @@ final class NoteSerializer
         $note['to'] = $audience->to;
         $note['cc'] = $audience->cc;
 
-        $attachments = self::attachmentsFor($comment);
+        $attachments = MediaAttachmentSerializer::serialize($comment->media);
 
         if ($attachments !== []) {
             $note['attachment'] = $attachments;
@@ -472,37 +472,6 @@ final class NoteSerializer
         }
 
         return [$to, $cc];
-    }
-
-    /**
-     * @return list<array<string, string>>
-     */
-    private static function attachmentsFor(Post|Comment $content): array
-    {
-        return $content->media->map(function ($media) {
-            $type = 'Image';
-
-            if (str_starts_with($media->mime_type, 'video/') || str_starts_with($media->mime_type, 'audio/')) {
-                $type = 'Document';
-            }
-
-            $attachment = [
-                'type' => $type,
-                'mediaType' => $media->mime_type,
-                'url' => $media->url(),
-                'name' => $media->alt_text ?: '',
-            ];
-
-            if ($media->isVideo() && $media->thumbnail !== null) {
-                $attachment['icon'] = [
-                    'type' => 'Image',
-                    'mediaType' => 'image/jpeg',
-                    'url' => $media->thumbnailUrl(),
-                ];
-            }
-
-            return $attachment;
-        })->values()->all();
     }
 
     /**

@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le foto HDR federate mantengono il JPEG Ultra HDR e segnalano l’AVIF
+  a piena risoluzione tramite `schema:encoding`. In ricezione OpenBook
+  preferisce questa alternativa e riconosce le rappresentazioni multiple
+  dello stesso allegato secondo la bozza FEP-1311.
 - Da Admin → Immagini si può attivare libvips per conservare l’HDR dei
   JPEG Ultra HDR e degli AVIF HDR compatibili negli allegati e nelle copertine degli eventi.
   Se fallisce la conversione della principale o della miniatura, OpenBook

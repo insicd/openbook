@@ -13,6 +13,8 @@ use App\Domain\Events\Event;
 use App\Domain\Events\EventAttachment;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
+use App\Federation\Inbox\RemotePostObject;
+use App\Federation\Serialization\ActivitySerializer;
 use App\Federation\Serialization\NoteSerializer;
 use App\Http\Resources\Rest\V1\MediaResource;
 use App\Infrastructure\Database\SystemSetting;
@@ -158,6 +160,8 @@ class ObjectStorageImagesTest extends TestCase
         $this->assertSame($url, $rest['mediaUrl']);
         $this->assertSame($media->thumbnailUrl(), $rest['mediaPreviewUrl']);
         $attachment = NoteSerializer::forPost($post)['attachment'][0];
+        $this->assertArrayNotHasKey('schema:encoding', $attachment);
+        $this->assertArrayNotHasKey('preview', $attachment);
         $this->assertSame($url, $attachment['url']);
         $this->assertSame($media->mime_type, $attachment['mediaType']);
         $this->assertSame($media->mime_type, $rest['mediaMimeType']);
@@ -171,7 +175,7 @@ class ObjectStorageImagesTest extends TestCase
         $this->get($media->url())->assertOk();
     }
 
-    public function test_hdr_variant_is_served_to_web_and_rest_but_not_federated(): void
+    public function test_hdr_variant_is_advertised_as_an_alternative_to_the_federated_jpeg(): void
     {
         $author = $this->createFullAccount('hdrclient');
         $post = app(PostComposer::class)->compose($author->actor, ['body' => 'Photo', 'images' => [$this->image()]]);
@@ -194,11 +198,22 @@ class ObjectStorageImagesTest extends TestCase
         $attachment = NoteSerializer::forPost($post)['attachment'][0];
         $this->assertSame('image/jpeg', $attachment['mediaType']);
         $this->assertSame($media->url(), $attachment['url']);
+        $this->assertArrayNotHasKey('preview', $attachment);
+        $this->assertSame('https://schema.org/', $attachment['@context']['schema']);
+        $this->assertSame([
+            'type' => 'schema:ImageObject',
+            'schema:encodingFormat' => 'image/avif',
+            'schema:contentUrl' => $rest['mediaUrl'],
+        ], $attachment['schema:encoding']);
+        $this->assertSame([$attachment], ActivitySerializer::create($post)['object']['attachment']);
 
         SystemSetting::putBool('object_storage_direct', true);
         SystemSetting::put('object_storage_public_url', 'https://media.example/');
         $this->assertSame('https://media.example/photo_hdr.avif', $media->clientUrl());
         $this->assertSame('https://media.example/photo.jpg', $media->url());
+        $note = ActivitySerializer::update($post)['object'];
+        $this->assertSame($media->url(), $note['attachment'][0]['url']);
+        $this->assertSame([['url' => $media->clientUrl(), 'mime' => 'image/avif', 'alt' => null]], RemotePostObject::imageAttachments($note));
     }
 
     public function test_new_endpoint_never_serves_remote_local_media_or_arbitrary_paths(): void

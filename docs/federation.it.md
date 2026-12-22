@@ -158,13 +158,21 @@ l’account ha abilitato la condivisione sul Fediverso.
 
 ## Formato degli allegati
 
-Gli allegati ActivityPub puntano al file a piena risoluzione. Il campo
-`mediaType` indica il formato pubblicato. Una foto AVIF può essere distribuita
-come `image/webp` o `image/jpeg` (anche Ultra HDR). La variante AVIF HDR
-a piena risoluzione e la miniatura AVIF per Web e REST restano locali.
-Il server destinatario può generare la propria anteprima
-e perdere l’HDR durante la ricodifica. Gli URL AVIF remoti restano
-remoti anche sulle istanze senza encoder AVIF.
+Per una foto HDR locale, OpenBook mantiene un solo allegato con `url`
+stringa e `mediaType` pari a `image/jpeg`. Se è disponibile anche l’AVIF HDR
+a piena risoluzione, lo indica in [schema:encoding](https://schema.org/encoding)
+con il prefisso `schema` definito sull’allegato. La miniatura resta locale.
+Il server destinatario può scegliere il JPEG Ultra HDR e perdere l’HDR se
+lo ricodifica.
+
+In ingresso OpenBook preferisce la codifica AVIF valida del JPEG. Per gli
+array di Link della [bozza FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions)
+seleziona la risoluzione maggiore e, a parità di area, preferisce AVIF
+per le foto. Se mancano tutte le dimensioni, preferisce comunque AVIF.
+Il formato da solo non garantisce l’HDR. OpenBook salva solo l’URL e il
+tipo del file scelto, senza scaricarlo. Web e REST usano quel file sia
+in anteprima sia nel dettaglio. Se l’URL selezionato smette di funzionare,
+OpenBook non ha una seconda copia da usare.
 
 ## Applicazione di origine
 
