@@ -3,12 +3,17 @@
 namespace App\Infrastructure\Media;
 
 use RuntimeException;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 use Throwable;
 
 final class VipsImageProcessor
 {
-    private const AVIF = '.avif[Q='.AttachmentImageFormats::AVIF_QUALITY.',keep=icc,bitdepth=10]';
+    private const WEBP = '.webp[Q='.AttachmentImageFormats::WEBP_QUALITY.',keep=icc]';
+
+    private const HDR_QUALITY = 90;
+
+    private const ULTRA_HDR = '.jpg[Q='.self::HDR_QUALITY.',keep=icc]';
 
     private const PREVIEW = '.avif[Q='.AttachmentImageFormats::AVIF_THUMBNAIL_QUALITY.',keep=icc,bitdepth=10]';
 
@@ -27,16 +32,20 @@ final class VipsImageProcessor
                 return ['version' => $version, 'error' => 'version'];
             }
 
+            $this->run($binary.'header', ['--version'], 5);
             $error = 'codecs';
             $operations = $this->run($binary, ['-l'], 5);
-            foreach (['jpegload', 'uhdrload', 'heifload', 'pngload', 'pngsave_target', 'webpload', 'heifsave_target'] as $name) {
+            foreach ([
+                'jpegload', 'uhdrload', 'heifload', 'pngload', 'webpload',
+                'pngsave_target', 'webpsave_target', 'heifsave_target', 'jpegsave_target', 'uhdrsave_target', 'UHDR2scRGB',
+            ] as $name) {
                 if (! str_contains($operations, "($name)")) {
                     return compact('version', 'error');
                 }
             }
 
             $error = 'avif';
-            $sample = $this->run($binary, ['black', self::AVIF, '16', '16', '--bands', '3'], 5);
+            $sample = $this->run($binary, ['black', self::PREVIEW, '16', '16', '--bands', '3'], 5);
             $this->dimensions($sample, 'image/avif');
             $this->run($binary, ['avg', 'stdin'], 5, $sample);
 
@@ -65,10 +74,18 @@ final class VipsImageProcessor
     public function convert(string $path, string $mime, int $limit): ?array
     {
         $binary = config('openbook.media.vips_path');
+        $linear = null;
         try {
-            $png = $mime === 'image/png';
-            $target = $png ? 'image/png' : 'image/avif';
-            $contents = $this->run($binary, ['autorot', $path, $png ? '.png[keep=icc]' : self::AVIF]);
+            [$target, $options] = $this->primaryFormat($binary, $path, $mime);
+            if ($target === 'image/jpeg' && $mime === 'image/jpeg' && JpegExifOrientation::read($path) !== 1) {
+                // autorot moves pixels but leaves the embedded gain map unrotated.
+                $linear = (new Filesystem)->tempnam(sys_get_temp_dir(), 'ob-hdr-', '.v');
+                $this->run($binary, ['UHDR2scRGB', $path, $linear]);
+                $path = $linear;
+                $options = self::ULTRA_HDR;
+            }
+
+            $contents = $this->run($binary, ['autorot', $path, $options]);
             [$width, $height] = $this->dimensions($contents, $target);
             if (max($width, $height) <= $limit) {
                 return [$target, $contents, $width, $height, null];
@@ -88,7 +105,36 @@ final class VipsImageProcessor
             logger()->warning('libvips conversion failed, retrying with GD.', ['mime' => $mime, 'error' => $exception::class]);
 
             return null;
+        } finally {
+            if ($linear !== null) {
+                @unlink($linear);
+            }
         }
+    }
+
+    /** @return array{string, string} */
+    private function primaryFormat(string $binary, string $path, string $mime): array
+    {
+        if ($mime === 'image/png') {
+            return ['image/png', '.png[keep=icc]'];
+        }
+
+        if ($mime === 'image/jpeg' && trim($this->run($binary.'header', ['-f', 'vips-loader', $path], 5)) === 'uhdrload') {
+            return ['image/jpeg', '.jpg[Q='.self::HDR_QUALITY.',keep=icc:gainmap]'];
+        }
+
+        if ($mime === 'image/avif' && $this->isOpaqueHdrAvif($this->run($binary.'header', ['-a', $path], 5))) {
+            return ['image/jpeg', self::ULTRA_HDR];
+        }
+
+        return ['image/webp', self::WEBP];
+    }
+
+    private function isOpaqueHdrAvif(string $header): bool
+    {
+        // JPEG cannot carry alpha. Bit depth alone does not identify HDR.
+        return preg_match('/^bands: 3$/m', $header)
+            && preg_match('/^(gainmap-data: |cicp-transfer-characteristics: (16|18)$)/m', $header);
     }
 
     private function run(string $binary, array $args, int $timeout = 30, ?string $input = null): string

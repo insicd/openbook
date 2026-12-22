@@ -13127,7 +13127,7 @@
       },
       "NewPostAttachment": {
         "type": "object",
-        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. JPEG and WebP images may be published as AVIF.",
+        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. The published format may differ from the upload. For example, an AVIF photo may be served as WebP or JPEG.",
         "additionalProperties": true,
         "required": [
           "filePart"

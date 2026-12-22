@@ -153,7 +153,9 @@ after following available when the account has enabled Fediverse sharing.
 ## Attachment formats
 
 ActivityPub attachments link to the full-size file. Its `mediaType` matches
-the published format, so a JPEG or WebP upload can appear as `image/avif`.
+the published format. An AVIF upload may appear as `image/webp` or
+`image/jpeg` (including Ultra HDR). AVIF previews stay local. Receiving
+servers may generate their own previews and lose HDR during re-encoding.
 Remote AVIF links remain remote even on instances without an AVIF encoder.
 
 ## Publishing application

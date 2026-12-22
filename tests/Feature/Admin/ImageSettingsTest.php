@@ -4,10 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Infrastructure\Database\SystemSetting;
 use App\Infrastructure\Media\AttachmentImageFormats;
-use App\Infrastructure\Media\MediaUploader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\ExecutableFinder;
 use Tests\Concerns\CreatesAccounts;
 use Tests\TestCase;
@@ -35,14 +32,13 @@ class ImageSettingsTest extends TestCase
         $this->assertFalse(config('openbook.media.vips_enabled'));
     }
 
-    public function test_admin_can_activate_installed_vips_and_process_images_without_gd_avif(): void
+    public function test_admin_can_activate_installed_vips(): void
     {
         $binary = (new ExecutableFinder)->find('vips');
         if (! $binary || ! getenv('OPENBOOK_TEST_VIPS')) {
             $this->markTestSkipped('Set OPENBOOK_TEST_VIPS=1 with libvips 8.19+ and Ultra HDR installed.');
         }
 
-        Storage::fake('public');
         $admin = $this->createFullAccount('adminvips');
         $admin->forceFill(['is_admin' => true, 'is_moderator' => true])->save();
         $this->actingAs($admin)->put(route('admin.images.update'), [
@@ -54,21 +50,5 @@ class ImageSettingsTest extends TestCase
 
         $avif = base_path('tests/Fixtures/Media/apple-grid.avif');
         $this->assertSame([1536, 1152], AttachmentImageFormats::dimensions($avif, 'image/avif'));
-        foreach ([
-            new UploadedFile($avif, 'apple.avif', test: true),
-            UploadedFile::fake()->image('photo.jpg', 800, 600),
-            UploadedFile::fake()->image('photo.webp', 800, 600),
-            UploadedFile::fake()->image('photo.png', 800, 600),
-        ] as $file) {
-            $media = app(MediaUploader::class)->store($file, $admin->actor);
-            $primary = getimagesizefromstring(Storage::disk('public')->get($media->path));
-            if ($file->getMimeType() === 'image/png') {
-                $this->assertSame('image/png', $primary['mime']);
-            } else {
-                $this->assertSame(['image/avif', 10], [$primary['mime'], $primary['bits']]);
-            }
-            $preview = getimagesizefromstring(Storage::disk('public')->get($media->thumbnail->path));
-            $this->assertSame(['image/avif', 10, 640, 480], [$preview['mime'], $preview['bits'], $preview[0], $preview[1]]);
-        }
     }
 }

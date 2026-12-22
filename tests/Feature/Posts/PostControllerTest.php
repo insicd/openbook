@@ -6,6 +6,7 @@ use App\Application\Services\FollowManager;
 use App\Application\Services\PostComposer;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostAttachment;
+use App\Federation\Serialization\NoteSerializer;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -35,9 +36,14 @@ class PostControllerTest extends TestCase
             'images' => [$file],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $media = Post::sole()->media()->sole();
-        $this->assertSame('image/avif', $media->mime_type);
+        $post = Post::sole();
+        $media = $post->media()->sole();
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $media->mime_type);
         $this->assertSame([320, 640], [$media->thumbnail->width, $media->thumbnail->height]);
+        $attachment = NoteSerializer::forPost($post)['attachment'][0];
+        $this->assertSame($media->mime_type, $attachment['mediaType']);
+        $this->assertSame($media->url(), $attachment['url']);
+        $this->assertNotSame($media->thumbnailUrl(), $attachment['url']);
     }
 
     #[DataProvider('emailVerificationStates')]

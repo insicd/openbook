@@ -20,10 +20,10 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 - Da Admin → Immagini si può attivare libvips per conservare l’HDR dei
-  JPEG Ultra HDR compatibili negli allegati e nelle copertine degli eventi.
+  JPEG Ultra HDR e degli AVIF HDR compatibili negli allegati e nelle copertine degli eventi.
   Se la conversione fallisce, OpenBook riprova con GD. L’immagine Docker
   include ora GD con supporto AVIF.
-- Le istanze con libvips attivo o GD in grado di leggere e scrivere AVIF accettano immagini
+- Le istanze con libvips attivo o GD in grado di leggere AVIF accettano immagini
   AVIF negli allegati e nelle copertine degli eventi, anche tramite le API
   REST di creazione dei post.
 - In Admin → Applicazioni gli amministratori possono confrontare i post
@@ -112,11 +112,11 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
-- Con il supporto AVIF di GD, OpenBook salva i nuovi allegati JPEG, WebP e
-  AVIF a piena risoluzione in AVIF 90 e genera miniature AVIF 80. I PNG
-  mantengono la compressione senza perdita e le GIF restano invariate.
-  Senza encoder AVIF i file principali conservano il formato di origine
-  e le miniature usano WebP 88 quando disponibile.
+- Per migliorare la compatibilità con Mastodon, le nuove foto JPEG, WebP e
+  AVIF vengono pubblicate in WebP 91. Con libvips, le foto HDR riconosciute
+  senza trasparenza vengono pubblicate in JPEG Ultra HDR 90. Le miniature
+  locali usano AVIF 80 o WebP 88 quando disponibile. I PNG restano senza
+  perdita e le GIF invariate. Nessuna modifica alle foto già pubblicate.
 - **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e
   `contentShared`, `notificationTarget` usa `conversationId` e `messageId`
   al posto di `postId`. Le condivisioni includono `notificationShare` solo

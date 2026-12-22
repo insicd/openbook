@@ -33,7 +33,7 @@ class MediaUploaderTest extends TestCase
 
     public function test_it_accepts_a_tiled_avif_from_apple_image_io(): void
     {
-        if (! function_exists('imagecreatefromavif') || ! function_exists('imageavif')) {
+        if (! function_exists('imagecreatefromavif')) {
             $this->markTestSkipped('AVIF requires GD with AVIF support.');
         }
 
@@ -43,7 +43,7 @@ class MediaUploaderTest extends TestCase
 
         $media = app(MediaUploader::class)->store($file, $author->actor);
 
-        $this->assertSame('image/avif', $media->mime_type);
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $media->mime_type);
         $this->assertSame([1536, 1152], [$media->width, $media->height]);
         $this->assertSame([640, 480], [$media->thumbnail->width, $media->thumbnail->height]);
     }
@@ -88,7 +88,7 @@ class MediaUploaderTest extends TestCase
         $file = UploadedFile::fake()->image('photo.jpg', 800, 600);
         $media = app(MediaUploader::class)->store($file, $author->actor);
 
-        $this->assertSame(function_exists('imageavif') ? 'image/avif' : 'image/jpeg', $media->mime_type);
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $media->mime_type);
         $this->assertSame(640, $media->thumbnail->width);
         Storage::disk('public')->assertExists([$media->path, $media->thumbnail->path]);
     }
@@ -149,8 +149,8 @@ class MediaUploaderTest extends TestCase
         $file = UploadedFile::fake()->createWithContent('source.'.$extension, ob_get_clean());
         $media = app(MediaUploader::class)->store($file, $author->actor);
         $avif = function_exists('imageavif');
-        $primary = $extension === 'png' || ! $avif ? $extension : 'avif';
-        $preview = $avif ? 'avif' : (function_exists('imagewebp') ? 'webp' : $extension);
+        $primary = $extension === 'png' || ! function_exists('imagewebp') ? 'png' : 'webp';
+        $preview = $avif ? 'avif' : (function_exists('imagewebp') ? 'webp' : 'png');
         $this->assertSame('image/'.$primary, $media->mime_type);
         $this->assertSame('source.'.$extension, $media->original_name);
         $this->assertSame(640, $media->thumbnail->width);
@@ -160,7 +160,7 @@ class MediaUploaderTest extends TestCase
             $this->assertSame('image/'.$format, getimagesizefromstring($bytes)['mime']);
             $decoded = imagecreatefromstring($bytes);
             $this->assertEqualsWithDelta(90, imagecolorat($decoded, 12, 12) >> 24, 2);
-            if ($format === 'png') {
+            if ($format === 'png' && $extension === 'png' && $variant === $media) {
                 $this->assertSame(imagecolorat($source, 12, 12), imagecolorat($decoded, 12, 12));
             }
         }
@@ -179,7 +179,7 @@ class MediaUploaderTest extends TestCase
         $file = UploadedFile::fake()->createWithContent('photo.jpg', $this->orientedJpeg($orientation));
         $media = app(MediaUploader::class)->store($file, $author->actor);
 
-        $this->assertSame(function_exists('imageavif') ? 'image/avif' : 'image/jpeg', $media->mime_type);
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $media->mime_type);
         $portrait = $orientation >= 5 && $orientation <= 8;
         $dimensions = $portrait ? [[400, 800], [320, 640]] : [[800, 400], [640, 320]];
         foreach ([$media, $media->thumbnail] as $index => $variant) {

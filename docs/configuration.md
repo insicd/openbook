@@ -164,7 +164,9 @@ able to start external processes.
 
 Before enabling it, OpenBook checks for libvips 8.19.0 or later, JPEG,
 Ultra HDR, PNG, WebP and HEIF codecs and 10-bit AVIF encoding and decoding.
-It applies JPEG EXIF orientation before removing metadata. If conversion
+Ultra HDR JPEGs requiring EXIF rotation need temporary space in PHP’s
+temporary directory (about 12 bytes per pixel). OpenBook regenerates the
+gain map after rotation and removes the temporary file when done. If conversion
 fails, OpenBook logs a warning and retries with GD, which may lose HDR.
 If no decoder is available, the upload fails. With libvips disabled and
 GD absent, supported uploads are stored without re-encoding, metadata

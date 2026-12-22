@@ -4,7 +4,7 @@ namespace App\Infrastructure\Media;
 
 final class AttachmentImageFormats
 {
-    public const AVIF_QUALITY = 90;
+    public const WEBP_QUALITY = 91;
 
     public const AVIF_THUMBNAIL_QUALITY = 80;
 
@@ -26,7 +26,7 @@ final class AttachmentImageFormats
         $types = config('openbook.media.allowed_mime_types', []);
         // Cached configuration may have been built by another PHP runtime.
         $types = array_values(array_diff($types, ['image/avif']));
-        if (config('openbook.media.vips_enabled') || (self::canWriteAvif() && function_exists('imagecreatefromavif'))) {
+        if (config('openbook.media.vips_enabled') || function_exists('imagecreatefromavif')) {
             $types[] = 'image/avif';
         }
 

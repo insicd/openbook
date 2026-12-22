@@ -319,16 +319,14 @@ final class MediaUploader
     private function encodeImage(GdImage $image, string $source, bool $thumbnail = false): ?array
     {
         $formats = [];
-        if (($thumbnail || $source !== 'image/png') && AttachmentImageFormats::canWriteAvif()) {
-            $formats['image/avif'] = $thumbnail ? AttachmentImageFormats::AVIF_THUMBNAIL_QUALITY : AttachmentImageFormats::AVIF_QUALITY;
+        if ($thumbnail && AttachmentImageFormats::canWriteAvif()) {
+            $formats['image/avif'] = AttachmentImageFormats::AVIF_THUMBNAIL_QUALITY;
         }
-        $webp = function_exists('imagewebp');
-        if ($thumbnail && $webp) {
-            $formats['image/webp'] = 88;
+        if (($thumbnail || $source !== 'image/png') && function_exists('imagewebp')) {
+            $formats['image/webp'] = $thumbnail ? 88 : AttachmentImageFormats::WEBP_QUALITY;
         }
-        if ($source !== 'image/avif' && ($source !== 'image/webp' || $webp)) {
-            $formats[$source] = 88;
-        }
+        // Keep alpha when WebP is unavailable or encoding fails.
+        $formats[$source === 'image/jpeg' ? 'image/jpeg' : 'image/png'] = 88;
 
         foreach ($formats as $mime => $quality) {
             ob_start();

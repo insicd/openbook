@@ -43,14 +43,15 @@ Videos require processing and publish when it finishes. Content warnings let
 readers choose when to reveal text and attachments. Click an image to open it
 full screen; use arrows to browse and Esc to close.
 
-For new post and comment attachments and event covers, AVIF-capable
-instances store JPEG, WebP and AVIF images as full-resolution AVIF.
-PNG stays lossless and GIF files are preserved. For static images larger
-than 640 pixels on their longest side, previews use AVIF when available,
-then WebP or the source format. Existing images are unchanged.
-GD re-encoding does not preserve HDR or the original ICC profile.
-With libvips enabled, supported Ultra HDR JPEGs can retain HDR in both
-the full-size image and the 10-bit AVIF preview.
+OpenBook publishes new JPEG, WebP and AVIF attachments for posts, comments
+and event covers as WebP at quality 91. With libvips, supported Ultra HDR
+JPEGs and HDR AVIFs without alpha are saved as Ultra HDR JPEG at quality 90.
+Standard JPEG readers display the SDR image. Transparency takes priority
+over HDR. PNG stays lossless and GIF files are preserved. For static images
+larger than 640 pixels on their longest side, previews use AVIF at quality
+80 or WebP at quality 88. If GD cannot encode WebP, it falls back to JPEG
+at quality 88 for JPEG inputs and PNG otherwise. GD does not preserve HDR.
+Existing images are unchanged.
 
 Icons below a post let you like, comment and share it. The three-dot menu offers
 available content actions, including editing and deleting your own posts.
