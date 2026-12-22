@@ -2,12 +2,12 @@
     $actor = $actor ?? null;
     $autoAnnounce = $autoAnnounce ?? false;
     $showAutoAnnounce = (bool) ($showAutoAnnounce ?? false);
-    $showShareToUser = auth()->user()?->can('createContent') && $actor !== null && $actor->isPerson() && $actor->isActive() && ! $actor->isRemotelySuspended();
     $shareUrl = null;
     $viewerActor = auth()->user()?->actor;
     $collectionManager = app(\App\Application\Services\CollectionManager::class);
-    $showCollect = $viewerActor !== null && $actor !== null && $collectionManager->canCollectActor($actor);
-    $savedInCollection = $showCollect && $collectionManager->hasSavedActor($viewerActor, $actor);
+    $profileAvailable = $viewerActor !== null && $actor?->hasShareableProfile();
+    $showShareToUser = $profileAvailable && auth()->user()->can('createContent');
+    $savedInCollection = $profileAvailable && $collectionManager->hasSavedActor($viewerActor, $actor);
 
     if ($showShareToUser) {
         $shareUrl = $actor->isLocal() && $actor->user
@@ -16,7 +16,7 @@
     }
 @endphp
 
-@if ($actor && ($showAutoAnnounce || $showShareToUser || $showCollect))
+@if ($actor && ($showAutoAnnounce || $profileAvailable))
     <details class="ob-post__menu ob-profile-toolbar__menu">
         <summary
             class="ob-icon-btn{{ $autoAnnounce ? ' ob-icon-btn--active' : '' }}"
@@ -75,7 +75,7 @@
                         {{ __('openbook.actions.announce_share_user') }}
                     </a>
                 @endif
-                @if ($showCollect)
+                @if ($profileAvailable)
                     <a href="{{ route('collections.actors.picker', $actor) }}" class="ob-post__menu-item" role="menuitem" data-profile-collection-link>
                         <x-icon name="bookmark" :class="$savedInCollection ? 'ob-profile-collection-icon ob-post__action--active' : ''" />
                         {{ __('openbook.collections.add_actor') }}
@@ -85,7 +85,7 @@
                     </a>
                 @endif
             </div>
-            @if ($showCollect)
+            @if ($profileAvailable)
                 <div data-profile-collection-picker hidden>
                     <button type="button" class="ob-post__menu-item" data-profile-collection-back>
                         <x-icon name="arrow-left" />

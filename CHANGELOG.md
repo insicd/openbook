@@ -131,6 +131,9 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- Ora puoi condividere in chat anche i profili dei bot remoti, dei gruppi
+  e dei feed. Le app ricevevano un errore 422 anche per profili disponibili.
+  Le comunità locali private e gli account sospesi restano esclusi.
 - I messaggi privati federati e le loro modifiche rispettano le preferenze
   del destinatario. Con «Solo i tuoi follower» serve un follow accettato.
 - Per le chat esistenti, l’aggiornamento corregge le posizioni di lettura

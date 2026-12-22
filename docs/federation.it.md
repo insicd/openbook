@@ -200,9 +200,10 @@ spostare un messaggio esistente in un’altra conversazione o renderlo pubblico.
 Quando condividi un post, un profilo, un evento o un hashtag in chat,
 Openbook invia un riferimento in `attachment` insieme agli eventuali media.
 Il messaggio include un link leggibile anche se non aggiungi testo.
-Il link a un profilo remoto punta al server di origine. Condividere un
-profilo non aggiunge quella persona alla conversazione. Per gli hashtag,
-il link nel testo punta alla pagina del tag sul server del mittente.
+Il link a un profilo remoto punta al server di origine. Puoi condividere
+anche bot remoti, gruppi e feed senza aggiungerli alla conversazione.
+Il link a un feed può mostrare la scheda su un’istanza che già lo conosce.
+Per gli hashtag il link punta alla pagina del tag sul server del mittente.
 
 In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
 `attachment` o [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.

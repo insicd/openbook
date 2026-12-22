@@ -189,9 +189,10 @@ message to another conversation or make it public.
 When you share a post, profile, event or hashtag in a chat, Openbook sends
 one reference in `attachment` alongside any media. The message includes
 a readable link even when you add no text. Remote profile links point to
-the original server. Sharing a profile does not add that person to the
-conversation. The link in the text points to the hashtag page
-on the sending server.
+the original server. Profiles can include remote bots, groups and feeds.
+Sharing a profile does not add it to the conversation. A feed link can
+show a profile card on a receiving instance that already knows the feed.
+For hashtags, the link points to the tag page on the sending server.
 
 On receipt, Openbook recognises posts, profiles and events shared through
 `attachment` or [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.

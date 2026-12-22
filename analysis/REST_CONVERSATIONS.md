@@ -103,6 +103,12 @@ dal client. Il server risolve il riferimento per chi sta leggendo.
 | `event` | `eventId` (UUID) | `GET /events/{eventId}` (previsto, ancora da implementare) |
 | `hashtag` | `hashtagName` (string) | `GET /hashtags/{tag}` |
 
+La variante `person` identifica il profilo condiviso, inclusi bot remoti,
+gruppi e feed. Restano esclusi i profili non attivi o sospesi, le comunità
+locali private e gli attori tecnici locali. La stessa regola vale per
+l’invio e per le anteprime in chat e nelle notifiche. Le regole sui
+destinatari dei messaggi rimangono indipendenti.
+
 Per esempio, per condividere un hashtag senza testo da una delle due POST
 basta questo corpo.
 

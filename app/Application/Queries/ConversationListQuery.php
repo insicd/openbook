@@ -159,8 +159,7 @@ final class ConversationListQuery
         return [
             'quotedHashtag',
             'quotedPost' => fn ($query) => $query->availableTo($viewer),
-            'quotedActor' => fn ($query) => $query->where('type', Actor::TYPE_PERSON)
-                ->where('status', Actor::STATUS_ACTIVE)->where('remote_suspended', false),
+            'quotedActor' => fn ($query) => $query->shareableProfile(),
             'quotedEvent' => fn ($query) => $query->where('status', '!=', Event::STATUS_DELETED)->visibleTo($viewer),
         ];
     }

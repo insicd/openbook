@@ -11611,6 +11611,7 @@
               },
               "personId": {
                 "type": "string",
+                "description": "ID of the shared profile. This may identify a person, remote application, group or feed. Sharing a profile does not make it a conversation participant.",
                 "format": "uuid"
               }
             }
