@@ -63,9 +63,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        config(['openbook.media.allowed_mime_types' => AttachmentImageFormats::uploadTypes(
-            config('openbook.media.allowed_mime_types', [])
-        )]);
+        AttachmentImageFormats::refreshUploadTypes();
 
         Storage::extend('objectStorage', fn () => $this->app->make(ObjectStorageSettings::class)->disk());
 

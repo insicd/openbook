@@ -72,4 +72,26 @@ Verificare separatamente il disco pubblico, gli URL diretti di object storage/CD
 
 ## Limite noto
 
-La ricodifica GD perde la Gain Map e il profilo ICC originale. Un test sintetico con un AVIF a 10 bit BT.2020 PQ ha prodotto un AVIF a 8 bit BT.709 sRGB. La qualità 90 riguarda la compressione. La conservazione dell’HDR resta un intervento separato.
+La ricodifica GD perde la Gain Map e il profilo ICC originale. Un test sintetico con un AVIF a 10 bit BT.2020 PQ ha prodotto un AVIF a 8 bit BT.709 sRGB. La qualità 90 riguarda la compressione. Per mantenere l’HDR delle sorgenti compatibili occorre attivare libvips.
+
+## Backend opzionale libvips
+
+Il percorso GD resta predefinito. Il container Debian Trixie compila GD con
+AVIF e non distribuisce libvips. Nella pagina Immagini, riservata agli
+amministratori, salvare abilitazione e percorso tramite InstanceSettings
+come per FFmpeg. Verificare prima del salvataggio libvips 8.19+, lettori
+JPEG, Ultra HDR, PNG, WebP e HEIF, scrittura PNG e conversione reale AVIF
+10 bit. Ripetere il controllo nella pagina, senza avviare sonde a ogni richiesta.
+
+Con libvips attivo, usare la CLI senza shell per l’immagine principale e la
+miniatura, con timeout. Usare AVIF 90 e 80 rispettivamente, come per GD,
+con profondità a 10 bit. Mantenere orientamento, trasparenza e regole
+di storage. Conservare solo i profili colore necessari, eliminare EXIF e XMP.
+Le GIF seguono il percorso invariato. Il JPEG Ultra HDR esportato da Foto e
+quello caricato con Safari hanno prodotto AVIF PQ con libvips 8.19.0 su macOS.
+La lettura HEIC rimane fuori perimetro. Il risultato HDR dipende dalla sorgente.
+
+Se il processo fallisce durante un upload, scartare entrambi i risultati e
+riprovare con GD, registrando un avviso senza metadati personali. In assenza
+di un decoder valido rifiutare il file. Verificare anche la pubblicazione
+differita sullo stesso ambiente e il funzionamento senza AVIF in GD.

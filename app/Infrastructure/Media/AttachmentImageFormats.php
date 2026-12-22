@@ -4,6 +4,10 @@ namespace App\Infrastructure\Media;
 
 final class AttachmentImageFormats
 {
+    public const AVIF_QUALITY = 90;
+
+    public const AVIF_THUMBNAIL_QUALITY = 80;
+
     public const EXTENSIONS = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
@@ -17,19 +21,16 @@ final class AttachmentImageFormats
         return function_exists('imageavif') && (imagetypes() & IMG_AVIF) !== 0;
     }
 
-    /**
-     * @param  list<string>  $types
-     * @return list<string>
-     */
-    public static function uploadTypes(array $types): array
+    public static function refreshUploadTypes(): void
     {
+        $types = config('openbook.media.allowed_mime_types', []);
         // Cached configuration may have been built by another PHP runtime.
         $types = array_values(array_diff($types, ['image/avif']));
-        if (self::canWriteAvif() && function_exists('imagecreatefromavif')) {
+        if (config('openbook.media.vips_enabled') || (self::canWriteAvif() && function_exists('imagecreatefromavif'))) {
             $types[] = 'image/avif';
         }
 
-        return $types;
+        config(['openbook.media.allowed_mime_types' => $types]);
     }
 
     /** @return array{int, int} */
@@ -41,6 +42,13 @@ final class AttachmentImageFormats
         }
 
         // PHP can miss the dimensions of tiled AVIFs produced by Apple ImageIO.
+        if ($mime === 'image/avif' && config('openbook.media.vips_enabled')) {
+            $dimensions = app(VipsImageProcessor::class)->readDimensions($path);
+            if ($dimensions !== null) {
+                return $dimensions;
+            }
+        }
+
         $image = $mime === 'image/avif' ? self::decodeAvif($path) : null;
         if ($image === null) {
             throw new \InvalidArgumentException("Il file non è un'immagine valida.");

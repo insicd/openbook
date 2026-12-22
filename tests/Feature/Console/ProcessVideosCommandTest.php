@@ -100,6 +100,31 @@ class ProcessVideosCommandTest extends TestCase
         $this->assertSame(2, $publication->attempts);
     }
 
+    public function test_worker_refreshes_image_settings_before_publishing_a_mixed_post(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $this->enableVideo($this->fakeTools());
+        $author = $this->createFullAccount('mixedmedia');
+        $publication = app(PostPublicationStager::class)->stage($author->actor, [
+            'body' => 'Mixed post',
+            'visibility' => 'public',
+            'images' => [
+                UploadedFile::fake()->createWithContent('clip.mp4', $this->mp4Bytes()),
+                UploadedFile::fake()->image('photo.jpg', 800, 600),
+            ],
+        ]);
+
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => '/old/vips']);
+        SystemSetting::putBool('vips_enabled', false);
+        SystemSetting::put('vips_path', '/new/vips');
+
+        $this->artisan('openbook:process-videos', ['--once' => true])->assertSuccessful();
+        $this->assertFalse(config('openbook.media.vips_enabled'));
+        $this->assertSame('/new/vips', config('openbook.media.vips_path'));
+        $this->assertCount(2, $publication->fresh()->post->media);
+    }
+
     public function test_worker_reloads_object_storage_configuration_between_publications(): void
     {
         Storage::fake('local');

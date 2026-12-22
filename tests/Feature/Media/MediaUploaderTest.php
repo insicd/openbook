@@ -80,6 +80,44 @@ class MediaUploaderTest extends TestCase
         app(MediaUploader::class)->store($file, $author->actor);
     }
 
+    public function test_it_retries_with_gd_when_vips_disappears(): void
+    {
+        Storage::fake('public');
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => '/missing/vips']);
+        $author = $this->createFullAccount('vipsfallback');
+        $file = UploadedFile::fake()->image('photo.jpg', 800, 600);
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+
+        $this->assertSame(function_exists('imageavif') ? 'image/avif' : 'image/jpeg', $media->mime_type);
+        $this->assertSame(640, $media->thumbnail->width);
+        Storage::disk('public')->assertExists([$media->path, $media->thumbnail->path]);
+    }
+
+    public function test_it_discards_the_vips_primary_if_the_preview_fails(): void
+    {
+        Storage::fake('public');
+        $binary = Storage::disk('public')->path('vips');
+        file_put_contents($binary, <<<'SH'
+            #!/bin/sh
+            if [ "$1" = autorot ]; then
+                cat "$2"
+                printf 'discard-this-output'
+                exit 0
+            fi
+            printf '%s' "$3" > "$0.preview"
+            exit 1
+            SH);
+        chmod($binary, 0700);
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
+        $author = $this->createFullAccount('vipspreview');
+        $file = UploadedFile::fake()->image('photo.png', 800, 600);
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+
+        $this->assertSame('.avif[Q=80,keep=icc,bitdepth=10]', file_get_contents($binary.'.preview'));
+        $this->assertStringNotContainsString('discard-this-output', Storage::disk('public')->get($media->path));
+        $this->assertSame(640, $media->thumbnail->width);
+    }
+
     public function test_it_generates_a_thumbnail_for_large_images(): void
     {
         Storage::fake('public');

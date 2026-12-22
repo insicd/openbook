@@ -13,8 +13,9 @@ continuous SSH access, without Docker, and without long-running processes:
 - PHP **8.4.1** or later, with extensions: `curl`, `openssl`, `sodium`, `json`, `pdo`,
   `pdo_mysql`, `mbstring`, `fileinfo`, `simplexml`;
 - `gd` extension **recommended** for thumbnails and metadata removal from
-  supported images. Without GD, uploads remain available but these processing
-  steps are skipped;
+  supported images. Attachments and event covers can also use
+  [optional libvips](configuration.md#image-processing). Without either
+  processor, accepted images are stored unchanged.
 - MySQL 8 or equivalent MariaDB;
 - Composer (only during install/update, not in production);
 - Apache with `mod_rewrite`, or Nginx;

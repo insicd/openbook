@@ -8,6 +8,7 @@ by subtle dividers. Screens share the Database page’s tab style.
 | Page | Sections |
 | --- | --- |
 | This instance | General; Registration and policies; Content; Public visibility |
+| Images | Enable libvips and configure its path |
 | Video | Enablement, FFmpeg/ffprobe tools and video limits |
 | Moderation | Content; Blocked domains |
 | Queues and processes | Pending; Failed; Federation inbox |
@@ -153,10 +154,21 @@ All Openbook-specific settings are centralized in
 | `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Size and JSON depth limits applied to incoming activities, even before cryptographic verification. |
 | `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Maximum number of attempts to deliver a single outgoing activity before it ends up in `failed_jobs`. Backoff intervals between attempts (1, 5, 15, 60, 360, 1440 minutes) are fixed. |
 
-The PHP `gd` extension is recommended for thumbnails and metadata removal from
-supported images. For JPEG attachments, OpenBook applies the EXIF orientation
-to the image and its thumbnail before discarding the metadata. Without GD,
-uploads remain available and skip these processing steps.
+### Image processing
+
+GD is the default. In **Admin → Images**, you can enable libvips for post
+and comment attachments and event covers. Install `vips` and `vipsheader`
+on the video worker as well for mixed posts. Enter `vips` if available on
+PHP’s PATH or an absolute path such as `/usr/local/bin/vips`. PHP must be
+able to start external processes.
+
+Before enabling it, OpenBook checks for libvips 8.19.0 or later, JPEG,
+Ultra HDR, PNG, WebP and HEIF codecs and 10-bit AVIF encoding and decoding.
+It applies JPEG EXIF orientation before removing metadata. If conversion
+fails, OpenBook logs a warning and retries with GD, which may lose HDR.
+If no decoder is available, the upload fails. With libvips disabled and
+GD absent, supported uploads are stored without re-encoding, metadata
+removal or thumbnails.
 
 ### Personal settings
 

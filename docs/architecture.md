@@ -49,6 +49,8 @@ PNG stays lossless and GIF files are preserved. For static images larger
 than 640 pixels on their longest side, previews use AVIF when available,
 then WebP or the source format. Existing images are unchanged.
 GD re-encoding does not preserve HDR or the original ICC profile.
+With libvips enabled, supported Ultra HDR JPEGs can retain HDR in both
+the full-size image and the 10-bit AVIF preview.
 
 Icons below a post let you like, comment and share it. The three-dot menu offers
 available content actions, including editing and deleting your own posts.

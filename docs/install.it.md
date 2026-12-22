@@ -13,8 +13,9 @@ accesso SSH continuo, senza Docker e senza processi permanenti:
 - PHP **8.4.1** o superiore, con estensioni: `curl`, `openssl`, `sodium`, `json`, `pdo`,
   `pdo_mysql`, `mbstring`, `fileinfo`, `simplexml`;
 - estensione `gd` **consigliata** per miniature e rimozione dei metadati dalle
-  immagini compatibili. Senza GD il caricamento resta disponibile, ma queste
-  elaborazioni vengono saltate;
+  immagini compatibili. Per allegati e copertine degli eventi è disponibile
+  anche [libvips opzionale](configuration.it.md#elaborazione-delle-immagini).
+  Senza entrambi, le immagini accettate restano invariate.
 - MySQL 8 o MariaDB equivalente;
 - Composer (solo in fase di installazione/aggiornamento, non in produzione);
 - Apache con `mod_rewrite`, oppure Nginx;

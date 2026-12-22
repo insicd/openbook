@@ -54,6 +54,9 @@
             </a>
             @can('administer')
                 <hr class="ob-admin-nav__divider">
+                <a href="{{ route('admin.images.edit') }}" class="ob-side-nav__link {{ request()->routeIs('admin.images.*') ? 'is-active' : '' }}">
+                    <x-icon name="image" /> {{ __('openbook.admin.nav.images') }}
+                </a>
                 <a href="{{ route('admin.video.edit') }}" class="ob-side-nav__link {{ request()->routeIs('admin.video.*') ? 'is-active' : '' }}">
                     <x-icon name="video" /> {{ __('openbook.admin.nav.video') }}
                 </a>

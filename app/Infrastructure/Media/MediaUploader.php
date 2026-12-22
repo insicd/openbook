@@ -15,7 +15,7 @@ use InvalidArgumentException;
  * Gestisce il caricamento di un allegato media (immagine o audio) legato a un
  * post: valida il tipo effettivo del file (mai la sola estensione), genera
  * un nome casuale e, per le immagini, rimuove i metadati EXIF sensibili e
- * produce una miniatura in modo sincrono con GD.
+ * produce una miniatura in modo sincrono con GD o libvips.
  */
 final class MediaUploader
 {
@@ -123,34 +123,7 @@ final class MediaUploader
             throw new InvalidArgumentException('Il file supera la dimensione massima consentita.');
         }
 
-        $sourcePath = $file->getRealPath();
-        $thumbnail = null;
-        if ($mimeType === 'image/gif' || ! extension_loaded('gd')) {
-            [$width, $height] = AttachmentImageFormats::dimensions($sourcePath, $mimeType);
-            $contents = file_get_contents($sourcePath);
-            if ($contents === false) {
-                throw new InvalidArgumentException('Impossibile leggere il file immagine.');
-            }
-        } else {
-            $image = $this->loadImage($sourcePath, $mimeType);
-            if ($image === null) {
-                throw new InvalidArgumentException('Impossibile decodificare il file immagine.');
-            }
-            if ($mimeType === 'image/jpeg') {
-                $image = $this->orientJpeg($image, JpegExifOrientation::read($sourcePath));
-            } else {
-                imagesavealpha($image, true);
-            }
-            $width = imagesx($image);
-            $height = imagesy($image);
-            $encoded = $this->encodeImage($image, $mimeType);
-            if ($encoded === null) {
-                throw new InvalidArgumentException('Impossibile codificare il file immagine.');
-            }
-            $thumbnail = $this->generateThumbnail($image, $mimeType);
-            [$mimeType, $contents] = $encoded;
-            unset($image);
-        }
+        [$mimeType, $contents, $width, $height, $thumbnail] = $this->prepareImage($file->getRealPath(), $mimeType);
 
         $disk = app(MediaStorage::class)->uploadDisk();
         $directory = 'media/'.date('Y/m');
@@ -200,6 +173,46 @@ final class MediaUploader
 
             return $media;
         });
+    }
+
+    /** @return array{string, string, int, int, ?array} */
+    private function prepareImage(string $sourcePath, string $mimeType): array
+    {
+        $useVips = config('openbook.media.vips_enabled');
+        if ($mimeType === 'image/gif' || (! $useVips && ! extension_loaded('gd'))) {
+            [$width, $height] = AttachmentImageFormats::dimensions($sourcePath, $mimeType);
+            $contents = file_get_contents($sourcePath);
+            if ($contents === false) {
+                throw new InvalidArgumentException('Impossibile leggere il file immagine.');
+            }
+
+            return [$mimeType, $contents, $width, $height, null];
+        }
+
+        if ($useVips) {
+            $converted = app(VipsImageProcessor::class)->convert($sourcePath, $mimeType, self::THUMBNAIL_MAX_DIMENSION);
+            if ($converted !== null) {
+                return $converted;
+            }
+        }
+
+        $image = extension_loaded('gd') ? $this->loadImage($sourcePath, $mimeType) : null;
+        if ($image === null) {
+            throw new InvalidArgumentException('Impossibile decodificare il file immagine.');
+        }
+        if ($mimeType === 'image/jpeg') {
+            $image = $this->orientJpeg($image, JpegExifOrientation::read($sourcePath));
+        } else {
+            imagesavealpha($image, true);
+        }
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $encoded = $this->encodeImage($image, $mimeType);
+        if ($encoded === null) {
+            throw new InvalidArgumentException('Impossibile codificare il file immagine.');
+        }
+
+        return [$encoded[0], $encoded[1], $width, $height, $this->generateThumbnail($image, $mimeType)];
     }
 
     private function storeAudio(UploadedFile $file, Actor $actor, string $mimeType, ?string $altText): Media
@@ -307,7 +320,7 @@ final class MediaUploader
     {
         $formats = [];
         if (($thumbnail || $source !== 'image/png') && AttachmentImageFormats::canWriteAvif()) {
-            $formats['image/avif'] = $thumbnail ? 80 : 90;
+            $formats['image/avif'] = $thumbnail ? AttachmentImageFormats::AVIF_THUMBNAIL_QUALITY : AttachmentImageFormats::AVIF_QUALITY;
         }
         $webp = function_exists('imagewebp');
         if ($thumbnail && $webp) {

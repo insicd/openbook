@@ -19,7 +19,11 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
-- Le istanze con GD in grado di leggere e scrivere AVIF accettano immagini
+- Da Admin → Immagini si può attivare libvips per conservare l’HDR dei
+  JPEG Ultra HDR compatibili negli allegati e nelle copertine degli eventi.
+  Se la conversione fallisce, OpenBook riprova con GD. L’immagine Docker
+  include ora GD con supporto AVIF.
+- Le istanze con libvips attivo o GD in grado di leggere e scrivere AVIF accettano immagini
   AVIF negli allegati e nelle copertine degli eventi, anche tramite le API
   REST di creazione dei post.
 - In Admin → Applicazioni gli amministratori possono confrontare i post

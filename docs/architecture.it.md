@@ -51,6 +51,8 @@ Per le immagini statiche oltre 640 pixel sul lato maggiore, la miniatura
 usa AVIF se disponibile, altrimenti WebP o il formato di partenza.
 Le immagini pubblicate in precedenza restano invariate.
 La ricodifica GD non conserva l’HDR né il profilo ICC originale.
+Con libvips attivo, i JPEG Ultra HDR compatibili possono mantenere l’HDR
+sia nella foto sia nell’anteprima AVIF a 10 bit.
 
 Le icone sotto il post permettono di mettere Mi piace, commentare e condividere.
 Il menu a tre puntini contiene le azioni disponibili sul contenuto, fra cui
