@@ -96,6 +96,7 @@ class Post extends Model
         'media.variants',
         'hashtags',
         'location',
+        'quotedPost.community',
         'quotedPost.actor.user.profile',
         'quotedPost.actor.endpoints',
         'quotedPost.poll.options',
@@ -349,6 +350,17 @@ class Post extends Model
     public function scopeAvailableTo(Builder $query, ?Actor $viewer): Builder
     {
         return $query->where('posts.status', self::STATUS_PUBLISHED)->excludingPrivateMessages()->visibleTo($viewer);
+    }
+
+    /** Applies to post quotes, independently of the reader's access to restricted posts. */
+    public function isQuotable(): bool
+    {
+        return $this->isPublished()
+            && $this->conversation_id === null
+            && in_array($this->visibility, [self::VISIBILITY_PUBLIC, self::VISIBILITY_UNLISTED], true)
+            && ! $this->isInPrivateCommunity()
+            && $this->actor?->isActive()
+            && ! $this->actor->isRemotelySuspended();
     }
 
     /** @param Builder<Post> $query */

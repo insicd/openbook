@@ -150,6 +150,35 @@ blocks access, the image may become unavailable. Content from some services
 depends on their federation behavior: for example, Threads makes posts received
 after following available when the account has enabled Fediverse sharing.
 
+## Quoting an OpenBook post from another platform
+
+OpenBook advertises automatic quote approval through `interactionPolicy.canQuote`
+for public local posts, including posts in public communities. Unlisted posts,
+followers-only posts, direct messages and posts in private communities are excluded.
+
+When Mastodon sends a `QuoteRequest`, OpenBook validates the request and
+replies through the regular federation queues. Confirmation may take several
+cron cycles. Each [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/)
+authorization covers one quote and can be verified at
+`GET /quote-authorizations/{id}`. If the original post is deleted or made
+non-public, OpenBook withdraws the authorization and sends a `Delete` to
+the requesting server.
+
+Posts cached on other servers may require a refresh.
+
+When importing a quote, OpenBook displays the local or remote original once
+and removes the matching standalone `RE:` link from the text. If the original
+is unavailable or restricted, the link stays in the text. Use **Fetch updates**
+on the remote post to reprocess a previously imported quote.
+
+## Quoting from OpenBook
+
+Web and REST users can quote public and unlisted posts outside private
+communities. If the original becomes restricted or unavailable, OpenBook
+hides the embedded post and omits its generated link and `quoteUrl` when
+serializing the quote again. Previously delivered copies may still contain
+the link. Private message shares keep their own access checks.
+
 ## Attachment formats
 
 For a local HDR photo, OpenBook sends a single attachment with a string

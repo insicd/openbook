@@ -131,26 +131,15 @@ class PostController extends Controller
      */
     public function quote(Post $post): RedirectResponse
     {
-        $viewer = auth()->user()->actor;
-
-        abort_unless(
-            Post::query()
-                ->whereKey($post->id)
-                ->where('status', Post::STATUS_PUBLISHED)
-                ->visibleTo($viewer)
-                ->exists(),
-            404,
-        );
-
-        RemoteInteractionGuard::assertAllowed($viewer, $post->actor);
+        RemoteInteractionGuard::assertAllowed(auth()->user()->actor, $post->actor);
+        abort_unless($post->isQuotable(), 404);
 
         return redirect()->route('feed.index', ['quote' => $post->id]);
     }
 
     /**
      * Condividi il post in un messaggio privato: apre /messaggi con la
-     * citazione gia' predisposta. Stessi vincoli di visibilita' della quote
-     * pubblica; i messaggi diretti non si inoltrano.
+     * condivisione gia' predisposta. I messaggi diretti non si inoltrano.
      */
     public function shareToUser(Post $post): RedirectResponse
     {

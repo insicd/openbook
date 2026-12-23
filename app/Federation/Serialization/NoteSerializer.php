@@ -11,6 +11,7 @@ use App\Domain\Posts\PostBodyRenderer;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorUrls;
 use App\Federation\Delivery\CommentAudience;
+use App\Federation\Quotes\QuoteAuthorization;
 use App\Federation\Replies\PostRepliesCollection;
 use App\Federation\Support\ObjectLink;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,7 +29,7 @@ final class NoteSerializer
     public const PUBLIC_STREAM = 'https://www.w3.org/ns/activitystreams#Public';
 
     private const BASE_RELATIONS = [
-        'actor.endpoints', 'media.variants', 'hashtags', 'mentions.actor', 'quotedPost',
+        'actor.endpoints', 'media.variants', 'hashtags', 'mentions.actor', 'quotedPost.actor', 'quotedPost.community',
         'community.actor', 'location', 'poll.options',
     ];
 
@@ -58,7 +59,8 @@ final class NoteSerializer
             $post->setRelation('actor', $actor);
         }
 
-        $quoteUri = $post->quotedPost === null ? null : self::postUri($post->quotedPost);
+        $quoted = $post->quotedPost;
+        $quoteUri = $quoted && ($post->isDirectMessage() || $quoted->isQuotable()) ? self::postUri($quoted) : null;
         $share = $post->isDirectMessage() ? self::messageShare($post, $quoteUri) : null;
         $label = $share?->label ?? $quoteUri;
         if ($label !== null) {
@@ -175,10 +177,20 @@ final class NoteSerializer
             $note['@context'] = [...(array) $note['@context'], self::HASHTAG_CONTEXT];
         }
 
-        if ($message || $post->generator === null) {
-            return $note;
+        if (! $message && $post->generator !== null) {
+            $note = self::withGenerator($note, $post);
         }
 
+        if (QuoteAuthorization::allows($post)) {
+            $note['@context'] = [...(array) $note['@context'], QuoteSerializer::POLICY_CONTEXT];
+            $note['interactionPolicy']['canQuote']['automaticApproval'] = [self::PUBLIC_STREAM];
+        }
+
+        return $note;
+    }
+
+    private static function withGenerator(array $note, Post $post): array
+    {
         $generator = $post->generator;
         $note['generator'] = array_filter([
             'type' => 'Application',

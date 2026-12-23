@@ -46,6 +46,29 @@ class PostTest extends TestCase
             'visibility' => 'public', 'status' => 'published', 'published_at' => now()], $attributes));
     }
 
+    public function test_rest_feeds_load_all_quoted_originals_in_one_query(): void
+    {
+        $viewer = $this->viewer->actor;
+        $ids = [];
+        foreach (['One', 'Two'] as $body) {
+            $original = $this->cachePost(['body' => $body, 'visibility' => 'unlisted']);
+            $ids[] = $original->id;
+            $this->cachePost(['quoted_post_id' => $original->id]);
+            $this->cachePost(['actor_id' => $viewer->id, 'quoted_post_id' => $original->id]);
+        }
+
+        foreach (['posts?engine=world', 'posts?engine=timeline', 'persons/'.$viewer->id.'/posts'] as $path) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $response = $this->getJson('/rest/v1/'.$path)->assertOk();
+            DB::disableQueryLog();
+            $this->assertEqualsCanonicalizing($ids, $response->json('*.postQuotedPost.postId'));
+            $queries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains(str_replace('`', '"', $query['query']), 'from "posts"')
+                && array_intersect($ids, $query['bindings']) !== []);
+            $this->assertCount(1, $queries, $path);
+        }
+    }
+
     public function test_default_posts_match_the_existing_world_feed_and_exclude_private_and_local_content(): void
     {
         $visible = $this->cachePost(['title' => '', 'source_uri' => '', 'custom_emojis' => []]);

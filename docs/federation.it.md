@@ -156,6 +156,36 @@ I contenuti di alcuni servizi dipendono dalle loro modalità di federazione:
 per esempio Threads rende disponibili i post ricevuti dopo il follow quando
 l’account ha abilitato la condivisione sul Fediverso.
 
+## Citare da altre piattaforme un post di OpenBook
+
+OpenBook dichiara in `interactionPolicy.canQuote` che approva automaticamente
+le citazioni dei post locali pubblici, inclusi quelli delle community pubbliche.
+Sono esclusi i post non elencati, quelli per i soli follower, i messaggi
+diretti e i post delle community private.
+
+Quando Mastodon invia una `QuoteRequest`, OpenBook verifica la richiesta e
+risponde tramite le normali code di federazione. La conferma può richiedere
+più cicli del cron. L'autorizzazione [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/)
+è verificabile su `GET /quote-authorizations/{id}` e riguarda una sola
+citazione. Se il post viene eliminato o reso non pubblico, OpenBook ritira
+l'autorizzazione e invia un `Delete` al server che ha richiesto la citazione.
+
+I post già in cache su altri server possono richiedere un aggiornamento.
+
+Quando importa una citazione, OpenBook mostra una sola scheda per l’originale
+locale o remoto e rimuove la riga automatica `RE:` con il link corrispondente.
+Se l’originale è riservato o non disponibile, il link resta nel testo.
+Per rielaborare una citazione già importata, usare «Recupera aggiornamenti» sul post remoto.
+
+## Citazioni da OpenBook
+
+Dal web e dalle REST si possono citare i post pubblici e non elencati
+al di fuori delle community private. Se l’originale diventa riservato o
+non disponibile, OpenBook nasconde il post incorporato e omette il link
+automatico e `quoteUrl` quando genera di nuovo la citazione per la federazione.
+Le copie già consegnate possono conservare il link. Le condivisioni nei
+messaggi privati mantengono i propri controlli di accesso.
+
 ## Formato degli allegati
 
 Per una foto HDR locale, OpenBook mantiene un solo allegato con `url`

@@ -30,6 +30,7 @@ use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Polls\LocalPollVoteIngester;
+use App\Federation\Quotes\QuoteRequestHandler;
 use App\Federation\Resolution\ObjectResolver;
 use App\Federation\Serialization\ActivitySerializer;
 use App\Federation\Support\ActivityPubBoolean;
@@ -62,6 +63,7 @@ final class InboxActivityProcessor
 {
     public function __construct(
         private readonly ObjectResolver $objects,
+        private readonly QuoteRequestHandler $quotes,
         private readonly ActivityDelivery $delivery,
         private readonly FollowManager $followManager,
         private readonly ReactionManager $reactionManager,
@@ -122,6 +124,8 @@ final class InboxActivityProcessor
             'Move' => $this->accountMoves->handle($activity, $signer),
             'Flag' => $this->handleFlag($activity, $signer),
             'Follow' => $this->handleFollow($activity, $signer),
+            'QuoteRequest' => $this->quotes->receive($activity, $signer, $inboxTarget)
+                ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED,
             'FeatureRequest' => $this->collectionFeatures->receiveRequest($activity, $signer, $inboxTarget)
                 ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED,
             'Accept' => $this->handleAccept($activity, $signer),

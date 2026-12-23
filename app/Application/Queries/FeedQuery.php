@@ -52,7 +52,7 @@ final class FeedQuery
 
     private const EVENT_COLUMNS = ['post_id', 'timeline_at', 'shared_by_actor_id', 'shared_at', 'event_id'];
 
-    public function forActor(Actor $viewer, ?FeedCursor $cursor = null, int $perPage = 0): FeedPage
+    public function forActor(Actor $viewer, ?FeedCursor $cursor = null, int $perPage = 0, array $relations = Post::CARD_RELATIONS): FeedPage
     {
         $perPage = $perPage > 0 ? $perPage : (int) config('openbook.feed.per_page');
 
@@ -239,7 +239,7 @@ final class FeedQuery
         $rankedEvents = $this->rankPersonalFeedEvents($feedCandidates);
 
         $query = Post::query()
-            ->with(Post::CARD_RELATIONS)
+            ->with($relations)
             ->joinSub($rankedEvents, 'feed_events', fn ($join) => $join->on('feed_events.post_id', 'posts.id'))
             ->select('posts.*', 'feed_events.shared_by_actor_id', 'feed_events.shared_at')
             ->where('feed_events.event_rank', 1);
@@ -349,12 +349,12 @@ final class FeedQuery
      * conosciamo, o menzione di un Actor locale), quindi questa e' sempre e
      * solo una finestra parziale su cio' che e' arrivato fin qui.
      */
-    public function world(?FeedCursor $cursor = null, int $perPage = 0): FeedPage
+    public function world(?FeedCursor $cursor = null, int $perPage = 0, array $relations = Post::CARD_RELATIONS): FeedPage
     {
         $perPage = $perPage > 0 ? $perPage : (int) config('openbook.feed.per_page');
 
         $query = Post::query()
-            ->with(Post::CARD_RELATIONS)
+            ->with($relations)
             ->excludingPrivateMessages()
             ->where('status', Post::STATUS_PUBLISHED)
             ->where('visibility', Post::VISIBILITY_PUBLIC)
@@ -466,7 +466,7 @@ final class FeedQuery
      * dall'outbox gli Announce locali avrebbero altrimenti un ordine
      * invertito rispetto al feed (piu' vecchi in alto).
      */
-    public function forProfile(Actor $profileActor, ?Actor $viewer, ?FeedCursor $cursor = null, bool $localOnly = false): FeedPage
+    public function forProfile(Actor $profileActor, ?Actor $viewer, ?FeedCursor $cursor = null, bool $localOnly = false, array $relations = Post::CARD_RELATIONS): FeedPage
     {
         $announcedPostIds = DB::table('announces')
             ->where('actor_id', $profileActor->id);
@@ -474,7 +474,7 @@ final class FeedQuery
         $announcedPostIds = $announcedPostIds->pluck('post_id');
 
         $query = Post::query()
-            ->with(Post::CARD_RELATIONS)
+            ->with($relations)
             ->when($localOnly, fn (Builder $query) => app(PublicWebVisibility::class)->constrainContent($query))
             ->excludingPrivateMessages()
             ->where('status', Post::STATUS_PUBLISHED)

@@ -65,9 +65,8 @@ final class PersonPostController extends Controller
             ? new FeedCursor(Carbon::parse($values['afterAt'])->setTimezone(config('app.timezone'))->toDateTimeString(), $values['after'])
             : null;
         $viewer = $request->user()->actor;
-        $page = $feeds->forProfile($owner, $viewer, $cursor);
-        $page->getCollection()->load(Post::GENERATOR_LABEL);
-        Post::annotateViewerState($page->getCollection(), $viewer);
+        $page = $feeds->forProfile($owner, $viewer, $cursor, relations: PostResource::RELATIONS);
+        PostResource::prepare($page->getCollection(), $viewer);
         $items = $page->getCollection()->map(fn (Post $post): array => (new PostResource($post))
             ->withTimelineContext(useShareSort: ! $owner->isGroup())->resolve($request));
         $response = response()->json($items->values()->all());

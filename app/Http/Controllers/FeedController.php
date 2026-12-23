@@ -9,7 +9,6 @@ use App\Domain\Communities\Community;
 use App\Domain\Posts\PendingPostPublication;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
-use App\Federation\Actors\Actor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -41,7 +40,7 @@ class FeedController extends Controller
             ]);
         }
 
-        $quotedPost = $this->resolveQuotedPostForComposer($request, $user->actor);
+        $quotedPost = $this->resolveQuotedPostForComposer($request);
 
         $composerCommunities = Community::query()
             ->with('actor')
@@ -72,9 +71,9 @@ class FeedController extends Controller
 
     /**
      * Post da citare nel composer: da query ?quote= oppure da old() dopo un
-     * errore di validazione. Solo se ancora pubblicato e visibile all'autore.
+     * errore di validazione. Solo se il post e' ancora citabile.
      */
-    private function resolveQuotedPostForComposer(Request $request, Actor $viewer): ?Post
+    private function resolveQuotedPostForComposer(Request $request): ?Post
     {
         $quotedId = $request->query('quote');
 
@@ -86,11 +85,8 @@ class FeedController extends Controller
             return null;
         }
 
-        return Post::query()
-            ->with(Post::CARD_RELATIONS)
-            ->whereKey($quotedId)
-            ->where('status', Post::STATUS_PUBLISHED)
-            ->visibleTo($viewer)
-            ->first();
+        $post = Post::find($quotedId);
+
+        return $post?->isQuotable() ? $post->loadMissing(Post::CARD_RELATIONS) : null;
     }
 }

@@ -183,6 +183,7 @@ Rappresentazione di lettura comune a feed, dettaglio e ownership. postAnnounce �
 | --- | --- | --- | --- | --- |
 | `postId` | string; uuid | Sì | No | Identificativo nell'istanza; id è non null nel DB. |
 | `postUri` | string; uri | Sì | No | Identificativo canonico. Anche se uri è nullable nel DB, per i locali il Core lo calcola. |
+| `postQuotedPost` | Post | No | No | Originale ancora citabile, senza ulteriori citazioni o contesto del feed. Omesso se non disponibile. |
 | `postAuthor` | PersonReference | Sì | No | Autore, con personType person/application/feed/group nel dettaglio Person. actor_id è non null. Il riferimento compatto conserva i campi già definiti. |
 | `postName` | string; max 255 | No | No | Titolo. Campo omesso se non valorizzato; non si restituisce null. |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
@@ -223,6 +224,7 @@ di creazione dovranno essere opzionali.
 | --- | --- | --- | --- | --- |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
 | `postVisibility` | string; enum public, unlisted, followers | Sì | No | Visibilità esplicita del nuovo post. |
+| `postQuotedPostId` | string; uuid | No | No | ID locale del post da citare in JSON o multipart. Solo post pubblici o non elencati fuori dalle community private. Gli altri casi restituiscono 422. |
 | `postAttributes` | object | No | No | Legge `postLocation`, facoltativo e non nullable; ignora altri campi. |
 
 `postAttributes.postLocation` legge `locationLatitude` e
@@ -538,7 +540,7 @@ di ambiente per il supporto autenticato.
 | Community | Catalogo/dettaglio, posts/followers, follow e /me/communities (ownership, non moderazione). |
 | Event | Catalogo/dettaglio, /me/events; follow «mi interessa» separato da participation «parteciperò», followers e participants. Definire Event e Location estesa. |
 | Hashtag | Raccolta dei post sotto `/hashtags/{tag}/posts`. Follow locale disponibile. Dettaglio, seguiti, ricerca e tendenze. Catalogo escluso per dimensioni. |
-| Media e post complessi | Allegati multipart e monitoraggio/annullamento tramite PostPublication proposti in [Allegati REST](REST_POST_ATTACHMENTS.md); niente upload indipendente /media. Modifica allegati, sondaggi/citazioni e altri oggetti restano successivi. |
+| Media e post complessi | Allegati multipart e monitoraggio/annullamento tramite PostPublication proposti in [Allegati REST](REST_POST_ATTACHMENTS.md); niente upload indipendente /media. La modifica di allegati e citazioni e il supporto ai sondaggi restano successivi. |
 | Ricerca | `GET /search` supporta la ricerca di profili e hashtag. Restano da aggiungere le altre entità ricercabili. |
 | Impostazioni | Contratti ancora da discutere. |
 

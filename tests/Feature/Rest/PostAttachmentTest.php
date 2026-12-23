@@ -97,6 +97,14 @@ SH;
         return '/rest/v1/postPublication/'.$publication->id;
     }
 
+    public function test_multipart_creation_supports_a_quote_with_an_image(): void
+    {
+        $id = $this->upload()->assertCreated()->json('postId');
+        $this->upload(['postQuotedPostId' => $id, 'postAttachments' => [['filePart' => 'image']]],
+            ['image' => UploadedFile::fake()->image('photo.png')])
+            ->assertCreated()->assertJsonPath('postQuotedPost.postId', $id)->assertJsonCount(1, 'postAttachments');
+    }
+
     public function test_json_creation_retains_existing_middleware_normalization(): void
     {
         $this->postJson('/rest/v1/posts', ['postContent' => '  Lake walk  ', 'postVisibility' => ' public '])

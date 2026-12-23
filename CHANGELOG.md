@@ -19,6 +19,11 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app REST possono citare un post con `postQuotedPostId`. Le risposte
+  includono in `postQuotedPost` un solo livello di citazione, se visibile a chi legge.
+- Mastodon e gli altri server compatibili con FEP-044f possono citare
+  i post pubblici locali. OpenBook approva automaticamente le richieste
+  valide e revoca il permesso se il post viene eliminato o reso non pubblico.
 - Le foto HDR federate mantengono il JPEG Ultra HDR e segnalano l’AVIF
   a piena risoluzione tramite `schema:encoding`. In ricezione OpenBook
   preferisce questa alternativa e riconosce le rappresentazioni multiple
@@ -117,6 +122,9 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- Dal web e dalle REST si possono citare solo post pubblici o non elencati
+  fuori dalle community private. Se l’originale diventa riservato, OpenBook
+  lo nasconde e smette di inserirne il link nelle nuove risposte federate.
 - Per migliorare la compatibilità con Mastodon, le nuove foto JPEG, WebP e
   AVIF vengono pubblicate in WebP 91. Con libvips, le foto HDR riconosciute
   senza trasparenza usano AVIF HDR 90 a piena risoluzione sul web e via REST
@@ -141,6 +149,9 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- Le citazioni ricevute da Mastodon mostrano una sola scheda anche quando
+  il post originale è locale. Se OpenBook non riesce a mostrarlo, conserva
+  il link nel testo. «Recupera aggiornamenti» corregge anche le copie già importate.
 - Ora puoi condividere in chat anche i profili dei bot remoti, dei gruppi
   e dei feed. Le app ricevevano un errore 422 anche per profili disponibili.
   Le comunità locali private e gli account sospesi restano esclusi.

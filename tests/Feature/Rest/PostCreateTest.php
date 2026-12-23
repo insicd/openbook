@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Rest;
 
+use App\Application\Services\CommunityRegistrar;
 use App\Domain\Accounts\User;
 use App\Domain\Locations\GeoCity;
 use App\Domain\Notifications\Notification;
@@ -11,6 +12,7 @@ use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
@@ -37,6 +39,68 @@ class PostCreateTest extends TestCase
     private function payload(array $overrides = []): array
     {
         return array_merge(['postContent' => 'Hello **OpenBook**!', 'postVisibility' => 'public'], $overrides);
+    }
+
+    public function test_quoting_requires_a_public_or_unlisted_original_outside_private_communities_even_for_its_author(): void
+    {
+        $community = app(CommunityRegistrar::class)->register($this->author, [
+            'slug' => 'privaterestquotes', 'name' => 'Private', 'is_private' => true,
+        ]);
+        $post = Post::create(['actor_id' => $this->author->actor->id, 'body' => 'Source',
+            'visibility' => 'public', 'community_id' => $community->id, 'status' => 'published', 'published_at' => now()]);
+        $payload = $this->payload(['postQuotedPostId' => $post->id]);
+        $this->postJson('/rest/v1/posts', $payload)->assertUnprocessable()->assertJsonValidationErrors('postQuotedPostId');
+        $post->update(['community_id' => null, 'visibility' => 'followers']);
+        $this->postJson('/rest/v1/posts', $payload)->assertUnprocessable()->assertJsonValidationErrors('postQuotedPostId');
+
+        $post->update(['visibility' => 'unlisted']);
+        $quote = $this->postJson('/rest/v1/posts', $payload)->assertCreated()->assertJsonPath('postQuotedPost.postId', $post->id);
+        $post->update(['community_id' => $community->id]);
+        $this->getJson('/rest/v1/posts/'.$quote->json('postId'))->assertOk()->assertJsonMissingPath('postQuotedPost');
+    }
+
+    public function test_creation_embeds_only_the_immediate_quote_and_records_an_implicit_share(): void
+    {
+        $id = $this->postJson('/rest/v1/posts', $this->payload())->assertCreated()
+            ->assertJsonMissingPath('postQuotedPost')->json('postId');
+
+        foreach (['First quote', 'Second quote'] as $content) {
+            $quote = $this->postJson('/rest/v1/posts', $this->payload([
+                'postContent' => $content, 'postQuotedPostId' => $id,
+            ]))->assertCreated()->assertJsonPath('postQuotedPost.postId', $id)
+                ->assertJsonPath('postQuotedPost.postMyInteractions.postAnnounced', true)
+                ->assertJsonPath('postQuotedPost.postMyInteractions.postDirectAnnounced', false)
+                ->assertJsonMissingPath('postQuotedPost.postQuotedPost')->assertJsonMissingPath('postQuotedPostId');
+
+            $this->assertDatabaseHas('posts', ['id' => $quote->json('postId'), 'quoted_post_id' => $id]);
+            $id = $quote->json('postId');
+        }
+    }
+
+    public function test_invalid_or_inaccessible_quotes_do_not_publish_a_post(): void
+    {
+        $author = $this->createFullAccount('privateauthor')->actor;
+        $original = Post::create(['actor_id' => $author->id, 'body' => 'Private', 'visibility' => 'followers',
+            'status' => 'published', 'published_at' => now()]);
+        foreach ([null, 'invalid', (string) Str::uuid(), $original->id] as $id) {
+            $this->postJson('/rest/v1/posts', $this->payload(['postQuotedPostId' => $id]))
+                ->assertUnprocessable()->assertJsonValidationErrors('postQuotedPostId');
+        }
+        $this->assertDatabaseCount('posts', 1);
+    }
+
+    public function test_direct_posts_and_suspended_remote_authors_cannot_be_quoted(): void
+    {
+        $direct = Post::create(['actor_id' => $this->author->actor->id, 'body' => 'Private',
+            'visibility' => Post::VISIBILITY_DIRECT, 'status' => 'published', 'published_at' => now()]);
+        $remote = $this->createRemoteActor('suspended', overrides: ['remote_suspended' => true]);
+        $public = Post::create(['actor_id' => $remote->id, 'body' => 'Remote', 'uri' => $remote->uri.'/statuses/1',
+            'visibility' => 'public', 'status' => 'published', 'published_at' => now()]);
+        foreach ([$direct, $public] as $post) {
+            $this->postJson('/rest/v1/posts', $this->payload(['postQuotedPostId' => $post->id]))
+                ->assertUnprocessable()->assertJsonValidationErrors('postQuotedPostId');
+        }
+        $this->assertDatabaseCount('posts', 2);
     }
 
     public function test_creation_returns_the_full_post_with_server_identity_location_and_no_store(): void

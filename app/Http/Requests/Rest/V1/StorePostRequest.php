@@ -75,6 +75,11 @@ final class StorePostRequest extends FormRequest
                 'regex:/\S/u',
                 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
+            'postQuotedPostId' => ['sometimes', 'bail', 'required', 'uuid', function ($attribute, $value, $fail): void {
+                if (! Post::find($value)?->isQuotable()) {
+                    $fail('The quoted post is unavailable.');
+                }
+            }],
             'postGenerator' => ['sometimes', 'array'],
             'postGenerator.name' => ['nullable', 'string', 'max:'.PostGenerator::NAME_LIMIT],
             'postGenerator.platform' => ['nullable', 'string', 'max:'.PostGenerator::PLATFORM_LIMIT],
@@ -158,6 +163,7 @@ final class StorePostRequest extends FormRequest
         }
 
         return ['body' => $values['postContent'], 'visibility' => $values['postVisibility'],
+            'quoted_post_id' => $values['postQuotedPostId'] ?? null,
             'generator' => $values['postGenerator'] ?? null,
             'images' => $files, 'alt_texts' => $altTexts, 'location_id' => $city?->geoname_id];
     }

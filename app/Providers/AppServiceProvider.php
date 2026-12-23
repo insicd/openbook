@@ -25,6 +25,7 @@ use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
+use App\Federation\Quotes\QuoteRequestHandler;
 use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Push\BrowserPushGateway;
 use App\Infrastructure\Push\WebPushGateway;
@@ -71,6 +72,11 @@ class AppServiceProvider extends ServiceProvider
 
         Post::updated(function (Post $post): void {
             app(ConversationReadTracker::class)->invalidateOnPostChange($post);
+            if (! $post->isRemote() && $post->wasChanged(['status', 'visibility', 'community_id'])
+                && $post->getOriginal('visibility') === Post::VISIBILITY_PUBLIC) {
+                app(QuoteRequestHandler::class)->revokeIfUnavailable($post);
+            }
+
             if ($post->wasChanged('status') && $post->status === Post::STATUS_DELETED) {
                 $post->generator()->delete();
                 $post->unsetRelation('generator');

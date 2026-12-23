@@ -81,7 +81,7 @@ final class CollectionController extends Controller
         $query = $collection->postsFor($viewer)->with(PostResource::RELATIONS);
         $page = $this->pagination->members($collection, $query, $parameters['after'] ?? null, $parameters['limit']);
         if ($page !== null) {
-            Post::annotateViewerState($page->items, $viewer);
+            PostResource::prepare($page->items, $viewer);
         }
 
         return $this->pageResponse($request, $page, $parameters, fn (Post $post): array => (new PostResource($post))->resolve($request));
