@@ -22,6 +22,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use JsonException;
 
 /**
@@ -82,8 +83,9 @@ final class InboxController extends Controller
             && $this->objectId($activity) !== null;
         $id = $activity['id'] ?? null;
         if (! is_array($activity) || ! is_string($activity['type'] ?? null)
-            || (! $withoutId && (! is_string($id)
-                || strncasecmp($id, InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX, strlen(InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX)) === 0))) {
+            || (! $withoutId && (! is_string($id) || Str::startsWith(strtolower($id), [
+                InboxItem::ORIGIN_POST_UPDATE_URI_PREFIX, InboxItem::QUOTE_REQUEST_URI_PREFIX,
+            ])))) {
             return response()->json(['error' => "Attivita' non valida."], 400);
         }
 
@@ -255,6 +257,11 @@ final class InboxController extends Controller
     private function receiptUri(array $activity, string $actorUri): string
     {
         $id = $activity['id'];
+        // Keep the original ID in the signed payload. Inbox keys are limited to 255 characters.
+        if ($activity['type'] === 'QuoteRequest') {
+            return InboxItem::QUOTE_REQUEST_URI_PREFIX.hash('sha256', $actorUri."\n".$id);
+        }
+
         // A rejected feature in Mastodon has no saved item ID to append to the activity URI.
         if ($activity['type'] === 'Reject' && str_ends_with($id, '#rejects/feature_requests/')
             && ($request = $this->objectId($activity)) !== null && CollectionFeatureSerializer::isRequestUri($request)) {

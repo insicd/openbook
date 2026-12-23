@@ -10,7 +10,9 @@ use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Polls\PollResultsDeliveryGuard;
 use App\Federation\Polls\PollVoteDeliveryGuard;
+use App\Federation\Quotes\QuoteAuthorization;
 use App\Federation\Serialization\CollectionFeatureSerializer;
+use App\Federation\Serialization\QuoteSerializer;
 use App\Infrastructure\Security\Http\SafeHttpClient;
 use App\Infrastructure\Security\Http\SsrfViolationException;
 use App\Infrastructure\Security\HttpSignatureSigner;
@@ -114,6 +116,14 @@ final class DeliverActivityJob implements ShouldQueue
 
         $activity = $this->activity;
         $activityType = $activity['type'] ?? null;
+        if ($activityType === 'Accept' && str_contains($activity['id'] ?? '', QuoteSerializer::RESPONSE_PATH)) {
+            $grant = QuoteAuthorization::query()->find(basename($activity['result']));
+            if (! $grant?->isValid() || $grant->post->actor_id !== $actor->id
+                || $grant->uri() !== $activity['result'] || $grant->request_uri !== $activity['object']) {
+                return;
+            }
+        }
+
         if (($activityType === 'FeatureRequest' || (in_array($activityType, ['Add', 'Remove', 'Update'], true)
             && str_contains($activity['id'] ?? '', CollectionFeatureSerializer::CHANGE_PATH)))) {
             $activity = app(CollectionFeatureFederation::class)->prepareDelivery($activity, $actor);

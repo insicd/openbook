@@ -40,6 +40,8 @@ class InboxItem extends Model
 
     public const STATUS_IGNORED = 'ignored';
 
+    public const QUOTE_REQUEST_URI_PREFIX = 'urn:openbook:quote-request:';
+
     public const ORIGIN_POST_UPDATE_URI_PREFIX = 'urn:openbook:origin-post-update:';
 
     /**

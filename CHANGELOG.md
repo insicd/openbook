@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Mastodon e gli altri server compatibili con FEP-044f possono citare
+  i post pubblici locali. OpenBook approva automaticamente le richieste
+  valide e revoca il permesso se il post viene eliminato o reso non pubblico.
 - Le foto HDR federate mantengono il JPEG Ultra HDR e segnalano l’AVIF
   a piena risoluzione tramite `schema:encoding`. In ricezione OpenBook
   preferisce questa alternativa e riconosce le rappresentazioni multiple

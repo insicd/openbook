@@ -11,6 +11,7 @@ use App\Http\Controllers\Federation\NodeInfoController;
 use App\Http\Controllers\Federation\OutboxController;
 use App\Http\Controllers\Federation\PostRepliesController;
 use App\Http\Controllers\Federation\ProfileCollectionsController;
+use App\Http\Controllers\Federation\QuoteAuthorizationController;
 use App\Http\Controllers\Federation\RelayActorController;
 use App\Http\Controllers\Federation\WebFingerController;
 use Illuminate\Support\Facades\Route;
@@ -84,6 +85,10 @@ Route::get('/posts/{post}/replies', PostRepliesController::class)
 Route::get('/users/{username}/collections', [ProfileCollectionsController::class, 'index'])
     ->where('username', '[A-Za-z0-9_]+')
     ->name('profile-collections.index');
+
+Route::get('/quote-authorizations/{authorization}', QuoteAuthorizationController::class)
+    ->whereUuid('authorization')
+    ->name('quote-authorizations.show');
 
 Route::get('/feature-authorizations/{feature}', [ProfileCollectionsController::class, 'authorization'])
     ->whereUuid('feature')
