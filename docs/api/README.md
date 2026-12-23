@@ -97,7 +97,7 @@ GET /instance includes `instanceUploadLimits` with all sizes in bytes:
 
 ```json
 {
-  "maxAttachmentsPerPost": 10,
+  "maxAttachmentsPerPost": 4,
   "maxAttachmentBytes": 8388608,
   "maxVideoAttachmentBytes": null,
   "maxRequestBytes": 67108864

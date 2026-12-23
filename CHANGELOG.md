@@ -122,9 +122,8 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
-- Il limite predefinito per post e commenti locali sale da 4 a 10 allegati.
-  Restano validi i limiti impostati nel pannello o nel file `.env`. OpenBook
-  importa fino a 20 allegati per contenuto federato, indipendentemente dal limite locale.
+- OpenBook importa fino a 20 allegati per contenuto federato, indipendentemente
+  dal limite configurato nel pannello per le pubblicazioni locali.
 - Dal web e dalle REST si possono citare solo post pubblici o non elencati
   fuori dalle community private. Se l’originale diventa riservato, OpenBook
   lo nasconde e smette di inserirne il link nelle nuove risposte federate.
