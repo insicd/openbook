@@ -188,6 +188,11 @@ messaggi privati mantengono i propri controlli di accesso.
 
 ## Formato degli allegati
 
+OpenBook importa fino a 20 allegati supportati per ciascun post, commento,
+evento o commento a un evento ricevuto dalla federazione. Il limite del
+pannello si applica solo alle pubblicazioni locali. Ogni server destinatario
+può applicare il proprio limite.
+
 Per una foto HDR locale, OpenBook mantiene un solo allegato con `url`
 stringa e `mediaType` pari a `image/jpeg`. Se è disponibile anche l’AVIF HDR
 a piena risoluzione, lo indica in [schema:encoding](https://schema.org/encoding)

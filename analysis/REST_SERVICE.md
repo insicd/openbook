@@ -122,7 +122,7 @@ Identità Person/Application/Feed/Group disponibili, con profili locali e remoti
 | `personType` | string; enum person, application, feed, group | Sì | No | Natura dell’identità: persona, applicazione, feed o gruppo. Valori case-sensitive. group identifica l’attore della community; Community rimane una risorsa distinta. |
 | `personUsername` | string | Sì | No | Username senza dominio. |
 | `personDomain` | string | Sì | No | Dominio dell'account. |
-| `personStatus` | string; enum active, inactive | Sì | No | Stato pubblico uniforme per locali e remoti. active indica un account attivo; inactive include account bloccati, disabilitati o sospesi. Le persone cancellate non sono rappresentate: il dettaglio restituisce 404. |
+| `personStatus` | string; enum active, inactive, deleted | Sì | No | Stato condiviso con PersonReference. inactive include account bloccati, disabilitati o sospesi. deleted distingue le identità cancellate nei riferimenti conservati. Il dettaglio di un account cancellato restituisce 404. |
 | `personPublishedAt` | string; date-time | Sì | Sì | Data di iscrizione mostrata nella UI: iscrizione a OpenBook per i locali, data dichiarata dall'origine per i remoti. Null se non disponibile. |
 | `personProfile` | object | Sì | No | Gruppo dei dati di presentazione, con le fonti locali o remote appropriate. |
 | `personProfile.personName` | string | Sì | No | Nome visualizzato, con fallback allo username come nella UI. |
@@ -149,11 +149,14 @@ Identità Person/Application/Feed/Group disponibili, con profili locali e remoti
 
 ### PersonReference
 
-Forma compatta per autori, follower, seguiti e richiedenti: nessuna esportazione di profili completi nelle liste.
+Forma compatta per autori, partecipanti, follower, seguiti e richiedenti.
+Per gli account cancellati si mantengono ID e nome di cortesia localizzato,
+con username e dominio vuoti e senza avatar.
 
 | Nome campo | Tipo campo | Obbligatorio | Nullable | Descrizione |
 | --- | --- | --- | --- | --- |
 | `personId` | string; uuid | Sì | No | Identificativo della Person nell'istanza. |
+| `personStatus` | string; enum active, inactive, deleted | Sì | No | Stato della persona, come in Person. |
 | `personUsername` | string | Sì | No | Username senza dominio. |
 | `personDomain` | string | Sì | No | Dominio dell'account. |
 | `personName` | string | Sì | No | Nome visualizzato; in assenza, username. |

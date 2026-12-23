@@ -15,8 +15,17 @@ class PersonReferenceResource extends JsonResource
     {
         /** @var Actor $actor */
         $actor = $this->resource;
-        $data = [
-            'personId' => $actor->id,
+        $data = ['personId' => $actor->id, 'personStatus' => PersonResource::statusFor($actor)];
+        if ($actor->isDeleted()) {
+            // Keep the required strings for older clients without exposing the tombstone handle.
+            return $data + [
+                'personUsername' => '',
+                'personDomain' => '',
+                'personName' => __('openbook.messages.deleted_user'),
+            ];
+        }
+
+        $data += [
             'personUsername' => $actor->preferred_username,
             'personDomain' => $actor->domain,
             'personName' => $actor->displayName(),

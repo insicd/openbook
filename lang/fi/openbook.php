@@ -663,6 +663,7 @@ return [
         'compose_placeholder' => 'Kirjoita käyttäjälle :name…',
         'send' => 'Lähetä',
         'send_error' => 'Viestin lähettäminen epäonnistui. Yritä uudelleen.',
+        'deleted_user' => 'Poistettu käyttäjä',
         'cannot_send' => 'Viestien lähettäminen tälle käyttäjälle on estetty.',
         'message_action' => 'Viesti',
         'message_aria' => 'Lähetä yksityisviesti',

@@ -12,6 +12,15 @@ class PersonResource extends JsonResource
 {
     public static $wrap = null;
 
+    public static function statusFor(Actor $actor): string
+    {
+        if ($actor->isDeleted()) {
+            return 'deleted';
+        }
+
+        return $actor->isActive() && ! $actor->isRemotelySuspended() ? 'active' : 'inactive';
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -71,7 +80,7 @@ class PersonResource extends JsonResource
             'personType' => $actor->type,
             'personUsername' => $actor->preferred_username,
             'personDomain' => $actor->domain,
-            'personStatus' => $actor->isActive() && ! $suspended ? 'active' : 'inactive',
+            'personStatus' => self::statusFor($actor),
             'personPublishedAt' => ($user?->created_at ?? $actor->published_at)?->toISOString(),
             'personProfile' => $presentation,
             'personAttributes' => $attributes,

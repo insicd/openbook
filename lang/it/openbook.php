@@ -688,6 +688,7 @@ return [
         'compose_placeholder' => 'Scrivi a :name…',
         'send' => 'Invia',
         'send_error' => 'Impossibile inviare il messaggio. Riprova.',
+        'deleted_user' => 'Utente cancellato',
         'cannot_send' => 'Non puoi inviare messaggi a questa persona.',
         'message_action' => 'Messaggio',
         'message_aria' => 'Invia un messaggio privato',

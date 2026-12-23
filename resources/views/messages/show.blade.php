@@ -1,7 +1,8 @@
 @extends('layouts.app')
 
 @php
-    $displayName = $other->displayNameForText();
+    $deleted = $other->isDeleted();
+    $displayName = $deleted ? __('openbook.messages.deleted_user') : $other->displayNameForText();
     $lastMessage = $messages->last();
     $quotedPost = $quotedPost ?? null;
     $quotedActor = $quotedActor ?? null;
@@ -18,15 +19,19 @@
                 &larr; {{ __('openbook.messages.back') }}
             </a>
             <div class="ob-message-thread__peer">
-                <x-avatar :actor="$other" style="width:40px;height:40px" />
+                <x-avatar :actor="$deleted ? null : $other" style="width:40px;height:40px" />
                 <div>
-                    <strong>{!! $other->displayNameHtml() !!}</strong>
-                    <div class="ob-message-thread__handle">{{ '@'.$other->handle() }}</div>
+                    <strong>{{ $deleted ? $displayName : $other->displayNameHtml() }}</strong>
+                    @unless ($deleted)
+                        <div class="ob-message-thread__handle">{{ '@'.$other->handle() }}</div>
+                    @endunless
                 </div>
             </div>
-            <a href="{{ $other->profileUrl() }}" class="ob-btn ob-btn--ghost">
-                {{ __('openbook.messages.view_profile') }}
-            </a>
+            @unless ($deleted)
+                <a href="{{ $other->profileUrl() }}" class="ob-btn ob-btn--ghost">
+                    {{ __('openbook.messages.view_profile') }}
+                </a>
+            @endunless
         </header>
 
         <div class="ob-message-thread__messages" id="ob-message-thread"

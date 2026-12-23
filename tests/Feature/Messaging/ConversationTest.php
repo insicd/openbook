@@ -13,6 +13,7 @@ use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Exceptions\EmailVerificationRequired;
 use App\Federation\Actors\Actor;
+use App\Federation\Actors\RemoteActorDeletionService;
 use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -165,6 +166,25 @@ class ConversationTest extends TestCase
             'notifiable_id' => $fourth->id,
             'read_at' => null,
         ]);
+    }
+
+    public function test_deleted_remote_participant_is_localized_and_the_thread_stays_read_only(): void
+    {
+        Queue::fake();
+        $alice = $this->createFullAccount('alice');
+        $remote = $this->createRemoteActor('formercontact');
+        $message = app(MessageComposer::class)->send($alice->actor, $remote, 'My message');
+        $this->assertTrue(app(RemoteActorDeletionService::class)->delete($remote));
+
+        $this->actingAs($alice);
+        foreach ([route('messages.index'), route('messages.show', $message->conversation_id)] as $url) {
+            $this->get($url)->assertOk()->assertSee(__('openbook.messages.deleted_user'))->assertSee('My message')
+                ->assertDontSee('deleted-'.$remote->id)->assertDontSee('deleted.invalid')->assertDontSee('formercontact')
+                ->assertDontSee($remote->fresh()->profileUrl(), false)->assertDontSee('id="ob-message-submit"', false);
+        }
+
+        $this->post(route('messages.store', $message->conversation_id), ['body' => 'Blocked'])->assertSessionHasErrors('body');
+        $this->assertDatabaseCount('posts', 1);
     }
 
     public function test_a_local_user_can_message_a_remote_actor(): void

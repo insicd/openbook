@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class RemoteAttachmentIngester
 {
+    private const MAX_REMOTE_ATTACHMENTS = 20;
+
     /**
      * @param  array<string, mixed>  $document
      */
@@ -36,7 +38,7 @@ final class RemoteAttachmentIngester
                 ? RemotePostObject::imageAttachments($document)
                 : RemotePostObject::mediaAttachments($document, $content instanceof Post && $content->remote_video !== null),
             0,
-            max(0, (int) config('openbook.media.max_attachments_per_post')),
+            self::MAX_REMOTE_ATTACHMENTS,
         );
 
         DB::transaction(function () use ($content, $author, $descriptors): void {
