@@ -324,8 +324,10 @@ POST /posts accepts NewPost with required `postContent` and `postVisibility`.
 
 To quote a post, set `postQuotedPostId` to the original's `postId` on this
 instance, even for a remote author. JSON and multipart requests both accept it.
-Invalid IDs, unavailable posts and direct messages return 422.
-Responses include `postQuotedPost` only when the reader can see the original.
+Only public and unlisted posts outside private communities can be quoted.
+Invalid IDs, restricted posts and unavailable originals return 422, even
+for the original author. Responses omit `postQuotedPost` if the original
+becomes restricted or unavailable.
 It contains one level of detail. Use its `postId` to fetch any further quote.
 
 Send `application/json` for posts without attachments. `postAttachments` is ignored

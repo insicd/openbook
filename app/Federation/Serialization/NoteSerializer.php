@@ -29,7 +29,7 @@ final class NoteSerializer
     public const PUBLIC_STREAM = 'https://www.w3.org/ns/activitystreams#Public';
 
     private const BASE_RELATIONS = [
-        'actor.endpoints', 'media.variants', 'hashtags', 'mentions.actor', 'quotedPost',
+        'actor.endpoints', 'media.variants', 'hashtags', 'mentions.actor', 'quotedPost.actor', 'quotedPost.community',
         'community.actor', 'location', 'poll.options',
     ];
 
@@ -59,7 +59,8 @@ final class NoteSerializer
             $post->setRelation('actor', $actor);
         }
 
-        $quoteUri = $post->quotedPost === null ? null : self::postUri($post->quotedPost);
+        $quoted = $post->quotedPost;
+        $quoteUri = $quoted && ($post->isDirectMessage() || $quoted->isQuotable()) ? self::postUri($quoted) : null;
         $share = $post->isDirectMessage() ? self::messageShare($post, $quoteUri) : null;
         $label = $share?->label ?? $quoteUri;
         if ($label !== null) {

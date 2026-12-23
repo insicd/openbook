@@ -183,7 +183,7 @@ Rappresentazione di lettura comune a feed, dettaglio e ownership. postAnnounce �
 | --- | --- | --- | --- | --- |
 | `postId` | string; uuid | Sì | No | Identificativo nell'istanza; id è non null nel DB. |
 | `postUri` | string; uri | Sì | No | Identificativo canonico. Anche se uri è nullable nel DB, per i locali il Core lo calcola. |
-| `postQuotedPost` | Post | No | No | Originale visibile a chi legge, senza ulteriori citazioni o contesto del feed. Omesso se non disponibile. |
+| `postQuotedPost` | Post | No | No | Originale ancora citabile, senza ulteriori citazioni o contesto del feed. Omesso se non disponibile. |
 | `postAuthor` | PersonReference | Sì | No | Autore, con personType person/application/feed/group nel dettaglio Person. actor_id è non null. Il riferimento compatto conserva i campi già definiti. |
 | `postName` | string; max 255 | No | No | Titolo. Campo omesso se non valorizzato; non si restituisce null. |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
@@ -224,7 +224,7 @@ di creazione dovranno essere opzionali.
 | --- | --- | --- | --- | --- |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
 | `postVisibility` | string; enum public, unlisted, followers | Sì | No | Visibilità esplicita del nuovo post. |
-| `postQuotedPostId` | string; uuid | No | No | ID locale del post da citare in JSON o multipart. Se il post non è disponibile o è un messaggio diretto, la richiesta restituisce 422. |
+| `postQuotedPostId` | string; uuid | No | No | ID locale del post da citare in JSON o multipart. Solo post pubblici o non elencati fuori dalle community private. Gli altri casi restituiscono 422. |
 | `postAttributes` | object | No | No | Legge `postLocation`, facoltativo e non nullable; ignora altri campi. |
 
 `postAttributes.postLocation` legge `locationLatitude` e

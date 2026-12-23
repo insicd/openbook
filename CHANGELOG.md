@@ -122,6 +122,9 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- Dal web e dalle REST si possono citare solo post pubblici o non elencati
+  fuori dalle community private. Se l’originale diventa riservato, OpenBook
+  lo nasconde e smette di inserirne il link nelle nuove risposte federate.
 - Per migliorare la compatibilità con Mastodon, le nuove foto JPEG, WebP e
   AVIF vengono pubblicate in WebP 91. Con libvips, le foto HDR riconosciute
   senza trasparenza usano AVIF HDR 90 a piena risoluzione sul web e via REST

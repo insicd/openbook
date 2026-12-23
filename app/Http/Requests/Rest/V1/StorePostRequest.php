@@ -76,7 +76,7 @@ final class StorePostRequest extends FormRequest
                 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
             'postQuotedPostId' => ['sometimes', 'bail', 'required', 'uuid', function ($attribute, $value, $fail): void {
-                if (! Post::query()->whereKey($value)->quotableBy($this->user()->actor)->exists()) {
+                if (! Post::find($value)?->isQuotable()) {
                     $fail('The quoted post is unavailable.');
                 }
             }],

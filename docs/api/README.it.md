@@ -337,9 +337,11 @@ POST /posts accetta NewPost con `postContent` e `postVisibility` obbligatori.
 
 Per citare un post, impostare `postQuotedPostId` al `postId` dell’originale
 su questa istanza, anche per autori remoti. Il campo è facoltativo sia in JSON
-sia in multipart. ID non validi, post non disponibili e messaggi diretti
-restituiscono 422. La risposta include `postQuotedPost` solo se chi legge può
-vedere l’originale. Per seguire eventuali altre citazioni, richiedere il
+sia in multipart. Si possono citare solo post pubblici o non elencati al di
+fuori delle community private. ID non validi e originali riservati o non
+disponibili restituiscono 422 anche per l’autore. Se l’originale diventa
+riservato o non disponibile, la risposta omette `postQuotedPost`.
+Per seguire eventuali altre citazioni, richiedere il
 dettaglio tramite il `postId` dell’originale.
 
 Inviare `application/json` per post senza allegati. `postAttachments` viene

@@ -222,8 +222,9 @@ final class PostController extends Controller
             $cursor = FeedCursor::fromPost($anchor, false);
         }
         $limit = (int) ($values['limit'] ?? 20);
-        $page = $timeline ? $feeds->forActor($viewer, $cursor, $limit) : $feeds->world($cursor, $limit);
-        $page->getCollection()->load(Post::GENERATOR_LABEL);
+        $page = $timeline
+            ? $feeds->forActor($viewer, $cursor, $limit, PostResource::RELATIONS)
+            : $feeds->world($cursor, $limit, PostResource::RELATIONS);
         PostResource::prepare($page->getCollection(), $viewer);
         $items = $page->getCollection()->map(function (Post $post) use ($request, $timeline): array {
             $resource = new PostResource($post);

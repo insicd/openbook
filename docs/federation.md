@@ -164,8 +164,15 @@ authorization covers one quote and can be verified at
 non-public, OpenBook withdraws the authorization and sends a `Delete` to
 the requesting server.
 
-Posts cached on other servers may require a refresh. The OpenBook composer
-keeps its existing behavior when a local user quotes another post.
+Posts cached on other servers may require a refresh.
+
+## Quoting from OpenBook
+
+Web and REST users can quote public and unlisted posts outside private
+communities. If the original becomes restricted or unavailable, OpenBook
+hides the embedded post and omits its generated link and `quoteUrl` when
+serializing the quote again. Previously delivered copies may still contain
+the link. Private message shares keep their own access checks.
 
 ## Attachment formats
 

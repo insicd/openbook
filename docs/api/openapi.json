@@ -12363,7 +12363,7 @@
           },
           "postQuotedPost": {
             "$ref": "#/components/schemas/Post",
-            "description": "Original post visible to the current user, without nested quotes or feed context. Omitted when absent or unavailable.",
+            "description": "Public or unlisted original post outside private communities, without nested quotes or feed context. Omitted when absent, restricted or unavailable, even if the current user can view the original separately.",
             "not": {
               "required": [
                 "postQuotedPost"
@@ -12569,7 +12569,7 @@
           "postQuotedPostId": {
             "type": "string",
             "format": "uuid",
-            "description": "Use the postId returned by this instance to quote a visible published post in JSON or multipart requests. Direct messages and unavailable posts cannot be quoted. An invalid or unavailable target returns 422. Quoting does not grant readers access to the original."
+            "description": "Use the postId returned by this instance to quote a public or unlisted post outside private communities in JSON or multipart requests. Invalid, restricted or unavailable targets return 422, including restricted posts by the current user."
           },
           "postGenerator": {
             "$ref": "#/components/schemas/PostGenerator"

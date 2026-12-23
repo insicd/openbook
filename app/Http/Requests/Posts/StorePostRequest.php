@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Posts;
 
+use App\Application\Services\RemoteInteractionGuard;
 use App\Domain\Polls\LocalPollDefinition;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostLanguage;
@@ -51,7 +52,7 @@ class StorePostRequest extends FormRequest
             'images.*' => AttachmentRules::file(),
             'alt_texts' => ['nullable', 'array'],
             'alt_texts.*' => ['nullable', 'string', 'max:1000'],
-            'quoted_post_id' => ['nullable', 'uuid', 'exists:posts,id'],
+            'quoted_post_id' => ['nullable', 'uuid'],
             'community_id' => ['nullable', 'uuid', 'exists:communities,id'],
             'addressed_group_actor_id' => ['nullable', 'uuid', 'exists:actors,id'],
             'location_id' => ['nullable', 'required_with:location_label', 'integer', 'exists:geo_cities,geoname_id'],
@@ -74,18 +75,13 @@ class StorePostRequest extends FormRequest
 
             $quotedId = $this->input('quoted_post_id');
 
-            if (! is_string($quotedId) || $quotedId === '') {
+            if (blank($quotedId) || $validator->errors()->has('quoted_post_id')) {
                 return;
             }
 
-            $viewer = $this->user()?->actor;
-            $visible = $viewer !== null && Post::query()
-                ->whereKey($quotedId)
-                ->where('status', Post::STATUS_PUBLISHED)
-                ->visibleTo($viewer)
-                ->exists();
-
-            if (! $visible) {
+            $quoted = Post::find($quotedId);
+            RemoteInteractionGuard::assertAllowed($this->user()->actor, $quoted?->actor);
+            if (! $quoted?->isQuotable()) {
                 $validator->errors()->add('quoted_post_id', __('openbook.composer.quote_unavailable'));
             }
         });

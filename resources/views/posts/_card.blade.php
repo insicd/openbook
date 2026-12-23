@@ -236,10 +236,12 @@
                                     </button>
                                 </form>
                                 @can('createContent')
-                                    <a href="{{ route('posts.quote', $post) }}" class="ob-post__menu-item" role="menuitem">
-                                        <x-icon name="quote" />
-                                        {{ __('openbook.actions.announce_quote') }}
-                                    </a>
+                                    @if ($post->isQuotable())
+                                        <a href="{{ route('posts.quote', $post) }}" class="ob-post__menu-item" role="menuitem">
+                                            <x-icon name="quote" />
+                                            {{ __('openbook.actions.announce_quote') }}
+                                        </a>
+                                    @endif
                                     @unless ($post->isDirectMessage())
                                         <a href="{{ route('posts.share_to_user', $post) }}" class="ob-post__menu-item" role="menuitem">
                                             <x-icon name="message" />

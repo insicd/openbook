@@ -24,9 +24,8 @@ class PostResource extends JsonResource
         $posts = collect($posts);
         $ids = $posts->pluck('quoted_post_id')->filter()->unique();
         if ($ids->isNotEmpty()) {
-            // Web cards can have an unfiltered quotedPost. Only embed the viewer's selection.
-            $quotes = Post::query()->whereKey($ids->all())->quotableBy($viewer)
-                ->with(self::RELATIONS)->get()->keyBy('id');
+            $quotes = Post::query()->whereKey($ids->all())->with(['actor', 'community'])->get()
+                ->filter->isQuotable()->loadMissing(self::RELATIONS)->keyBy('id');
             foreach ($posts as $post) {
                 $post->setRelation('visibleQuotedPost', $quotes->get($post->quoted_post_id));
             }

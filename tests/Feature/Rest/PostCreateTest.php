@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Rest;
 
+use App\Application\Services\CommunityRegistrar;
 use App\Domain\Accounts\User;
 use App\Domain\Locations\GeoCity;
 use App\Domain\Notifications\Notification;
@@ -38,6 +39,24 @@ class PostCreateTest extends TestCase
     private function payload(array $overrides = []): array
     {
         return array_merge(['postContent' => 'Hello **OpenBook**!', 'postVisibility' => 'public'], $overrides);
+    }
+
+    public function test_quoting_requires_a_public_or_unlisted_original_outside_private_communities_even_for_its_author(): void
+    {
+        $community = app(CommunityRegistrar::class)->register($this->author, [
+            'slug' => 'privaterestquotes', 'name' => 'Private', 'is_private' => true,
+        ]);
+        $post = Post::create(['actor_id' => $this->author->actor->id, 'body' => 'Source',
+            'visibility' => 'public', 'community_id' => $community->id, 'status' => 'published', 'published_at' => now()]);
+        $payload = $this->payload(['postQuotedPostId' => $post->id]);
+        $this->postJson('/rest/v1/posts', $payload)->assertUnprocessable()->assertJsonValidationErrors('postQuotedPostId');
+        $post->update(['community_id' => null, 'visibility' => 'followers']);
+        $this->postJson('/rest/v1/posts', $payload)->assertUnprocessable()->assertJsonValidationErrors('postQuotedPostId');
+
+        $post->update(['visibility' => 'unlisted']);
+        $quote = $this->postJson('/rest/v1/posts', $payload)->assertCreated()->assertJsonPath('postQuotedPost.postId', $post->id);
+        $post->update(['community_id' => $community->id]);
+        $this->getJson('/rest/v1/posts/'.$quote->json('postId'))->assertOk()->assertJsonMissingPath('postQuotedPost');
     }
 
     public function test_creation_embeds_only_the_immediate_quote_and_records_an_implicit_share(): void

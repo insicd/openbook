@@ -12,6 +12,7 @@ use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
 use App\Domain\Reactions\Announce;
 use App\Domain\SocialGraph\Follow;
+use App\Federation\Serialization\NoteSerializer;
 use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -259,6 +260,51 @@ class QuotePostTest extends TestCase
         $original->refresh();
         $this->assertSame(1, $original->announces_count);
         Queue::assertNotPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Announce');
+    }
+
+    public function test_owner_cannot_quote_followers_only_or_private_community_posts_even_via_direct_requests(): void
+    {
+        Queue::fake();
+        $owner = $this->createFullAccount('privatequotes');
+        $community = app(CommunityRegistrar::class)->register($owner, [
+            'slug' => 'privatequotesgroup', 'name' => 'Private', 'is_private' => true,
+        ]);
+        $composer = app(PostComposer::class);
+        $restricted = $composer->compose($owner->actor, ['body' => 'Followers', 'visibility' => 'followers']);
+        $group = $composer->compose($owner->actor, ['body' => 'Private group', 'community_id' => $community->id]);
+
+        $this->actingAs($owner);
+        foreach ([$restricted, $group] as $post) {
+            $this->get(route('posts.show', $post))->assertOk()->assertSee($post->body)
+                ->assertDontSee(route('posts.quote', $post), false);
+            $this->get(route('posts.quote', $post))->assertNotFound();
+            $this->get(route('feed.index', ['quote' => $post->id]))->assertOk()->assertDontSee('name="quoted_post_id"', false);
+            $this->post(route('posts.store'), ['body' => 'Quote', 'visibility' => 'public', 'quoted_post_id' => $post->id])
+                ->assertSessionHasErrors('quoted_post_id');
+        }
+        $this->assertDatabaseCount('posts', 2);
+    }
+
+    public function test_unlisted_quote_stops_embedding_the_original_when_it_becomes_restricted(): void
+    {
+        $owner = $this->createFullAccount('quotestatus');
+        $composer = app(PostComposer::class);
+        $original = $composer->compose($owner->actor, ['body' => 'Unlisted source', 'visibility' => 'unlisted']);
+        $data = ['body' => 'Quote', 'visibility' => 'public', 'quoted_post_id' => $original->id];
+        $quote = $composer->compose($owner->actor, $data);
+        $uri = NoteSerializer::postUri($original);
+        $this->assertSame($uri, NoteSerializer::forPost($quote)['quoteUrl']);
+        $this->actingAs($owner)->get(route('posts.show', $quote))->assertOk()->assertSee('Unlisted source');
+
+        $original->update(['visibility' => 'followers']);
+        $note = NoteSerializer::forPost($quote->fresh());
+        $this->assertArrayNotHasKey('quoteUrl', $note);
+        $this->assertStringNotContainsString($uri, $note['content']);
+        $this->get(route('posts.show', $quote))->assertOk()->assertDontSee('Unlisted source');
+        $this->get(route('posts.edit', $quote))->assertOk()->assertDontSee('Unlisted source');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $composer->compose($owner->actor, $data);
     }
 
     public function test_an_invisible_post_cannot_be_quoted(): void

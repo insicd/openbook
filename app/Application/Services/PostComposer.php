@@ -349,18 +349,11 @@ final class PostComposer
             return null;
         }
 
-        $quoted = Post::query()
-            ->with('actor')
-            ->whereKey($quotedPostId)
-            ->where('status', Post::STATUS_PUBLISHED)
-            ->visibleTo($author)
-            ->first();
-
-        if ($quoted === null) {
-            throw new InvalidArgumentException('Il post da citare non esiste o non e\' visibile.');
+        $quoted = Post::find($quotedPostId);
+        RemoteInteractionGuard::assertAllowed($author, $quoted?->actor);
+        if (! $quoted?->isQuotable()) {
+            throw new InvalidArgumentException(__('openbook.composer.quote_unavailable'));
         }
-
-        RemoteInteractionGuard::assertAllowed($author, $quoted->actor);
 
         return $quoted;
     }

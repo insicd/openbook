@@ -171,8 +171,15 @@ citazione. Se il post viene eliminato o reso non pubblico, OpenBook ritira
 l'autorizzazione e invia un `Delete` al server che ha richiesto la citazione.
 
 I post già in cache su altri server possono richiedere un aggiornamento.
-Il compositore di OpenBook continua a usare il flusso esistente quando
-un utente locale cita un altro post.
+
+## Citazioni da OpenBook
+
+Dal web e dalle REST si possono citare i post pubblici e non elencati
+al di fuori delle community private. Se l’originale diventa riservato o
+non disponibile, OpenBook nasconde il post incorporato e omette il link
+automatico e `quoteUrl` quando genera di nuovo la citazione per la federazione.
+Le copie già consegnate possono conservare il link. Le condivisioni nei
+messaggi privati mantengono i propri controlli di accesso.
 
 ## Formato degli allegati
 
