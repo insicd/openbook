@@ -7,6 +7,7 @@ use App\Infrastructure\Appearance\CustomCssSanitizer;
 use App\Infrastructure\Database\SystemSetting;
 use App\Infrastructure\Locations\GeoNamesCityImporter;
 use App\Infrastructure\Media\AssetStorage;
+use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Media\HomeBackgroundUploader;
 use App\Infrastructure\Media\InstanceIconUploader;
 use Illuminate\Support\Facades\Config;
@@ -41,6 +42,10 @@ final class InstanceSettings
     public const KEY_MEDIA_MAX_SIZE_KB = 'media_max_size_kb';
 
     public const KEY_MEDIA_MAX_ATTACHMENTS = 'media_max_attachments';
+
+    public const KEY_VIPS_ENABLED = 'vips_enabled';
+
+    public const KEY_VIPS_PATH = 'vips_path';
 
     public const KEY_VIDEO_ENABLED = 'video_enabled';
 
@@ -118,6 +123,7 @@ final class InstanceSettings
         $this->applyIntSetting(self::KEY_COMMENT_MAX_LENGTH, 'openbook.comments.max_length');
         $this->applyIntSetting(self::KEY_MEDIA_MAX_SIZE_KB, 'openbook.media.max_size_kb');
         $this->applyIntSetting(self::KEY_MEDIA_MAX_ATTACHMENTS, 'openbook.media.max_attachments_per_post');
+        $this->applyImageSettings();
         Config::set('openbook.video.enabled', $this->videoEnabled());
         Config::set('openbook.video.ffmpeg_path', $this->videoFfmpegPath());
         Config::set('openbook.video.ffprobe_path', $this->videoFfprobePath());
@@ -204,6 +210,26 @@ final class InstanceSettings
     public function mediaMaxAttachments(): int
     {
         return $this->intSetting(self::KEY_MEDIA_MAX_ATTACHMENTS, (int) config('openbook.media.max_attachments_per_post'));
+    }
+
+    public function applyImageSettings(): void
+    {
+        $enabled = $this->vipsEnabled();
+        Config::set('openbook.media.vips_path', $this->vipsPath());
+        if ($enabled !== config('openbook.media.vips_enabled')) {
+            Config::set('openbook.media.vips_enabled', $enabled);
+            AttachmentImageFormats::refreshUploadTypes();
+        }
+    }
+
+    public function vipsEnabled(): bool
+    {
+        return SystemSetting::getBool(self::KEY_VIPS_ENABLED, (bool) config('openbook.media.vips_enabled', false));
+    }
+
+    public function vipsPath(): string
+    {
+        return SystemSetting::get(self::KEY_VIPS_PATH) ?: (string) config('openbook.media.vips_path', 'vips');
     }
 
     public function videoEnabled(): bool
@@ -404,17 +430,18 @@ final class InstanceSettings
      */
     public function update(array $data, ?User $actor = null): void
     {
-        $booleans = [PublicWebVisibility::KEY_HASHTAGS, self::KEY_GUEST_HOME_FEED, self::KEY_REGISTRATION_OPEN, self::KEY_SHOW_HOME_STAFF, self::KEY_VIDEO_ENABLED, self::KEY_WORLD_HIDE_CONTENT_WARNINGS];
+        $booleans = [PublicWebVisibility::KEY_HASHTAGS, self::KEY_GUEST_HOME_FEED, self::KEY_REGISTRATION_OPEN, self::KEY_SHOW_HOME_STAFF, self::KEY_VIPS_ENABLED, self::KEY_VIDEO_ENABLED, self::KEY_WORLD_HIDE_CONTENT_WARNINGS];
         $integers = [self::KEY_POST_MAX_LENGTH, self::KEY_COMMENT_MAX_LENGTH, self::KEY_MEDIA_MAX_SIZE_KB,
             self::KEY_MEDIA_MAX_ATTACHMENTS, self::KEY_VIDEO_MAX_UPLOAD_MB, self::KEY_VIDEO_PASSTHROUGH_MAX_MB,
             self::KEY_VIDEO_MAX_DURATION_SECONDS, self::KEY_VIDEO_MAX_DIMENSION, self::KEY_VIDEO_MAX_FRAME_RATE, self::KEY_TRENDING_DAYS];
         $strings = [PublicWebVisibility::KEY_MODE, self::KEY_SITE_NAME, self::KEY_SITE_DESCRIPTION, self::KEY_CONTACT_EMAIL, self::KEY_CONTACT_ACCOUNT_ID,
-            self::KEY_INSTANCE_RULES, self::KEY_PRIVACY_POLICY, self::KEY_VIDEO_FFMPEG_PATH, self::KEY_VIDEO_FFPROBE_PATH,
+            self::KEY_INSTANCE_RULES, self::KEY_PRIVACY_POLICY, self::KEY_VIPS_PATH, self::KEY_VIDEO_FFMPEG_PATH, self::KEY_VIDEO_FFPROBE_PATH,
             self::KEY_INSTANCE_ICON_DIR, 'instance_icon_disk', self::KEY_HOME_BACKGROUND_DIR, 'home_background_disk'];
         $runtime = [
             self::KEY_SITE_NAME => 'app.name', self::KEY_REGISTRATION_OPEN => 'openbook.registration.open',
             self::KEY_POST_MAX_LENGTH => 'openbook.posts.max_length', self::KEY_COMMENT_MAX_LENGTH => 'openbook.comments.max_length',
             self::KEY_MEDIA_MAX_SIZE_KB => 'openbook.media.max_size_kb', self::KEY_MEDIA_MAX_ATTACHMENTS => 'openbook.media.max_attachments_per_post',
+            self::KEY_VIPS_ENABLED => 'openbook.media.vips_enabled', self::KEY_VIPS_PATH => 'openbook.media.vips_path',
             self::KEY_VIDEO_ENABLED => 'openbook.video.enabled', self::KEY_VIDEO_FFMPEG_PATH => 'openbook.video.ffmpeg_path',
             self::KEY_VIDEO_FFPROBE_PATH => 'openbook.video.ffprobe_path', self::KEY_VIDEO_MAX_UPLOAD_MB => 'openbook.video.max_upload_mb',
             self::KEY_VIDEO_PASSTHROUGH_MAX_MB => 'openbook.video.passthrough_max_mb', self::KEY_VIDEO_MAX_DURATION_SECONDS => 'openbook.video.max_duration_seconds',
@@ -434,7 +461,7 @@ final class InstanceSettings
                 $value = $this->normalizeHashtags(preg_split('/[\s,;]+/u', (string) $value) ?: []);
                 SystemSetting::put($key, json_encode($value, JSON_THROW_ON_ERROR));
             } elseif (in_array($key, $strings, true)) {
-                if (in_array($key, [self::KEY_SITE_NAME, self::KEY_SITE_DESCRIPTION, self::KEY_CONTACT_EMAIL, self::KEY_VIDEO_FFMPEG_PATH, self::KEY_VIDEO_FFPROBE_PATH], true)) {
+                if (in_array($key, [self::KEY_SITE_NAME, self::KEY_SITE_DESCRIPTION, self::KEY_CONTACT_EMAIL, self::KEY_VIPS_PATH, self::KEY_VIDEO_FFMPEG_PATH, self::KEY_VIDEO_FFPROBE_PATH], true)) {
                     $value = trim((string) $value);
                 }
                 SystemSetting::put($key, $value);
@@ -445,6 +472,9 @@ final class InstanceSettings
             if (isset($runtime[$key])) {
                 Config::set($runtime[$key], $value);
             }
+        }
+        if (isset($data[self::KEY_VIPS_ENABLED])) {
+            AttachmentImageFormats::refreshUploadTypes();
         }
         if ($actor !== null) {
             $this->auditLogger->log($actor, 'settings.update', null, [

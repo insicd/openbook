@@ -16,7 +16,7 @@ final class ActorEventsQuery
         $activeStatuses = [Event::STATUS_SCHEDULED, Event::STATUS_TENTATIVE, Event::STATUS_POSTPONED];
 
         return Event::query()
-            ->with(['actor.user.profile', 'location', 'media.thumbnail', 'attributions.user.profile'])
+            ->with(['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'])
             ->visibleTo($viewer)
             ->when($localOnly, fn (Builder $query) => app(PublicWebVisibility::class)->constrainContent($query))
             ->where(function (Builder $query) use ($actor): void {

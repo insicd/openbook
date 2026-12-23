@@ -29,7 +29,7 @@ final class MediaStorage
             return $url;
         }
 
-        return route('media.files.show', ['media' => $media->id, 'variant' => $variant === null ? null : 'thumbnail']);
+        return route('media.files.show', ['media' => $media->id, 'variant' => $variant?->type]);
     }
 
     public function publicUrl(string $path): ?string
@@ -61,6 +61,34 @@ final class MediaStorage
             $cleanup();
             throw ValidationException::withMessages(['images' => __('object_storage.upload_failed')]);
         }
+    }
+
+    public function deleteIfOrphaned(Media $media): void
+    {
+        if ($media->posts()->exists()
+            || $media->comments()->exists()
+            || $media->events()->exists()
+            || $media->eventComments()->exists()) {
+            return;
+        }
+
+        if ($media->isRemote()) {
+            $media->delete();
+
+            return;
+        }
+
+        // Retain the orphan's paths if remote deletion fails, and defer any
+        // irreversible operation until an enclosing transaction has committed.
+        $paths = $media->storedFiles();
+        DB::afterCommit(function () use ($media, $paths): void {
+            foreach ($paths as [$disk, $path]) {
+                if (! $this->cleanup($disk, [$path])) {
+                    return;
+                }
+            }
+            $media->delete();
+        });
     }
 
     /** @param list<string> $paths */

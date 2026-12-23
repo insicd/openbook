@@ -115,16 +115,9 @@ class ActorProfileController extends Controller
         return $this->renderRemoteFollowList($actor, 'following');
     }
 
-    /**
-     * Condividi un Actor remoto in un messaggio privato. Il destinatario
-     * riceve la pagina locale /attori/{id} (con pulsante Segui), non l'URI
-     * ActivityPub del server di origine.
-     */
     public function shareToUser(Actor $actor): RedirectResponse
     {
-        if ($actor->isLocal()) {
-            abort_unless($actor->user !== null, 404);
-
+        if ($actor->isLocal() && $actor->isPerson() && $actor->user !== null) {
             return redirect()->route('profiles.share_to_user', $actor->user);
         }
 

@@ -44,6 +44,18 @@ Gli avvisi sui contenuti permettono al lettore di scegliere quando mostrare
 il testo e gli allegati. Clicca un’immagine per aprirla a schermo intero;
 usa le frecce per scorrere e Esc per chiudere.
 
+OpenBook pubblica i nuovi allegati JPEG, WebP e AVIF di post, commenti e
+copertine degli eventi in WebP 91. Con libvips, i JPEG Ultra HDR e gli AVIF
+HDR compatibili senza canale alfa generano due file a piena risoluzione e
+qualità 90. Web e REST ricevono un AVIF HDR a 10 bit. ActivityPub mantiene
+il JPEG Ultra HDR come principale e segnala l’AVIF come alternativa.
+I lettori JPEG tradizionali visualizzano la versione SDR. La trasparenza
+ha priorità sull’HDR. I PNG restano senza perdita e le GIF invariate.
+Oltre 640 pixel sul lato maggiore, le miniature delle immagini statiche
+usano AVIF 80 o, in alternativa, WebP 88. Se GD non può generare WebP,
+usa JPEG 88 per JPEG e PNG negli altri casi. GD non conserva l’HDR.
+Le immagini pubblicate in precedenza restano invariate.
+
 Le icone sotto il post permettono di mettere Mi piace, commentare e condividere.
 Il menu a tre puntini contiene le azioni disponibili sul contenuto, fra cui
 modifica ed eliminazione dei propri post. La condivisione mantiene il

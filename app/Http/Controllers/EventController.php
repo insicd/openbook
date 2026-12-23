@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Gate;
 
 class EventController extends Controller
 {
-    private const CARD_RELATIONS = ['actor.user.profile', 'location', 'media.thumbnail', 'attributions.user.profile'];
+    private const CARD_RELATIONS = ['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'];
 
     public function __construct(
         private readonly LocalContentDeleter $localContentDeleter,
@@ -214,7 +214,7 @@ class EventController extends Controller
         $event->load([...self::CARD_RELATIONS, 'links', 'hashtags']);
 
         $comments = $event->comments()
-            ->with(['actor.user.profile', 'media.thumbnail', 'parent.actor.user.profile'])
+            ->with(['actor.user.profile', 'media.variants', 'parent.actor.user.profile'])
             ->get();
         $commentTree = EventCommentThread::tree($comments);
         $eventCommentsCount = $comments->where('status', EventComment::STATUS_PUBLISHED)->count();

@@ -92,8 +92,8 @@ class ProcessVideosCommand extends Command
             );
 
             try {
-                // Admin changes happen in another process. A long-lived worker
-                // must not reuse a disk resolved for a previous publication.
+                // Refresh storage and image settings for mixed posts in long-lived workers.
+                $instanceSettings->applyImageSettings();
                 Storage::forgetDisk(MediaStorage::OBJECT_DISK);
                 $post = $finalizer->finalize($publication, $claimToken);
                 $elapsed = number_format(microtime(true) - $startedAt, 2, ',', '');

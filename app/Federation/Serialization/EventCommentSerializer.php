@@ -14,7 +14,7 @@ final class EventCommentSerializer
     /** @return array<string, mixed> */
     public static function serialize(EventComment $comment): array
     {
-        $comment->loadMissing(['actor.endpoints', 'event.actor.endpoints', 'parent.actor', 'mentions.actor', 'media']);
+        $comment->loadMissing(['actor.endpoints', 'event.actor.endpoints', 'parent.actor', 'mentions.actor', 'media.variants']);
         $actor = $comment->actor;
         $event = $comment->event;
         $target = $comment->parent?->actor ?? $event->actor;
@@ -54,12 +54,7 @@ final class EventCommentSerializer
             $note['updated'] = $comment->edited_at->toAtomString();
         }
 
-        $attachments = $comment->media->map(fn ($media): array => [
-            'type' => 'Image',
-            'mediaType' => $media->mime_type,
-            'url' => $media->url(),
-            'name' => $media->alt_text ?: '',
-        ])->values()->all();
+        $attachments = MediaAttachmentSerializer::serialize($comment->media);
 
         if ($attachments !== []) {
             $note['attachment'] = $attachments;

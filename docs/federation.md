@@ -150,6 +150,22 @@ blocks access, the image may become unavailable. Content from some services
 depends on their federation behavior: for example, Threads makes posts received
 after following available when the account has enabled Fediverse sharing.
 
+## Attachment formats
+
+For a local HDR photo, OpenBook sends a single attachment with a string
+`url` and `mediaType` set to `image/jpeg`. When the full-size HDR AVIF is
+available, OpenBook advertises it through [schema:encoding](https://schema.org/encoding)
+with the `schema` prefix defined on the attachment. The thumbnail stays local.
+A receiving server may select the Ultra HDR JPEG and lose HDR if it re-encodes it.
+
+On receipt, OpenBook prefers a valid AVIF encoding of the JPEG. For arrays
+of links described by [draft FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions),
+OpenBook selects the highest resolution and prefers AVIF for equally sized
+photos, including when all dimensions are missing. The format alone does
+not guarantee HDR. OpenBook stores only the chosen URL and MIME type without
+downloading the file. Web and REST clients use it for both preview and detail.
+If the chosen URL stops working, OpenBook has no second copy to serve.
+
 ## Publishing application
 
 When available, OpenBook includes the publishing application in the
@@ -183,9 +199,10 @@ message to another conversation or make it public.
 When you share a post, profile, event or hashtag in a chat, Openbook sends
 one reference in `attachment` alongside any media. The message includes
 a readable link even when you add no text. Remote profile links point to
-the original server. Sharing a profile does not add that person to the
-conversation. The link in the text points to the hashtag page
-on the sending server.
+the original server. Profiles can include remote bots, groups and feeds.
+Sharing a profile does not add it to the conversation. A feed link can
+show a profile card on a receiving instance that already knows the feed.
+For hashtags, the link points to the tag page on the sending server.
 
 On receipt, Openbook recognises posts, profiles and events shared through
 `attachment` or [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.

@@ -28,7 +28,7 @@ final class NoteSerializer
     public const PUBLIC_STREAM = 'https://www.w3.org/ns/activitystreams#Public';
 
     private const BASE_RELATIONS = [
-        'actor.endpoints', 'media.thumbnail', 'hashtags', 'mentions.actor', 'quotedPost',
+        'actor.endpoints', 'media.variants', 'hashtags', 'mentions.actor', 'quotedPost',
         'community.actor', 'location', 'poll.options',
     ];
 
@@ -113,7 +113,7 @@ final class NoteSerializer
             );
         }
 
-        $attachments = self::attachmentsFor($post);
+        $attachments = MediaAttachmentSerializer::serialize($post->media);
         if ($share !== null) {
             $attachments[] = $share->toArray();
         }
@@ -227,7 +227,7 @@ final class NoteSerializer
      */
     public static function forComment(Comment $comment, ?CommentAudience $audience = null): array
     {
-        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media.thumbnail']);
+        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media.variants']);
 
         $actor = $comment->actor;
         $uri = self::commentUri($comment);
@@ -258,7 +258,7 @@ final class NoteSerializer
         $note['to'] = $audience->to;
         $note['cc'] = $audience->cc;
 
-        $attachments = self::attachmentsFor($comment);
+        $attachments = MediaAttachmentSerializer::serialize($comment->media);
 
         if ($attachments !== []) {
             $note['attachment'] = $attachments;
@@ -472,37 +472,6 @@ final class NoteSerializer
         }
 
         return [$to, $cc];
-    }
-
-    /**
-     * @return list<array<string, string>>
-     */
-    private static function attachmentsFor(Post|Comment $content): array
-    {
-        return $content->media->map(function ($media) {
-            $type = 'Image';
-
-            if (str_starts_with($media->mime_type, 'video/') || str_starts_with($media->mime_type, 'audio/')) {
-                $type = 'Document';
-            }
-
-            $attachment = [
-                'type' => $type,
-                'mediaType' => $media->mime_type,
-                'url' => $media->url(),
-                'name' => $media->alt_text ?: '',
-            ];
-
-            if ($media->isVideo() && $media->thumbnail !== null) {
-                $attachment['icon'] = [
-                    'type' => 'Image',
-                    'mediaType' => 'image/jpeg',
-                    'url' => $media->thumbnailUrl(),
-                ];
-            }
-
-            return $attachment;
-        })->values()->all();
     }
 
     /**

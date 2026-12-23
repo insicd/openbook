@@ -11611,6 +11611,7 @@
               },
               "personId": {
                 "type": "string",
+                "description": "ID of the shared profile. This may identify a person, remote application, group or feed. Sharing a profile does not make it a conversation participant.",
                 "format": "uuid"
               }
             }
@@ -12265,17 +12266,17 @@
           },
           "mediaUrl": {
             "type": "string",
-            "description": "The absolute URL of the media.",
+            "description": "The absolute URL of the media. Supported HDR photos may be served as full-resolution AVIF.",
             "format": "uri"
           },
           "mediaPreviewUrl": {
             "type": "string",
-            "description": "The preview URL provided by OpenBook; it may equal mediaUrl.",
+            "description": "The preview may use a different format from the full-size file. Read its Content-Type when fetching it. This URL may equal mediaUrl.",
             "format": "uri"
           },
           "mediaMimeType": {
             "type": "string",
-            "description": "The MIME type of the media."
+            "description": "The MIME type of the published file at mediaUrl. It may differ from the upload format."
           },
           "mediaWidth": {
             "type": [
@@ -13126,7 +13127,7 @@
       },
       "NewPostAttachment": {
         "type": "object",
-        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier.",
+        "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. The published format may differ from the upload. For example, an SDR AVIF photo may be served as WebP and an Ultra HDR JPEG may be served as AVIF.",
         "additionalProperties": true,
         "required": [
           "filePart"

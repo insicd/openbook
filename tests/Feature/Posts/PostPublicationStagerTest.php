@@ -138,7 +138,7 @@ class PostPublicationStagerTest extends TestCase
 
         $post = app(PendingPostFinalizer::class)->finalize($publication);
         $samePost = app(PendingPostFinalizer::class)->finalize($publication);
-        $post->load('media.thumbnail');
+        $post->load('media.variants');
 
         $this->assertSame($post->id, $samePost->id);
         $this->assertDatabaseHas('post_generators', [

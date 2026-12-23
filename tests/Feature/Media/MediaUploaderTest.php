@@ -31,6 +31,32 @@ class MediaUploaderTest extends TestCase
         Storage::disk('public')->assertExists($media->path);
     }
 
+    public function test_it_accepts_a_tiled_avif_from_apple_image_io(): void
+    {
+        if (! function_exists('imagecreatefromavif')) {
+            $this->markTestSkipped('AVIF requires GD with AVIF support.');
+        }
+
+        Storage::fake('public');
+        $author = $this->createFullAccount('appleavif');
+        $file = new UploadedFile(base_path('tests/Fixtures/Media/apple-grid.avif'), 'test.avif', test: true);
+
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $media->mime_type);
+        $this->assertSame([1536, 1152], [$media->width, $media->height]);
+        $this->assertSame([640, 480], [$media->thumbnail->width, $media->thumbnail->height]);
+    }
+
+    public function test_it_rejects_an_undecodable_avif(): void
+    {
+        $author = $this->createFullAccount('badavif');
+        $file = UploadedFile::fake()->createWithContent('bad.avif', 'invalid')->mimeType('image/avif');
+
+        $this->expectException(InvalidArgumentException::class);
+        app(MediaUploader::class)->store($file, $author->actor);
+    }
+
     public function test_it_rejects_a_file_with_a_disallowed_mime_type(): void
     {
         Storage::fake('public');
@@ -54,6 +80,68 @@ class MediaUploaderTest extends TestCase
         app(MediaUploader::class)->store($file, $author->actor);
     }
 
+    public function test_it_retries_with_gd_when_vips_disappears(): void
+    {
+        Storage::fake('public');
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => '/missing/vips']);
+        $author = $this->createFullAccount('vipsfallback');
+        $file = UploadedFile::fake()->image('photo.jpg', 800, 600);
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $media->mime_type);
+        $this->assertSame(640, $media->thumbnail->width);
+        Storage::disk('public')->assertExists([$media->path, $media->thumbnail->path]);
+    }
+
+    public function test_failed_optional_avif_keeps_the_completed_jpeg_instead_of_retrying_with_gd(): void
+    {
+        Storage::fake('public');
+        $binary = Storage::disk('public')->path('vips');
+        file_put_contents($binary.'header', "#!/bin/sh\necho uhdrload\n");
+        file_put_contents($binary, <<<'SH'
+            #!/bin/sh
+            case "$3" in
+                .jpg*) cat "$2"; printf 'completed-jpeg' ;;
+                .avif*) exit 1 ;;
+            esac
+            SH);
+        chmod($binary.'header', 0700);
+        chmod($binary, 0700);
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
+        $actor = $this->createFullAccount('vipshdrfallback')->actor;
+        $media = app(MediaUploader::class)->store(UploadedFile::fake()->image('photo.jpg', 320, 240), $actor);
+
+        $this->assertStringEndsWith('completed-jpeg', Storage::disk('public')->get($media->path));
+        $this->assertSame('image/jpeg', $media->clientMimeType());
+        $this->assertSame($media->url(), $media->clientUrl());
+        $this->assertEmpty($media->variants);
+    }
+
+    public function test_it_discards_the_vips_primary_if_the_preview_fails(): void
+    {
+        Storage::fake('public');
+        $binary = Storage::disk('public')->path('vips');
+        file_put_contents($binary, <<<'SH'
+            #!/bin/sh
+            if [ "$1" = autorot ]; then
+                cat "$2"
+                printf 'discard-this-output'
+                exit 0
+            fi
+            printf '%s' "$3" > "$0.preview"
+            exit 1
+            SH);
+        chmod($binary, 0700);
+        config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
+        $author = $this->createFullAccount('vipspreview');
+        $file = UploadedFile::fake()->image('photo.png', 800, 600);
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+
+        $this->assertSame('.avif[Q=80,keep=icc,bitdepth=10]', file_get_contents($binary.'.preview'));
+        $this->assertStringNotContainsString('discard-this-output', Storage::disk('public')->get($media->path));
+        $this->assertSame(640, $media->thumbnail->width);
+    }
+
     public function test_it_generates_a_thumbnail_for_large_images(): void
     {
         Storage::fake('public');
@@ -67,14 +155,55 @@ class MediaUploaderTest extends TestCase
         Storage::disk('public')->assertExists($media->thumbnail->path);
     }
 
+    #[DataProvider('imageFormats')]
+    public function test_primary_and_thumbnail_are_encoded_independently(string $extension): void
+    {
+        if (! function_exists('image'.$extension) || ! function_exists('imagecreatefrom'.$extension)) {
+            $this->markTestSkipped("GD cannot create a $extension fixture.");
+        }
+
+        Storage::fake('public');
+        $author = $this->createFullAccount('imageformat');
+        $source = imagecreatetruecolor(642, 320);
+        imagealphablending($source, false);
+        imagesavealpha($source, true);
+        imagefilledrectangle($source, 0, 0, 320, 319, imagecolorallocatealpha($source, 32, 63, 180, 90));
+        ob_start();
+        ('image'.$extension)($source);
+        $file = UploadedFile::fake()->createWithContent('source.'.$extension, ob_get_clean());
+        $media = app(MediaUploader::class)->store($file, $author->actor);
+        $avif = function_exists('imageavif');
+        $primary = $extension === 'png' || ! function_exists('imagewebp') ? 'png' : 'webp';
+        $preview = $avif ? 'avif' : (function_exists('imagewebp') ? 'webp' : 'png');
+        $this->assertSame('image/'.$primary, $media->mime_type);
+        $this->assertSame('source.'.$extension, $media->original_name);
+        $this->assertSame(640, $media->thumbnail->width);
+        foreach ([[$media, $primary], [$media->thumbnail, $preview]] as [$variant, $format]) {
+            $bytes = Storage::disk('public')->get($variant->path);
+            $this->assertStringEndsWith('.'.$format, $variant->path);
+            $this->assertSame('image/'.$format, getimagesizefromstring($bytes)['mime']);
+            $decoded = imagecreatefromstring($bytes);
+            $this->assertEqualsWithDelta(90, imagecolorat($decoded, 12, 12) >> 24, 2);
+            if ($format === 'png' && $extension === 'png' && $variant === $media) {
+                $this->assertSame(imagecolorat($source, 12, 12), imagecolorat($decoded, 12, 12));
+            }
+        }
+    }
+
+    public static function imageFormats(): array
+    {
+        return [['png'], ['webp'], ['avif']];
+    }
+
     #[DataProvider('jpegOrientations')]
-    public function test_it_applies_exif_orientation_to_the_stored_jpeg_and_thumbnail(int $orientation, array $corners): void
+    public function test_it_applies_jpeg_orientation_to_the_primary_and_thumbnail(int $orientation, array $corners): void
     {
         Storage::fake('public');
         $author = $this->createFullAccount('orientationauthor');
         $file = UploadedFile::fake()->createWithContent('photo.jpg', $this->orientedJpeg($orientation));
         $media = app(MediaUploader::class)->store($file, $author->actor);
 
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $media->mime_type);
         $portrait = $orientation >= 5 && $orientation <= 8;
         $dimensions = $portrait ? [[400, 800], [320, 640]] : [[800, 400], [640, 320]];
         foreach ([$media, $media->thumbnail] as $index => $variant) {

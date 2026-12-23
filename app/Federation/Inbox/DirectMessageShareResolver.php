@@ -93,14 +93,15 @@ final class DirectMessageShareResolver
             return null;
         }
 
-        $author = $target instanceof Actor ? $target : $target->actor;
+        if ($target instanceof Actor) {
+            return $target->activityPubId() === $uri && $target->hasShareableProfile() ? $target : null;
+        }
+
+        $author = $target->actor;
         if (! $author?->isActive() || $author->isRemotelySuspended() || $this->blocks->isBlockedUrl($author->uri)) {
             return null;
         }
 
-        if ($target instanceof Actor) {
-            return $target->isPerson() && $target->activityPubId() === $uri ? $target : null;
-        }
         if ($target instanceof Event) {
             return $target->uri === $uri && ! $target->isDeleted()
                 && Event::query()->whereKey($target->id)->visibleTo($recipient)->exists() ? $target : null;
@@ -132,7 +133,7 @@ final class DirectMessageShareResolver
             return null;
         }
         $type = $document['type'] ?? null;
-        if ($type === 'Person') {
+        if (in_array($type, RemoteActorResolver::ACTOR_TYPES, true)) {
             return $this->actors->resolveFetchedDocument($document, $uri);
         }
         if (RemoteEventObject::isEvent($type)) {

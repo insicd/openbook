@@ -8,6 +8,7 @@ use App\Domain\Accounts\User;
 use App\Domain\Locations\PostLocation;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
+use App\Federation\Inbox\RemoteAttachmentIngester;
 use App\Http\Resources\Rest\V1\PostResource;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,6 +79,33 @@ class PostTest extends TestCase
 
         $this->assertCount(1, $queries);
         $this->assertEqualsCanonicalizing([['name' => 'First'], ['name' => 'Second']], $response->json('*.postGenerator'));
+    }
+
+    public function test_remote_hdr_import_stores_only_the_selected_url_and_falls_back_on_update(): void
+    {
+        $post = $this->cachePost();
+        $jpeg = 'https://remote.example/photo.jpg';
+        $avif = 'https://remote.example/photo_hdr.avif';
+        $attachment = [
+            'type' => 'Image', 'name' => 'Sunset', 'url' => $jpeg, 'mediaType' => 'image/jpeg',
+            'preview' => ['type' => 'Image', 'url' => 'https://remote.example/thumb.jpg'],
+            'schema:encoding' => ['type' => 'schema:ImageObject', 'schema:encodingFormat' => 'image/avif', 'schema:contentUrl' => $avif],
+        ];
+        $ingester = app(RemoteAttachmentIngester::class);
+        $ingester->sync($post, $post->actor, ['attachment' => [$attachment]]);
+        $this->assertSame($avif, $post->media()->sole()->remote_url);
+        $this->getJson('/rest/v1/posts')->assertOk()->assertJsonCount(1, '0.postAttachments')
+            ->assertJsonPath('0.postAttachments.0.mediaUrl', $avif)
+            ->assertJsonPath('0.postAttachments.0.mediaPreviewUrl', $avif)
+            ->assertJsonPath('0.postAttachments.0.mediaMimeType', 'image/avif')
+            ->assertJsonPath('0.postAttachments.0.mediaAltText', 'Sunset');
+
+        unset($attachment['schema:encoding']);
+        $ingester->sync($post, $post->actor, ['attachment' => [$attachment]]);
+        $this->assertSame($jpeg, $post->media()->sole()->remote_url);
+        $this->assertDatabaseCount('media', 1);
+        $this->assertDatabaseCount('media_variants', 0);
+        Http::assertNothingSent();
     }
 
     public function test_optional_fields_warning_location_and_ordered_attachments_are_presented_without_internal_fields(): void

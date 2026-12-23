@@ -9,6 +9,7 @@ di Database.
 | Pagina | Sezioni |
 | --- | --- |
 | Questa istanza | Generali; Registrazioni e policy; Contenuti; Visibilità pubblica |
+| Immagini | Attivazione e percorso di libvips |
 | Video | Abilitazione, strumenti FFmpeg/ffprobe e limiti video |
 | Moderazione | Contenuti; Domini bloccati |
 | Code e processi | In attesa; Falliti; Inbox federazione |
@@ -156,10 +157,28 @@ Tutte le impostazioni specifiche di Openbook sono centralizzate in
 | `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Limiti di dimensione e profondita' JSON applicati alle attivita' in ingresso, prima ancora della verifica crittografica. |
 | `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Numero massimo di tentativi per la consegna di una singola attivita' in uscita, prima che finisca in `failed_jobs`. Gli intervalli di backoff tra un tentativo e l'altro (1, 5, 15, 60, 360, 1440 minuti) sono fissi. |
 
-L’estensione PHP `gd` è consigliata per generare miniature e rimuovere i
-metadati dalle immagini compatibili. Negli allegati JPEG, OpenBook applica
-l’orientamento EXIF alla foto e alla miniatura prima di rimuovere i metadati.
-Senza GD il caricamento resta disponibile e salta queste elaborazioni.
+### Elaborazione delle immagini
+
+GD è il motore predefinito. In **Admin → Immagini** puoi attivare libvips
+per gli allegati di post e commenti e le copertine degli eventi. Installa
+`vips` e `vipsheader` anche sul worker video per i post misti. Indica `vips`
+se disponibile nel PATH di PHP o il percorso assoluto, ad esempio
+`/usr/local/bin/vips`. PHP deve poter avviare processi esterni.
+
+All’attivazione OpenBook verifica libvips 8.19.0 o successivo, i codec
+JPEG, Ultra HDR, PNG, WebP e HEIF e la scrittura e lettura AVIF a 10 bit.
+Per le nuove foto HDR compatibili senza trasparenza, prevedi spazio per
+due file a piena risoluzione (JPEG Ultra HDR e AVIF HDR), oltre all’eventuale
+miniatura. Disattivare libvips non modifica i file già pubblicati.
+Per i JPEG Ultra HDR che richiedono rotazione EXIF serve spazio nella
+directory temporanea di PHP (circa 12 byte per pixel). OpenBook rigenera
+la Gain Map dopo la rotazione e rimuove il file temporaneo a fine elaborazione.
+Se fallisce solo la codifica AVIF a piena risoluzione, anche Web e REST
+usano il JPEG Ultra HDR. Se fallisce la conversione del file principale
+o della miniatura, OpenBook registra un avviso e riprova con GD, con
+possibile perdita dell’HDR. Senza un decoder disponibile rifiuta il file.
+Con libvips disattivato e GD assente, i formati accettati vengono salvati
+senza ricodifica, rimozione dei metadati o miniature.
 
 ### Impostazioni personali
 

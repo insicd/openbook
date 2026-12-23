@@ -269,7 +269,7 @@ final class LocalSearchQuery
         $now = now();
 
         return Event::query()
-            ->with(['actor.user.profile', 'location', 'media.thumbnail', 'attributions.user.profile'])
+            ->with(['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'])
             ->visibleTo($viewer)
             ->whereIn('status', [
                 Event::STATUS_SCHEDULED,

@@ -141,6 +141,8 @@ return [
     ],
 
     'media' => [
+        'vips_enabled' => false,
+        'vips_path' => 'vips',
         'max_size_kb' => (int) env('OPENBOOK_MEDIA_MAX_SIZE_KB', 8192),
         'max_attachments_per_post' => (int) env('OPENBOOK_MEDIA_MAX_ATTACHMENTS', 4),
         'allowed_mime_types' => [

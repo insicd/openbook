@@ -89,7 +89,7 @@ final class OutboxController extends Controller
             ->get()
             ->keyBy('id');
         $events = Event::query()
-            ->with(['actor.endpoints', 'location', 'media.thumbnail', 'hashtags', 'mentions.actor'])
+            ->with(['actor.endpoints', 'location', 'media.variants', 'hashtags', 'mentions.actor'])
             ->whereIn('id', $rows->where('item_type', 'event')->pluck('id'))
             ->get()
             ->keyBy('id');

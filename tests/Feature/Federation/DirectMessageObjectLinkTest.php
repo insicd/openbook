@@ -387,6 +387,28 @@ class DirectMessageObjectLinkTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_remote_bot_and_group_profiles_are_resolved_from_attachments_and_cached_links(): void
+    {
+        $profiles = ['Service' => Actor::TYPE_APPLICATION, 'Application' => Actor::TYPE_APPLICATION, 'Group' => Actor::TYPE_GROUP];
+        $documents = [];
+        foreach (array_keys($profiles) as $type) {
+            $uri = 'https://social.example/users/'.strtolower($type);
+            $documents[$uri] = Http::response(['type' => $type, 'id' => $uri, 'preferredUsername' => strtolower($type),
+                'inbox' => $uri.'/inbox', 'publicKey' => ['id' => $uri.'#key', 'owner' => $uri,
+                    'publicKeyPem' => '-----BEGIN PUBLIC KEY-----test-----END PUBLIC KEY-----']]);
+        }
+        Http::fake($documents);
+        foreach ($profiles as $type => $expected) {
+            $uri = 'https://social.example/users/'.strtolower($type);
+            $actor = $this->receive($uri, ['tag' => [], 'attachment' => $this->link($uri)])->quotedActor;
+            $this->assertSame($expected, $actor?->type);
+            $this->assertSame($actor->id, $this->receive($uri)->quoted_actor_id);
+            $actor->update(['remote_suspended' => true]);
+            $this->assertNull($this->receive($uri)->quoted_actor_id);
+        }
+        Http::assertSentCount(count($profiles));
+    }
+
     public function test_unknown_profiles_events_and_posts_are_fetched_from_their_origin(): void
     {
         $person = 'https://social.example/users/carol';

@@ -19,6 +19,18 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le foto HDR federate mantengono il JPEG Ultra HDR e segnalano l’AVIF
+  a piena risoluzione tramite `schema:encoding`. In ricezione OpenBook
+  preferisce questa alternativa e riconosce le rappresentazioni multiple
+  dello stesso allegato secondo la bozza FEP-1311.
+- Da Admin → Immagini si può attivare libvips per conservare l’HDR dei
+  JPEG Ultra HDR e degli AVIF HDR compatibili negli allegati e nelle copertine degli eventi.
+  Se fallisce la conversione della principale o della miniatura, OpenBook
+  riprova con GD. L’immagine Docker
+  include ora GD con supporto AVIF.
+- Le istanze con libvips attivo o GD in grado di leggere AVIF accettano immagini
+  AVIF negli allegati e nelle copertine degli eventi, anche tramite le API
+  REST di creazione dei post.
 - In Admin → Applicazioni gli amministratori possono confrontare i post
   pubblici per app, piattaforma e versione dichiarate negli ultimi 7, 30 o
   90 giorni, con conteggi separati per autori locali e remoti.
@@ -105,6 +117,12 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- Per migliorare la compatibilità con Mastodon, le nuove foto JPEG, WebP e
+  AVIF vengono pubblicate in WebP 91. Con libvips, le foto HDR riconosciute
+  senza trasparenza usano AVIF HDR 90 a piena risoluzione sul web e via REST
+  e JPEG Ultra HDR 90 in ActivityPub. Le miniature
+  locali usano AVIF 80 o WebP 88 quando disponibile. I PNG restano senza
+  perdita e le GIF invariate. Nessuna modifica alle foto già pubblicate.
 - **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e
   `contentShared`, `notificationTarget` usa `conversationId` e `messageId`
   al posto di `postId`. Le condivisioni includono `notificationShare` solo
@@ -123,6 +141,9 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- Ora puoi condividere in chat anche i profili dei bot remoti, dei gruppi
+  e dei feed. Le app ricevevano un errore 422 anche per profili disponibili.
+  Le comunità locali private e gli account sospesi restano esclusi.
 - I messaggi privati federati e le loro modifiche rispettano le preferenze
   del destinatario. Con «Solo i tuoi follower» serve un follow accettato.
 - Per le chat esistenti, l’aggiornamento corregge le posizioni di lettura

@@ -12,6 +12,7 @@ use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostBodyRenderer;
 use App\Domain\SocialGraph\Follow;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -241,6 +242,38 @@ class Actor extends Model
     public function isLocal(): bool
     {
         return $this->is_local;
+    }
+
+    public function hasShareableProfile(): bool
+    {
+        if (! $this->isActive() || $this->isRemotelySuspended()) {
+            return false;
+        }
+
+        if (! $this->isLocal()) {
+            return true;
+        }
+
+        return match ($this->type) {
+            self::TYPE_PERSON => $this->user?->isActive() === true,
+            self::TYPE_GROUP => $this->community?->is_private === false,
+            self::TYPE_FEED => true,
+            default => false,
+        };
+    }
+
+    /** A shared profile is a reference, independent of who may receive a message. */
+    public function scopeShareableProfile(Builder $query): void
+    {
+        $query->where('status', self::STATUS_ACTIVE)->where('remote_suspended', false)
+            ->where(function (Builder $profiles): void {
+                $profiles->where('is_local', false)
+                    ->orWhere('type', self::TYPE_FEED)
+                    ->orWhere(fn (Builder $person) => $person->where('type', self::TYPE_PERSON)
+                        ->whereHas('user', fn (Builder $user) => $user->where('status', User::STATUS_ACTIVE)))
+                    ->orWhere(fn (Builder $group) => $group->where('type', self::TYPE_GROUP)
+                        ->whereHas('community', fn (Builder $community) => $community->where('is_private', false)));
+            });
     }
 
     public function isPerson(): bool

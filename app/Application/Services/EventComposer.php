@@ -85,7 +85,7 @@ final class EventComposer
 
             app(HashtagStats::class)->changed([], $event);
 
-            return $event->fresh(['actor', 'location', 'hashtags', 'mentions.actor', 'media.thumbnail']) ?? $event;
+            return $event->fresh(['actor', 'location', 'hashtags', 'mentions.actor', 'media.variants']) ?? $event;
         });
 
         if ($author->isLocal()) {
@@ -147,10 +147,10 @@ final class EventComposer
 
             app(HashtagStats::class)->changed($statsBefore, $event);
 
-            return $event->fresh(['actor', 'location', 'hashtags', 'mentions.actor', 'media.thumbnail']) ?? $event;
+            return $event->fresh(['actor', 'location', 'hashtags', 'mentions.actor', 'media.variants']) ?? $event;
         });
 
-        $replacedMedia->each(fn (Media $media) => $this->deleteMediaIfOrphaned($media));
+        $replacedMedia->each(fn (Media $media) => app(MediaStorage::class)->deleteIfOrphaned($media->refresh()));
         $relayActivity = match (true) {
             $previousVisibility !== Event::VISIBILITY_PUBLIC && $event->visibility === Event::VISIBILITY_PUBLIC => ActivitySerializer::create($event),
             $previousVisibility === Event::VISIBILITY_PUBLIC && $event->visibility !== Event::VISIBILITY_PUBLIC => ActivitySerializer::delete($event),
@@ -183,7 +183,7 @@ final class EventComposer
 
             return $event;
         });
-        $event = $event->fresh(['actor', 'location', 'hashtags', 'mentions.actor', 'media.thumbnail']) ?? $event;
+        $event = $event->fresh(['actor', 'location', 'hashtags', 'mentions.actor', 'media.variants']) ?? $event;
         $this->delivery->deliverContent($event, ActivitySerializer::update($event));
 
         return $event;
@@ -241,7 +241,7 @@ final class EventComposer
         });
 
         $event = $event->fresh(['actor']) ?? $event;
-        $media->each(fn (Media $item) => $this->deleteMediaIfOrphaned($item));
+        $media->each(fn (Media $item) => app(MediaStorage::class)->deleteIfOrphaned($item->refresh()));
         $this->delivery->deliverContent($event, ActivitySerializer::delete($event), $directTargets);
 
         return $event;
@@ -321,41 +321,5 @@ final class EventComposer
         if (! $author->isLocal() || $event->actor_id !== $author->id || $event->isRemote() || $event->isDeleted()) {
             throw new InvalidArgumentException('Puoi modificare solo i tuoi eventi locali.');
         }
-    }
-
-    private function deleteMediaIfOrphaned(Media $media): void
-    {
-        $media->refresh();
-
-        if ($media->posts()->exists()
-            || $media->comments()->exists()
-            || $media->events()->exists()
-            || $media->eventComments()->exists()) {
-            return;
-        }
-
-        $media->loadMissing('thumbnail');
-        $paths = [[$media->disk, $media->path]];
-
-        if ($media->thumbnail !== null) {
-            $paths[] = [$media->thumbnail->disk, $media->thumbnail->path];
-        }
-
-        if ($media->isRemote()) {
-            $media->delete();
-
-            return;
-        }
-
-        // Retain the orphan's paths if remote deletion fails, and defer any
-        // irreversible operation until an enclosing transaction has committed.
-        DB::afterCommit(function () use ($media, $paths): void {
-            foreach ($paths as [$disk, $path]) {
-                if (! app(MediaStorage::class)->cleanup($disk, [$path])) {
-                    return;
-                }
-            }
-            $media->delete();
-        });
     }
 }

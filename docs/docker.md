@@ -178,6 +178,10 @@ permanent workers; the existing periodic command also processes those queues.
 See [periodic tasks](configuration.md#cron-and-periodic-tasks) for additional
 schedules such as remote-post retention.
 
+The image includes GD with AVIF decoding and encoding. To enable libvips
+under **Admin → Images**, use a custom image with the
+[required tools](configuration.md#image-processing).
+
 For video, enable it in the administration UI first. FFmpeg and ffprobe are
 already installed; their paths can stay at the defaults. Then:
 

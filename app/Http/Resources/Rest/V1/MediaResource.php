@@ -13,9 +13,9 @@ class MediaResource extends JsonResource
     {
         return [
             'mediaId' => $this->resource->id,
-            'mediaUrl' => url($this->resource->url()),
+            'mediaUrl' => url($this->resource->clientUrl()),
             'mediaPreviewUrl' => url($this->resource->thumbnailUrl()),
-            'mediaMimeType' => $this->resource->mime_type,
+            'mediaMimeType' => $this->resource->clientMimeType(),
             'mediaWidth' => $this->resource->width,
             'mediaHeight' => $this->resource->height,
             'mediaAltText' => $this->resource->alt_text,

@@ -108,7 +108,7 @@ class EventBrowseTest extends TestCase
             return;
         }
 
-        $event = Event::query()->with(['location', 'hashtags', 'mentions', 'media.thumbnail'])->firstOrFail();
+        $event = Event::query()->with(['location', 'hashtags', 'mentions', 'media.variants'])->firstOrFail();
         $response->assertRedirect(route('events.show', $event));
         $this->assertSame($user->actor->id, $event->actor_id);
         $this->assertSame(route('events.show', $event), $event->uri);

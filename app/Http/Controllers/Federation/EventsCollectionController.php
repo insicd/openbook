@@ -39,7 +39,7 @@ final class EventsCollectionController extends Controller
         $perPage = (int) config('openbook.feed.per_page', 20);
         $pageNumber = max(1, (int) $page);
         $events = $query
-            ->with(['actor.endpoints', 'location', 'media.thumbnail', 'hashtags', 'mentions.actor'])
+            ->with(['actor.endpoints', 'location', 'media.variants', 'hashtags', 'mentions.actor'])
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->forPage($pageNumber, $perPage)

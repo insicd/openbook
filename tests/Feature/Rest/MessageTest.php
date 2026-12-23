@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Rest;
 
+use App\Application\Services\CommunityRegistrar;
+use App\Application\Services\InstanceRelayActor;
 use App\Application\Services\MessageComposer;
 use App\Domain\Accounts\User;
 use App\Domain\Events\Event;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
 use Tests\Concerns\UsesPassportKeys;
@@ -93,6 +96,41 @@ class MessageTest extends TestCase
             ->assertJsonPath('0.notificationActor.personId', $this->alice->actor->id)->assertDontSee('Private note');
         $this->assertDatabaseCount('hashtag_follows', 0);
         $this->assertDatabaseCount('post_hashtags', 0);
+    }
+
+    public static function sharedProfileTypes(): array
+    {
+        return [[Actor::TYPE_APPLICATION], [Actor::TYPE_GROUP], [Actor::TYPE_FEED]];
+    }
+
+    #[DataProvider('sharedProfileTypes')]
+    public function test_remote_profiles_can_be_shared_until_suspended(string $type): void
+    {
+        $actor = $this->createRemoteActor($type, 'social.example', ['type' => $type]);
+        $share = ['shareType' => 'person', 'personId' => $actor->id];
+        $response = $this->postJson($this->url, ['messageShare' => $share])->assertCreated()
+            ->assertJsonPath('messageShare', $share);
+        $url = '/rest/v1/conversations/'.$response->json('messageConversationId').'/messages';
+
+        Passport::actingAs($this->bob, ['api'], 'rest');
+        $this->getJson($url)->assertOk()->assertJsonPath('0.messageShare', $share);
+        $this->getJson('/rest/v1/me/notifications')->assertOk()->assertJsonPath('0.notificationShare', $share);
+        $actor->update(['remote_suspended' => true]);
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('0.messageShare');
+        $this->getJson('/rest/v1/me/notifications')->assertOk()->assertJsonMissingPath('0.notificationShare');
+        $this->postJson($url, ['messageShare' => $share])->assertUnprocessable();
+    }
+
+    public function test_local_community_must_be_public_and_the_instance_relay_is_not_a_profile(): void
+    {
+        $club = app(CommunityRegistrar::class)->register($this->alice, ['slug' => 'public-club', 'name' => 'Club']);
+        $share = ['shareType' => 'person', 'personId' => $club->actor->id];
+        $this->postJson($this->url, ['messageShare' => $share])->assertCreated()->assertJsonPath('messageShare', $share);
+        $club->update(['is_private' => true]);
+        $this->getJson('/rest/v1/me/conversations')->assertOk()->assertJsonMissingPath('0.conversationLastMessage.messageShare');
+        $this->postJson($this->url, ['messageShare' => $share])->assertUnprocessable();
+        $share['personId'] = app(InstanceRelayActor::class)->getOrCreate()->id;
+        $this->postJson($this->url, ['messageShare' => $share])->assertUnprocessable();
     }
 
     public function test_invalid_inputs_never_send_text_or_create_a_chat_or_tag(): void

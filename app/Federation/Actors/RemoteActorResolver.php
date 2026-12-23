@@ -27,6 +27,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class RemoteActorResolver
 {
+    public const ACTOR_TYPES = ['Person', 'Group', 'Service', 'Application', 'Organization'];
+
     private bool $resolvingMovedTo = false;
 
     private const MYSQL_TIMESTAMP_MIN_UNIX = 1;
@@ -889,7 +891,7 @@ final class RemoteActorResolver
             return false;
         }
 
-        if (! in_array($document['type'], ['Person', 'Group', 'Service', 'Application', 'Organization'], true)) {
+        if (! in_array($document['type'], self::ACTOR_TYPES, true)) {
             return false;
         }
 

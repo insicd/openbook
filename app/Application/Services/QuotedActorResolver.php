@@ -5,7 +5,7 @@ namespace App\Application\Services;
 use App\Federation\Actors\Actor;
 
 /**
- * Profilo da condividere in un messaggio privato: Person attivo (locale o
+ * Profilo da condividere in un messaggio privato: Actor attivo (locale o
  * remoto in cache). La scheda web usa la pagina locale, la federazione
  * identifica il profilo tramite il suo URI ActivityPub.
  */
@@ -17,15 +17,6 @@ final class QuotedActorResolver
             return null;
         }
 
-        $actor = Actor::query()
-            ->with(['user.profile'])
-            ->whereKey($quotedActorId)
-            ->first();
-
-        if ($actor === null || ! $actor->isPerson() || ! $actor->isActive() || $actor->isRemotelySuspended()) {
-            return null;
-        }
-
-        return $actor;
+        return Actor::query()->shareableProfile()->with('user.profile')->find($quotedActorId);
     }
 }

@@ -36,9 +36,10 @@ class AdminAccessTest extends TestCase
         $this->actingAs($mod)->get(route('admin.users.index'))->assertOk();
         $this->actingAs($mod)->get(route('admin.settings.edit'))->assertForbidden();
         $this->actingAs($mod)->get(route('admin.appearance.edit'))->assertForbidden();
-        foreach (['admin.video.edit', 'admin.moderation.edit'] as $route) {
+        foreach (['admin.images.edit', 'admin.video.edit', 'admin.moderation.edit'] as $route) {
             $this->get(route($route))->assertForbidden();
         }
+        $this->put(route('admin.images.update'), [])->assertForbidden();
         $this->put(route('admin.video.update'), [])->assertForbidden();
         $this->put(route('admin.moderation.update'), [])->assertForbidden();
     }
@@ -55,7 +56,7 @@ class AdminAccessTest extends TestCase
         $this->assertSame(1, $xpath->query('//div[@class="ob-admin-shell"]/aside[@class="ob-admin-nav"]')->length);
         $this->assertSame(1, $xpath->query('//div[@class="ob-admin-shell"]/main[@id="ob-admin-content"]')->length);
         $this->assertSame(3, $xpath->query('//aside//hr')->length);
-        $expected = ['admin.dashboard', 'admin.generators.index', 'admin.settings.edit', 'admin.appearance.edit', 'admin.users.index', 'admin.moderation.edit', 'admin.reports.index', 'admin.video.edit', 'admin.object_storage.edit', 'admin.database.index', 'admin.queue.index', 'admin.audit.index', 'admin.updates.show', 'admin.relays.index'];
+        $expected = ['admin.dashboard', 'admin.generators.index', 'admin.settings.edit', 'admin.appearance.edit', 'admin.users.index', 'admin.moderation.edit', 'admin.reports.index', 'admin.images.edit', 'admin.video.edit', 'admin.object_storage.edit', 'admin.database.index', 'admin.queue.index', 'admin.audit.index', 'admin.updates.show', 'admin.relays.index'];
         $actual = [];
         foreach ($xpath->query('//aside//a') as $link) {
             $actual[] = $link->getAttribute('href');

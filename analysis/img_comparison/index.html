@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBook · Confronto miniature</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px;max-width:1060px;background:#f6f7f4;color:#142d32;font:16px/1.5 system-ui,sans-serif}
+header,nav,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.04em;margin:4px 0}
+small{font-weight:700;letter-spacing:.12em;color:#006953}
+select,button{background:white;border:1px solid #becdc9;padding:7px 12px;border-radius:8px;font:inherit;color:inherit;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#075e52}
+p{font-size:14px;color:#425b60;margin:6px 0 16px}
+#view{position:relative;max-width:640px;margin:auto;aspect-ratio:4/3;overflow:hidden;border-radius:8px;background:#dde6e4}
+img{position:absolute;width:100%;height:100%;inset:0;image-rendering:pixelated}
+#top{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#view:focus-within{outline:3px solid #008875}
+#bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:white;box-shadow:0 0 4px #0006;pointer-events:none}
+#bar::after{content:"↔";position:absolute;top:50%;transform:translate(-47%,-50%);background:white;border-radius:50%;padding:4px 9px}
+.controls{margin:12px auto;max-width:640px}
+label{font-size:14px}select{font-weight:600}
+aside button{margin-top:12px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{text-align:right;border-bottom:1px solid #d5dfda;padding:6px 8px;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+tr.active{background:#dff0e7}
+a{color:#006953}
+@media(min-width:980px){main{display:grid;grid-template-columns: minmax(0,640px) 1fr;gap:24px}aside{padding-top:47px}}
+</style>
+<header><div><small>OPENBOOK &nbsp; / &nbsp; <span id="dimensions"></span></small><h1>Confronto miniature</h1></div>
+<nav><select id="scene" aria-label="Fotografia"><option value="portrait">Albert Einstein</option><option value="lake">Lago Königssee</option><option value="gull">Gabbiano</option></select>
+<div><button aria-pressed="true">1×</button> <button aria-pressed="false">2×</button> <button aria-pressed="false">4×</button></div></nav></header>
+<main><section>
+<div class="controls"><label>Sinistra <select id="left"></select></label><label>Destra <select id="right"></select></label></div>
+<div id="view"><img id="b" alt="Destra"><div id="top"><img id="a" alt="Sinistra"></div><div id="bar"></div><input id="split" type="range" min="0" max="100" value="50" aria-label="Posizione del divisore"></div>
+<p>Trascina il divisore o usa le frecce. Con lo zoom, fai doppio clic per centrare un dettaglio.</p>
+</section>
+<aside><p id="budget"></p><table><thead><tr><th>Formato</th><th>KiB</th><th>ms</th><th>SSIM Y</th></tr></thead><tbody></tbody></table>
+<button id="compare">Confronta i due massimi</button>
+<p>In verde le varianti selezionate. Apri un formato per vedere il file a dimensione naturale.</p>
+<p>PNG è il riferimento senza perdita. SSIM Y misura la somiglianza della luminosità con il riferimento, da confrontare sulla stessa foto. Il massimo è 1.</p>
+<p id="info"></p></aside></main>
+<script src="results.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const scene = el('scene'), left = el('left'), right = el('right');
+function limits() {
+  const {webp, avif} = benchmark.limits[scene.value];
+  return ['WEBP '+webp.quality, 'AVIF '+avif.quality];
+}
+function loadScene() {
+  const data = benchmark.results[scene.value];
+  const [webp, avif] = limits();
+  for (const select of [left,right]) {
+    const current = select.value;
+    select.replaceChildren();
+    for (const name of Object.keys(data)) select.add(new Option(name,name));
+    select.value = data[current] ? current : current.startsWith('WEBP') ? webp : avif;
+  }
+  el('budget').textContent = 'Massimi entro il peso del JPEG 88 ('+
+    data['JPG 88'].bytes.toLocaleString('it-IT')+' byte) · '+webp+' e '+avif;
+}
+loadScene();
+left.value = 'WEBP 91';
+right.value = 'AVIF 84';
+el('compare').onclick = () => {
+  [left.value, right.value] = limits();
+  draw();
+};
+let zoom = 1, x = .5, y = .5;
+function position() {
+  for (const img of document.images) {
+    img.style.transformOrigin = (x*100)+'% '+(y*100)+'%';
+    img.style.transform = 'scale('+zoom+')';
+  }
+}
+function draw() {
+  const data = benchmark.results[scene.value];
+  el('a').onload = function () {
+    el('view').style.aspectRatio = this.naturalWidth + '/' + this.naturalHeight;
+    el('view').style.maxWidth = this.naturalWidth + 'px';
+    el('dimensions').textContent = this.naturalWidth + ' × ' + this.naturalHeight;
+  };
+  el('a').src = data[left.value].file;
+  el('b').src = data[right.value].file;
+  document.querySelector('tbody').innerHTML = Object.entries(data).map(([name,d]) =>
+    '<tr class="'+([left.value,right.value].includes(name)?'active':'')+'"><td><a href="'+d.file+'">'+name+'</a></td><td>'+(d.bytes/1024).toFixed(1)+'</td><td>'+d.median_ms.toFixed(2)+'</td><td>'+d.ssim.toFixed(4)+'</td></tr>').join('');
+}
+left.onchange = right.onchange = draw;
+scene.onchange = () => { x = y = .5; position(); loadScene(); draw(); };
+el('split').oninput = e => {
+  el('bar').style.left = e.target.value+'%';
+  el('top').style.clipPath = 'inset(0 '+(100-e.target.value)+'% 0 0)';
+};
+document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b === button));
+  zoom = parseInt(button.textContent);
+  position();
+});
+el('view').ondblclick = e => {
+  if (zoom === 1) return;
+  const r = el('view').getBoundingClientRect();
+  const clamp = n => Math.max(0, Math.min(1,n));
+  x = clamp(x+((e.clientX-r.left)/r.width-.5)/(zoom-1));
+  y = clamp(y+((e.clientY-r.top)/r.height-.5)/(zoom-1));
+  position();
+};
+el('info').textContent = 'Mediana di 21 codifiche in memoria · PHP '+benchmark.php+' · GD '+benchmark.gd+' · '+benchmark.system;
+draw();
+</script>
+</html>

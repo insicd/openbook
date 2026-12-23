@@ -22,7 +22,7 @@
 @else
     <img
         src="{{ $media->displayUrl() }}"
-        data-full-src="{{ $media->url() }}"
+        data-full-src="{{ $media->clientUrl() }}"
         alt="{{ $media->alt_text ?: ($altFallback ?? '') }}"
         loading="lazy"
         data-lightbox-trigger

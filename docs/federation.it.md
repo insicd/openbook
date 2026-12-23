@@ -156,6 +156,24 @@ I contenuti di alcuni servizi dipendono dalle loro modalità di federazione:
 per esempio Threads rende disponibili i post ricevuti dopo il follow quando
 l’account ha abilitato la condivisione sul Fediverso.
 
+## Formato degli allegati
+
+Per una foto HDR locale, OpenBook mantiene un solo allegato con `url`
+stringa e `mediaType` pari a `image/jpeg`. Se è disponibile anche l’AVIF HDR
+a piena risoluzione, lo indica in [schema:encoding](https://schema.org/encoding)
+con il prefisso `schema` definito sull’allegato. La miniatura resta locale.
+Il server destinatario può scegliere il JPEG Ultra HDR e perdere l’HDR se
+lo ricodifica.
+
+In ingresso OpenBook preferisce la codifica AVIF valida del JPEG. Per gli
+array di Link della [bozza FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions)
+seleziona la risoluzione maggiore e, a parità di area, preferisce AVIF
+per le foto. Se mancano tutte le dimensioni, preferisce comunque AVIF.
+Il formato da solo non garantisce l’HDR. OpenBook salva solo l’URL e il
+tipo del file scelto, senza scaricarlo. Web e REST usano quel file sia
+in anteprima sia nel dettaglio. Se l’URL selezionato smette di funzionare,
+OpenBook non ha una seconda copia da usare.
+
 ## Applicazione di origine
 
 Quando disponibile, OpenBook include l’applicazione di origine nella proprietà
@@ -193,9 +211,10 @@ spostare un messaggio esistente in un’altra conversazione o renderlo pubblico.
 Quando condividi un post, un profilo, un evento o un hashtag in chat,
 Openbook invia un riferimento in `attachment` insieme agli eventuali media.
 Il messaggio include un link leggibile anche se non aggiungi testo.
-Il link a un profilo remoto punta al server di origine. Condividere un
-profilo non aggiunge quella persona alla conversazione. Per gli hashtag,
-il link nel testo punta alla pagina del tag sul server del mittente.
+Il link a un profilo remoto punta al server di origine. Puoi condividere
+anche bot remoti, gruppi e feed senza aggiungerli alla conversazione.
+Il link a un feed può mostrare la scheda su un’istanza che già lo conosce.
+Per gli hashtag il link punta alla pagina del tag sul server del mittente.
 
 In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
 `attachment` o [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.

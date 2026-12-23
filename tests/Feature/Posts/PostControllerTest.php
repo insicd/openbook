@@ -6,6 +6,7 @@ use App\Application\Services\FollowManager;
 use App\Application\Services\PostComposer;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostAttachment;
+use App\Federation\Serialization\NoteSerializer;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +18,33 @@ use Tests\TestCase;
 class PostControllerTest extends TestCase
 {
     use CreatesAccounts, RefreshDatabase;
+
+    public function test_web_post_accepts_a_static_avif_attachment_when_supported(): void
+    {
+        if (! function_exists('imageavif') || ! function_exists('imagecreatefromavif')) {
+            $this->markTestSkipped('AVIF requires GD support.');
+        }
+
+        Storage::fake('public');
+        $user = $this->createFullAccount('avifauthor');
+        ob_start();
+        imageavif(imagecreatetruecolor(400, 800));
+        $file = UploadedFile::fake()->createWithContent('portrait.avif', ob_get_clean());
+        $this->actingAs($user)->post(route('posts.store'), [
+            'body' => 'Portrait',
+            'visibility' => Post::VISIBILITY_PUBLIC,
+            'images' => [$file],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $post = Post::sole();
+        $media = $post->media()->sole();
+        $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $media->mime_type);
+        $this->assertSame([320, 640], [$media->thumbnail->width, $media->thumbnail->height]);
+        $attachment = NoteSerializer::forPost($post)['attachment'][0];
+        $this->assertSame($media->mime_type, $attachment['mediaType']);
+        $this->assertSame($media->url(), $attachment['url']);
+        $this->assertNotSame($media->thumbnailUrl(), $attachment['url']);
+    }
 
     #[DataProvider('emailVerificationStates')]
     public function test_an_authenticated_user_can_publish_a_post(bool $verified): void

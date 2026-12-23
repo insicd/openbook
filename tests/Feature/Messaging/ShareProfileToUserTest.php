@@ -88,7 +88,7 @@ class ShareProfileToUserTest extends TestCase
             ->assertSee('name="share"', false);
     }
 
-    public function test_groups_and_feeds_cannot_be_shared_as_a_person_profile(): void
+    public function test_remote_group_can_be_shared_as_a_profile(): void
     {
         $alice = $this->createFullAccount('alice');
         $group = $this->createRemoteActor('circolo', 'groups.example', [
@@ -96,9 +96,12 @@ class ShareProfileToUserTest extends TestCase
             'name' => 'Circolo',
         ]);
 
+        Http::fake(['*' => Http::response('', 404)]);
+        $this->actingAs($alice)->get(route('actors.show', $group))
+            ->assertOk()->assertSee(route('actors.share_to_user', $group), false);
         $this->actingAs($alice)
             ->get(route('actors.share_to_user', $group))
-            ->assertNotFound();
+            ->assertRedirect(route('messages.index', ['share' => $group->id]));
     }
 
     public function test_starting_a_chat_preserves_the_shared_profile(): void
@@ -138,7 +141,7 @@ class ShareProfileToUserTest extends TestCase
 
         $alice = $this->createFullAccount('alice');
         $bob = $this->createFullAccount('bob');
-        $remote = $this->createRemoteActor('dana', 'social.example');
+        $remote = $this->createRemoteActor('dana', 'social.example', ['type' => Actor::TYPE_APPLICATION]);
         $conversation = app(ConversationResolver::class)
             ->findOrCreate($alice->actor, $bob->actor);
 

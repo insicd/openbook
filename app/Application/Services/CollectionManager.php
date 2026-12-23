@@ -21,24 +21,6 @@ final class CollectionManager
         private readonly CollectionPagination $pagination,
     ) {}
 
-    public function canCollectActor(Actor $actor): bool
-    {
-        if (! $actor->isActive() || $actor->isRemotelySuspended()) {
-            return false;
-        }
-
-        if (! $actor->isLocal()) {
-            return true;
-        }
-
-        return match ($actor->type) {
-            Actor::TYPE_PERSON => $actor->user?->isActive() === true,
-            Actor::TYPE_GROUP => $actor->community?->is_private === false,
-            Actor::TYPE_FEED => true,
-            default => false,
-        };
-    }
-
     public function hasSavedActor(Actor $owner, Actor $actor): bool
     {
         return Collection::query()->where('actor_id', $owner->id)
@@ -72,7 +54,7 @@ final class CollectionManager
 
     private function showsActor(Collection $collection, ?Actor $viewer, Actor $actor): bool
     {
-        return $this->canCollectActor($actor)
+        return $actor->hasShareableProfile()
             && (! $actor->isLocal() || ! $actor->isPerson() || $collection->isOwnedBy($viewer)
                 || $actor->id === $collection->actor_id || CollectionFeature::allowsInclusion($actor));
     }
@@ -193,7 +175,7 @@ final class CollectionManager
     private function ensureReadableItem(Actor $viewer, Post|Actor $item): void
     {
         if ($item instanceof Actor) {
-            abort_unless($this->canCollectActor($item), 404);
+            abort_unless($item->hasShareableProfile(), 404);
 
             return;
         }

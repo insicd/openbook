@@ -15,18 +15,11 @@ use InvalidArgumentException;
  * Gestisce il caricamento di un allegato media (immagine o audio) legato a un
  * post: valida il tipo effettivo del file (mai la sola estensione), genera
  * un nome casuale e, per le immagini, rimuove i metadati EXIF sensibili e
- * produce una miniatura in modo sincrono con GD.
+ * produce una miniatura in modo sincrono con GD o libvips.
  */
 final class MediaUploader
 {
     use ManipulatesImagesWithGd, NormalizesPublicDiskPermissions;
-
-    private const IMAGE_EXTENSIONS = [
-        'image/jpeg' => 'jpg',
-        'image/png' => 'png',
-        'image/webp' => 'webp',
-        'image/gif' => 'gif',
-    ];
 
     private const AUDIO_EXTENSIONS = [
         'audio/mpeg' => 'mp3',
@@ -120,9 +113,7 @@ final class MediaUploader
 
     private function storeImage(UploadedFile $file, Actor $actor, string $mimeType, ?string $altText): Media
     {
-        $allowedMimeTypes = (array) config('openbook.media.allowed_mime_types');
-
-        if (! in_array($mimeType, $allowedMimeTypes, true) || ! isset(self::IMAGE_EXTENSIONS[$mimeType])) {
+        if (! AttachmentImageFormats::allows($mimeType)) {
             throw new InvalidArgumentException("Tipo di file non consentito: {$mimeType}.");
         }
 
@@ -132,41 +123,19 @@ final class MediaUploader
             throw new InvalidArgumentException('Il file supera la dimensione massima consentita.');
         }
 
-        $sourcePath = $file->getRealPath();
-        $dimensions = @getimagesize($sourcePath);
+        [$mimeType, $contents, $width, $height, $variants] = $this->prepareImage($file->getRealPath(), $mimeType);
 
-        if ($dimensions === false) {
-            throw new InvalidArgumentException('Il file non e un\'immagine valida.');
-        }
-
-        [$width, $height] = $dimensions;
-
-        $extension = self::IMAGE_EXTENSIONS[$mimeType];
-        $randomName = Str::uuid()->toString().'.'.$extension;
-        $directory = 'media/'.date('Y/m');
-        $path = $directory.'/'.$randomName;
-
-        $image = $mimeType !== 'image/gif' && extension_loaded('gd') ? $this->loadImage($sourcePath, $mimeType) : null;
-        if ($image !== null && $mimeType === 'image/jpeg') {
-            $image = $this->orientJpeg($image, JpegExifOrientation::read($sourcePath));
-        }
-
-        $contents = $image === null ? null : $this->encodeImage($image, $mimeType);
-        if ($contents === null) {
-            $contents = file_get_contents($sourcePath);
-            $image = null;
-        } else {
-            $width = imagesx($image);
-            $height = imagesy($image);
-        }
-
-        if ($contents === false) {
-            throw new InvalidArgumentException('Impossibile leggere il file immagine.');
-        }
         $disk = app(MediaStorage::class)->uploadDisk();
-        $thumbnailPath = preg_replace('/(\.[a-z0-9]+)$/i', '_thumb$1', $path) ?? $path.'_thumb';
+        $directory = 'media/'.date('Y/m');
+        $base = $directory.'/'.Str::uuid();
+        $path = $base.'.'.AttachmentImageFormats::EXTENSIONS[$mimeType];
+        $paths = [];
+        foreach ($variants as $type => $variant) {
+            $suffix = $type === MediaVariant::TYPE_THUMBNAIL ? 'thumb' : $type;
+            $paths[$type] = $base.'_'.$suffix.'.'.AttachmentImageFormats::EXTENSIONS[$variant['mime']];
+        }
 
-        return $this->storeFiles($disk, [$path, $thumbnailPath], function () use ($file, $actor, $disk, $directory, $path, $thumbnailPath, $contents, $mimeType, $width, $height, $altText, $image): Media {
+        return $this->storeFiles($disk, [$path, ...array_values($paths)], function () use ($file, $actor, $disk, $directory, $path, $paths, $contents, $mimeType, $width, $height, $altText, $variants): Media {
             if (! Storage::disk($disk)->put($path, $contents)) {
                 throw new \RuntimeException;
             }
@@ -186,12 +155,67 @@ final class MediaUploader
                 'height' => $height,
                 'alt_text' => $altText,
             ]);
-            if ($image !== null) {
-                $this->generateThumbnail($media, $image, $thumbnailPath);
+            foreach ($variants as $type => $variant) {
+                $variantPath = $paths[$type];
+                if (! Storage::disk($disk)->put($variantPath, $variant['contents'])) {
+                    throw new \RuntimeException;
+                }
+                if ($disk === 'public') {
+                    $this->ensurePublicFileIsReadable($variantPath);
+                }
+                $media->variants()->create([
+                    'type' => $type,
+                    'disk' => $disk,
+                    'path' => $variantPath,
+                    'width' => $variant['width'],
+                    'height' => $variant['height'],
+                ]);
             }
 
             return $media;
         });
+    }
+
+    /** @return array{string, string, int, int, array} */
+    private function prepareImage(string $sourcePath, string $mimeType): array
+    {
+        $useVips = config('openbook.media.vips_enabled');
+        if ($mimeType === 'image/gif' || (! $useVips && ! extension_loaded('gd'))) {
+            [$width, $height] = AttachmentImageFormats::dimensions($sourcePath, $mimeType);
+            $contents = file_get_contents($sourcePath);
+            if ($contents === false) {
+                throw new InvalidArgumentException('Impossibile leggere il file immagine.');
+            }
+
+            return [$mimeType, $contents, $width, $height, []];
+        }
+
+        if ($useVips) {
+            $converted = app(VipsImageProcessor::class)->convert($sourcePath, $mimeType, self::THUMBNAIL_MAX_DIMENSION);
+            if ($converted !== null) {
+                return $converted;
+            }
+        }
+
+        $image = extension_loaded('gd') ? $this->loadImage($sourcePath, $mimeType) : null;
+        if ($image === null) {
+            throw new InvalidArgumentException('Impossibile decodificare il file immagine.');
+        }
+        if ($mimeType === 'image/jpeg') {
+            $image = $this->orientJpeg($image, JpegExifOrientation::read($sourcePath));
+        } else {
+            imagesavealpha($image, true);
+        }
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $encoded = $this->encodeImage($image, $mimeType);
+        if ($encoded === null) {
+            throw new InvalidArgumentException('Impossibile codificare il file immagine.');
+        }
+
+        $thumbnail = $this->generateThumbnail($image, $mimeType);
+
+        return [$encoded[0], $encoded[1], $width, $height, $thumbnail ? [MediaVariant::TYPE_THUMBNAIL => $thumbnail] : []];
     }
 
     private function storeAudio(UploadedFile $file, Actor $actor, string $mimeType, ?string $altText): Media
@@ -294,48 +318,53 @@ final class MediaUploader
         return $image;
     }
 
-    /** Re-encoding strips EXIF, including any location metadata. */
-    private function encodeImage(GdImage $image, string $mimeType): ?string
+    /** @return array{string, string}|null Actual MIME and encoded bytes, without EXIF. */
+    private function encodeImage(GdImage $image, string $source, bool $thumbnail = false): ?array
     {
-        ob_start();
-        $this->outputImage($image, $mimeType);
+        $formats = [];
+        if ($thumbnail && AttachmentImageFormats::canWriteAvif()) {
+            $formats['image/avif'] = AttachmentImageFormats::AVIF_THUMBNAIL_QUALITY;
+        }
+        if (($thumbnail || $source !== 'image/png') && function_exists('imagewebp')) {
+            $formats['image/webp'] = $thumbnail ? 88 : AttachmentImageFormats::WEBP_QUALITY;
+        }
+        // Keep alpha when WebP is unavailable or encoding fails.
+        $formats[$source === 'image/jpeg' ? 'image/jpeg' : 'image/png'] = 88;
 
-        return ob_get_clean() ?: null;
+        foreach ($formats as $mime => $quality) {
+            ob_start();
+            try {
+                // GD can report success with an empty buffer on encoder failure.
+                if (@$this->outputImage($image, $mime, $quality) && ob_get_length() > 0) {
+                    return [$mime, ob_get_contents()];
+                }
+            } finally {
+                ob_end_clean();
+            }
+        }
+
+        return null;
     }
 
-    private function generateThumbnail(Media $media, GdImage $image, string $thumbnailPath): void
+    /** @return array{mime:string, contents:string, width:int, height:int}|null */
+    private function generateThumbnail(GdImage $image, string $source): ?array
     {
         $width = imagesx($image);
         $height = imagesy($image);
-        if ($width <= self::THUMBNAIL_MAX_DIMENSION && $height <= self::THUMBNAIL_MAX_DIMENSION) {
-            return;
+        $longest = max($width, $height);
+        if ($longest <= self::THUMBNAIL_MAX_DIMENSION) {
+            return null;
         }
 
-        $ratio = min(self::THUMBNAIL_MAX_DIMENSION / $width, self::THUMBNAIL_MAX_DIMENSION / $height);
+        $ratio = self::THUMBNAIL_MAX_DIMENSION / $longest;
         $thumbWidth = max(1, (int) round($width * $ratio));
         $thumbHeight = max(1, (int) round($height * $ratio));
-
-        $thumbnail = $this->resizeImage($image, $width, $height, $thumbWidth, $thumbHeight, $media->mime_type);
-        $contents = $this->encodeImage($thumbnail, $media->mime_type);
-
-        if ($contents === null) {
-            return;
+        $thumbnail = $this->resizeImage($image, $width, $height, $thumbWidth, $thumbHeight, $source);
+        $encoded = $this->encodeImage($thumbnail, $source, thumbnail: true);
+        if ($encoded === null) {
+            return null;
         }
 
-        if (! Storage::disk($media->disk)->put($thumbnailPath, $contents)) {
-            throw new \RuntimeException;
-        }
-        if ($media->disk === 'public') {
-            $this->ensurePublicFileIsReadable($thumbnailPath);
-        }
-
-        MediaVariant::query()->create([
-            'media_id' => $media->id,
-            'type' => MediaVariant::TYPE_THUMBNAIL,
-            'disk' => $media->disk,
-            'path' => $thumbnailPath,
-            'width' => $thumbWidth,
-            'height' => $thumbHeight,
-        ]);
+        return ['mime' => $encoded[0], 'contents' => $encoded[1], 'width' => $thumbWidth, 'height' => $thumbHeight];
     }
 }

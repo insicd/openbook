@@ -24,7 +24,7 @@ final class PostCommentController extends Controller
     use RespondsWithConditionalRest;
     use ValidatesRestInput;
 
-    private const RELATIONS = ['actor.user.profile', 'media.thumbnail'];
+    private const RELATIONS = ['actor.user.profile', 'media.variants'];
 
     public function index(Request $request, string $postId, RemoteRepliesFetcher $replies): Response
     {
