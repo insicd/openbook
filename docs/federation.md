@@ -166,6 +166,11 @@ the requesting server.
 
 Posts cached on other servers may require a refresh.
 
+When importing a quote, OpenBook displays the local or remote original once
+and removes the matching standalone `RE:` link from the text. If the original
+is unavailable or restricted, the link stays in the text. Use **Fetch updates**
+on the remote post to reprocess a previously imported quote.
+
 ## Quoting from OpenBook
 
 Web and REST users can quote public and unlisted posts outside private

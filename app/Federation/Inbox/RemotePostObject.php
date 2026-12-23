@@ -629,28 +629,18 @@ final class RemotePostObject
             return $body;
         }
 
-        $escaped = preg_quote($quoteUri, '/');
+        // Anchors with a distinct label become Markdown during HTML sanitization.
+        $uri = preg_quote($quoteUri, '~');
+        $link = '(?:'.$uri.'|\[[^\]\r\n]*\]\('.$uri.'\))';
+        $reply = '(?i:RE:)\h*';
 
+        // Mastodon prepends RE: on its own line. Other servers append a link.
         $patterns = [
-            '/(?:\r?\n)+\s*RE:\s*'.$escaped.'\s*$/iu',
-            '/(?:\r?\n)+\s*RE:\s*.{0,200}'.$escaped.'.{0,200}$/iu',
-            '/(?:\r?\n)+\s*\[[^\]]*\]\('.$escaped.'\)\s*$/u',
-            '/(?:\r?\n)+\s*'.$escaped.'\s*$/u',
-            '/^RE:\s*'.$escaped.'\s*$/iu',
-            '/^RE:\s*.{0,200}'.$escaped.'.{0,200}$/iu',
-            '/^'.$escaped.'\s*$/u',
-            '/^\[[^\]]*\]\('.$escaped.'\)\s*$/u',
+            '~\A'.$reply.$link.'\h*(?:\R|\z)~u',
+            '~(?:\A|\R)\h*(?:'.$reply.')?'.$link.'\z~u',
         ];
 
-        foreach ($patterns as $pattern) {
-            $stripped = preg_replace($pattern, '', $body);
-
-            if (is_string($stripped) && $stripped !== $body) {
-                $body = trim($stripped);
-            }
-        }
-
-        return $body;
+        return trim(preg_replace($patterns, '', $body) ?? $body);
     }
 
     private static function valueOrId(mixed $value): ?string

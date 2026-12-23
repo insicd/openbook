@@ -172,6 +172,11 @@ l'autorizzazione e invia un `Delete` al server che ha richiesto la citazione.
 
 I post già in cache su altri server possono richiedere un aggiornamento.
 
+Quando importa una citazione, OpenBook mostra una sola scheda per l’originale
+locale o remoto e rimuove la riga automatica `RE:` con il link corrispondente.
+Se l’originale è riservato o non disponibile, il link resta nel testo.
+Per rielaborare una citazione già importata, usare «Recupera aggiornamenti» sul post remoto.
+
 ## Citazioni da OpenBook
 
 Dal web e dalle REST si possono citare i post pubblici e non elencati

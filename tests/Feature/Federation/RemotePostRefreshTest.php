@@ -7,6 +7,7 @@ use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostAttachment;
 use App\Federation\Actors\Actor;
+use App\Federation\Serialization\NoteSerializer;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -113,6 +114,29 @@ class RemotePostRefreshTest extends TestCase
             'body' => 'Nuovo commento remoto.',
         ]);
         $this->assertSame(1, Comment::query()->where('post_id', $post->id)->count());
+    }
+
+    public function test_fetch_updates_repairs_an_existing_local_quote_at_the_same_revision(): void
+    {
+        $viewer = $this->createFullAccount('quoterefresh');
+        $original = app(PostComposer::class)->compose($viewer->actor, ['body' => 'Originale']);
+        $uri = NoteSerializer::postUri($original);
+        $author = $this->createRemoteActor('quoter');
+        $post = $this->createRemotePost($author);
+        $updated = now()->subHour()->startOfSecond();
+        $post->update(['body' => "RE: {$uri}\n\nCommento", 'remote_updated_at' => $updated]);
+
+        Http::fake([$post->uri => Http::response([
+            'id' => $post->uri, 'type' => 'Note', 'attributedTo' => $author->uri,
+            'content' => '<p>RE: '.$uri.'</p><p>Commento</p>', 'quote' => $uri,
+            'published' => $post->published_at->toAtomString(), 'updated' => $updated->toAtomString(),
+            'to' => [NoteSerializer::PUBLIC_STREAM],
+        ], 200, ['Content-Type' => 'application/activity+json'])]);
+
+        $this->actingAs($viewer)->post(route('posts.fetch_updates', $post))->assertRedirect();
+        $post->refresh();
+        $this->assertSame($original->id, $post->quoted_post_id);
+        $this->assertSame('Commento', $post->body);
     }
 
     public function test_fetch_updates_can_repair_attachments_at_the_same_remote_version(): void

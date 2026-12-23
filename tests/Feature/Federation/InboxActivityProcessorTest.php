@@ -6,6 +6,7 @@ use App\Application\Services\CommunityRegistrar;
 use App\Application\Services\DomainBlockManager;
 use App\Application\Services\FollowManager;
 use App\Application\Services\InstanceRelayActor;
+use App\Application\Services\PostComposer;
 use App\Domain\Comments\Comment;
 use App\Domain\Comments\CommentAttachment;
 use App\Domain\Notifications\Notification;
@@ -907,6 +908,51 @@ class InboxActivityProcessorTest extends TestCase
         $this->assertDatabaseMissing('posts', ['uri' => $noteUri]);
     }
 
+    public function test_mastodon_quotes_resolve_local_originals_and_keep_the_link_when_unavailable(): void
+    {
+        Queue::fake();
+        $reader = $this->createFullAccount('quotereader');
+        $quoter = $this->createRemoteActor('quoter', 'masto.example');
+        $follow = app(FollowManager::class)->follow($reader->actor, $quoter);
+        $follow->update(['status' => Follow::STATUS_ACCEPTED, 'accepted_at' => now()]);
+        $original = app(PostComposer::class)->compose($reader->actor, ['body' => 'Originale locale']);
+        $uri = NoteSerializer::postUri($original);
+        $this->assertNull($original->uri);
+        Http::fake(['*' => Http::response('', 404)]);
+
+        $receive = function (string $suffix, string $target) use ($quoter): Post {
+            $id = $quoter->uri.'/statuses/'.$suffix;
+            $note = [
+                'id' => $id,
+                'type' => 'Note',
+                'attributedTo' => $quoter->uri,
+                'content' => '<p class="quote-inline">RE: <a href="'.$target.'">'.$target.'</a></p><p>Commento</p>',
+                'quote' => $target,
+                'published' => now()->toAtomString(),
+                'to' => [NoteSerializer::PUBLIC_STREAM],
+            ];
+            $status = $this->process(['id' => $id.'/activity', 'type' => 'Create',
+                'actor' => $quoter->uri, 'object' => $note], $quoter);
+            $this->assertSame(InboxItem::STATUS_PROCESSED, $status);
+
+            return Post::where('uri', $id)->sole();
+        };
+
+        $quote = $receive('public', $uri);
+        $this->assertSame($original->id, $quote->quoted_post_id);
+        $this->assertSame('Commento', $quote->body);
+        $this->actingAs($reader)->get(route('posts.show', $quote))->assertOk()
+            ->assertSee('Originale locale')->assertDontSee('data-link-preview-url', false);
+
+        $original->update(['visibility' => 'followers']);
+        foreach (['followers' => $uri, 'missing' => 'https://missing.example/posts/1'] as $suffix => $target) {
+            $quote = $receive($suffix, $target);
+            $this->assertNull($quote->quoted_post_id);
+            $this->assertSame("RE: {$target}\n\nCommento", $quote->body);
+        }
+        Http::assertNotSent(fn ($request) => $request->url() === $uri);
+    }
+
     public function test_a_remote_quote_post_with_quote_url_embeds_the_cited_post(): void
     {
         Queue::fake();
@@ -939,7 +985,7 @@ class InboxActivityProcessorTest extends TestCase
                 'id' => $quoteUri,
                 'type' => 'Note',
                 'attributedTo' => $quoter->uri,
-                'content' => '<p>La mia citazione</p><p>RE: '.$quotedUri.'</p>',
+                'content' => '<p class="quote-inline">RE: <a href="'.$quotedUri.'">Originale</a></p><p>La mia citazione</p>',
                 'quoteUrl' => $quotedUri,
                 'published' => now()->toAtomString(),
                 'to' => ['https://www.w3.org/ns/activitystreams#Public'],
@@ -963,7 +1009,7 @@ class InboxActivityProcessorTest extends TestCase
         $html->assertOk();
         $html->assertSee('class="ob-post__quote"', false);
         $html->assertSee('Post originale citato', false);
-        $html->assertDontSee('RE: '.$quotedUri, false);
+        $html->assertDontSee('data-link-preview-url', false);
     }
 
     public function test_a_remote_note_with_timezone_offset_is_stored_in_app_timezone(): void

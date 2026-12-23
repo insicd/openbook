@@ -4,7 +4,7 @@
 
 **Ogni post locale pubblico è citabile automaticamente.** OpenBook agisce solo come server dell'autore citato. Se Bob su Mastodon cita un post di Alice su OpenBook, il server di Alice risponde senza richiedere alcuna azione ad Alice.
 
-Quando Alice cita qualcuno da OpenBook, il web e le REST usano lo stesso flusso di pubblicazione, senza richieste di consenso in uscita. Si possono citare solo post pubblici o non elencati fuori dalle community private. Il controllo si ripete alla pubblicazione e in lettura, anche quando si genera il link federato. Le REST accettano `NewPost.postQuotedPostId` e includono in `Post.postQuotedPost` un solo livello di citazione, verificando la visibilità per chi legge. Restano invariati anche il trattamento delle citazioni ricevute tra terzi, i rilanci e le condivisioni private. Questa prima implementazione copre solo un ruolo della [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/).
+Quando Alice cita qualcuno da OpenBook, il web e le REST usano lo stesso flusso di pubblicazione, senza richieste di consenso in uscita. Si possono citare solo post pubblici o non elencati fuori dalle community private. Il controllo si ripete alla pubblicazione e in lettura, anche quando si genera il link federato. Le REST accettano `NewPost.postQuotedPostId` e includono in `Post.postQuotedPost` un solo livello di citazione, verificando la visibilità per chi legge. Restano invariati i rilanci e le condivisioni private. Questa prima implementazione copre solo un ruolo della [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/).
 
 ## Come funziona
 
@@ -58,6 +58,16 @@ Usare gli ID ActivityPub canonici. Definire nel contesto JSON-LD `QuoteRequest` 
 Conservare solo le autorizzazioni emesse in `quote_authorizations`. L'inbox usa una chiave di lunghezza fissa per attore e ID di richiesta, mantenendo nel payload il riferimento originale per la risposta. L'indice univoco sul digest SHA-256 della richiesta consente di confrontare URI lunghi senza dipendere dalla collation del database. Verificare anche la corrispondenza esatta dell'URI. Bastano un identificativo stabile, il post locale, l'attore e l'URI del post citante, l'ID della richiesta e l'eventuale revoca. Non richiedere che il post remoto esista già nel database. Garantire unicità anche con consegne concorrenti e impedire il riuso dello stesso ID per un'altra coppia. Nessuno stato di pubblicazione aggiuntivo sui post.
 
 Se l'originale viene cancellato o perde la visibilità pubblica, interrompere subito la lettura del permesso, invalidarlo e inviare a Bob il `Delete` dell'autorizzazione. Conservare i riferimenti necessari prima della cancellazione del post. Una vecchia richiesta o una consegna ritardata non deve riattivare un permesso revocato.
+
+## Visualizzazione delle citazioni ricevute
+
+All’importazione e all’aggiornamento, `ObjectResolver` cerca l’originale per
+ID locale o URI remoto. Se manca in cache, si usa il recupero remoto già
+previsto. Solo quando l’originale è citabile si salva il riferimento e si
+rimuove dal testo la riga automatica `RE:` iniziale o finale che punta
+all’originale. Così il web mostra una sola scheda e le REST restituiscono
+il testo ripulito. Se l’originale è irraggiungibile o riservato, resta il
+testo ricevuto con il link.
 
 ## Piano in tre sprint
 

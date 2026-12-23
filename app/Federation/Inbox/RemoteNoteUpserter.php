@@ -23,6 +23,7 @@ use App\Federation\Polls\RemotePollDocument;
 use App\Federation\Polls\RemotePollSynchronizer;
 use App\Federation\Posts\RemoteReactionCountSync;
 use App\Federation\Replies\RemoteRepliesFetcher;
+use App\Federation\Resolution\ObjectResolver;
 use App\Federation\Support\ActivityPubTimestamp;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ final class RemoteNoteUpserter
         private readonly DirectMessagePolicy $messagePolicy,
         private readonly RemoteAttachmentIngester $attachments,
         private readonly RemoteNoteDocumentFetcher $noteDocumentFetcher,
+        private readonly ObjectResolver $objects,
         private readonly RemoteActorResolver $remoteActorResolver,
         private readonly RemotePollSynchronizer $polls,
         private readonly DomainBlockManager $domainBlocks,
@@ -199,11 +201,10 @@ final class RemoteNoteUpserter
         if ($resolveQuote && ! $direct) {
             $quoteUri = RemotePostObject::quoteUri($note);
             $quotedPost = $this->resolveQuotedPost($note, $noteUri, $quoteUri);
-            if ($quoteUri !== null) {
-                $attributes['body'] = RemotePostObject::stripQuoteFallbackFromBody($body, $quotedPost?->uri ?: $quoteUri);
-            }
-            if ($quotedPost !== null || $quoteUri === null) {
-                $attributes['quoted_post_id'] = $quotedPost?->id;
+            $attributes['quoted_post_id'] = null;
+            if ($quoteUri !== null && $quotedPost?->isQuotable() && ! $quotedPost->is($post)) {
+                $attributes['quoted_post_id'] = $quotedPost->id;
+                $attributes['body'] = RemotePostObject::stripQuoteFallbackFromBody($body, $quoteUri);
             }
         }
 
@@ -323,7 +324,7 @@ final class RemoteNoteUpserter
             return null;
         }
 
-        $existing = Post::query()->where('uri', $quoteUri)->first();
+        $existing = $this->objects->resolvePost($quoteUri);
 
         if ($existing !== null) {
             return $existing;
