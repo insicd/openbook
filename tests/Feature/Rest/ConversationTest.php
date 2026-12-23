@@ -50,6 +50,7 @@ class ConversationTest extends TestCase
 
     public function test_remote_deletion_keeps_history_and_redacts_the_participant_before_cache_validation(): void
     {
+        $this->withHeader('Accept-Language', 'en');
         $remote = $this->createRemoteActor('formercontact');
         $sent = $this->composer->send($this->bob->actor, $remote, 'My message');
         $url = self::URL.$sent->conversation_id;
@@ -65,7 +66,10 @@ class ConversationTest extends TestCase
             ->assertDontSee('deleted-')->assertDontSee('deleted.invalid')->assertDontSee('formercontact');
         $participant = collect($detail->json('conversationParticipants'))->firstWhere('personId', $remote->id);
         $this->assertSame('deleted', $participant['personStatus']);
-        $this->assertSame(__('openbook.messages.deleted_user'), $participant['personName']);
+        $this->assertSame(__('openbook.messages.deleted_user', [], 'en'), $participant['personName']);
+        $this->getJson($url, ['Accept-Language' => 'fi-FI'])
+            ->assertOk()->assertHeader('Content-Language', 'fi')
+            ->assertJsonFragment(['personName' => __('openbook.messages.deleted_user', [], 'fi')]);
         $this->assertSame('', $participant['personUsername']);
         $this->assertSame('', $participant['personDomain']);
         $this->assertArrayNotHasKey('personAvatar', $participant);
@@ -100,7 +104,7 @@ class ConversationTest extends TestCase
             'status' => 'published', 'published_at' => now()]);
         $message = $this->composer->send($this->alice->actor, $this->bob->actor, 'Hello', shareIds: ['quoted_post_id' => $post->id]);
         $url = self::URL.$message->conversation_id;
-        $detail = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization')
+        $detail = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')
             ->assertJsonPath('conversationType', 'individual')->assertJsonPath('conversationId', $message->conversation_id)
             ->assertJsonPath('conversationCanSend', true)->assertJsonPath('conversationUnread', true)
             ->assertJsonPath('conversationLastReadMessageId', null)
@@ -247,7 +251,7 @@ class ConversationTest extends TestCase
             'status' => 'published', 'published_at' => now()]);
         $message = $this->composer->send($this->alice->actor, $this->bob->actor, 'Hello', shareIds: ['quoted_post_id' => $post->id]);
         $url = self::URL.$message->conversation_id.'/messages';
-        $response = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization')
+        $response = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')
             ->assertJsonPath('0.messageShare.postId', $post->id);
         $headers = ['If-None-Match' => $response->headers->get('ETag')];
         $this->getJson($url, $headers)->assertNotModified();
@@ -321,7 +325,7 @@ class ConversationTest extends TestCase
         $post = Post::create(['actor_id' => $this->alice->actor->id, 'body' => 'Original', 'visibility' => 'public',
             'status' => 'published', 'published_at' => now()]);
         $this->composer->send($this->alice->actor, $this->bob->actor, 'Hello', shareIds: ['quoted_post_id' => $post->id]);
-        $response = $this->getJson(self::INBOX)->assertOk()->assertHeader('Vary', 'Authorization')
+        $response = $this->getJson(self::INBOX)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')
             ->assertJsonPath('0.conversationLastMessage.messageShare.postId', $post->id);
         $headers = ['If-None-Match' => $response->headers->get('ETag')];
         $this->getJson(self::INBOX, $headers)->assertNotModified();

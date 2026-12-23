@@ -32,7 +32,7 @@ class HashtagFollowTest extends TestCase
     {
         $this->loginAsViewer('tagviewer');
         $none = $this->getJson(self::URL)->assertOk()->assertExactJson(['followStatus' => 'none'])
-            ->assertHeader('Vary', 'Authorization')->assertHeader('ETag');
+            ->assertHeader('Vary', 'Authorization, Accept-Language')->assertHeader('ETag');
         $this->deleteJson(self::URL)->assertNoContent();
         $this->assertDatabaseMissing('hashtags', ['name' => 'fotografia']);
 

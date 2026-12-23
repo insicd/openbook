@@ -126,18 +126,24 @@ class HashtagPostTest extends TestCase
     public function test_rest_posts_keep_hashtag_content_warnings_without_loading_web_poll_data(): void
     {
         config(['openbook.moderation.forced_content_warning_hashtags' => ['fotografia']]);
-        $this->taggedPost($this->viewer);
+        $post = $this->taggedPost($this->viewer);
+        $url = '/rest/v1/hashtags/fotografia/posts';
 
         DB::enableQueryLog();
         try {
-            $response = $this->getJson('/rest/v1/hashtags/fotografia/posts')->assertOk();
+            $response = $this->getJson($url, ['Accept-Language' => 'en'])->assertOk();
             $queries = array_column(DB::getQueryLog(), 'query');
         } finally {
             DB::disableQueryLog();
         }
 
         $response->assertJsonPath('0.postCW', true)
-            ->assertJsonPath('0.postCWText', __('openbook.posts.forced_content_warning'));
+            ->assertJsonPath('0.postCWText', __('openbook.posts.forced_content_warning', [], 'en'));
+        $this->getJson($url, ['Accept-Language' => 'it'])->assertOk()
+            ->assertJsonPath('0.postCWText', __('openbook.posts.forced_content_warning', [], 'it'));
+        $post->update(['content_warning' => 'Avviso personale']);
+        $this->getJson($url, ['Accept-Language' => 'en'])->assertOk()
+            ->assertJsonPath('0.postCWText', 'Avviso personale');
         $this->assertStringNotContainsString('from "polls"', implode("\n", $queries));
     }
 
@@ -145,7 +151,7 @@ class HashtagPostTest extends TestCase
     {
         $post = $this->taggedPost($this->viewer);
         $url = '/rest/v1/hashtags/fotografia/posts';
-        $etag = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization')->headers->get('ETag');
+        $etag = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')->headers->get('ETag');
         $this->assertNotNull($etag);
         $this->withHeader('If-None-Match', $etag)->getJson($url)->assertNotModified();
 

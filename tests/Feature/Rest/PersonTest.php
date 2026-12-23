@@ -72,7 +72,7 @@ class PersonTest extends TestCase
             ->assertJsonPath('personFollowersCount', 1)
             ->assertJsonPath('personFollowingCount', 0)
             ->assertJsonPath('personRoles', ['admin', 'moderator'])
-            ->assertHeader('Vary', 'Authorization');
+            ->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->assertSame('application/json', $response->headers->get('Content-Type'));
         foreach (['data', 'email', 'password', 'remember_token', 'user', 'key', 'endpoints', 'personCreatedAt', 'personUpdatedAt'] as $field) {
             $this->assertArrayNotHasKey($field, $response->json());

@@ -19,6 +19,9 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app possono scegliere con `Accept-Language` la lingua delle notifiche REST,
+  degli avvisi automatici sui contenuti sensibili e della dicitura per gli utenti
+  cancellati senza modificare la lingua dell’account.
 - Le app REST possono citare un post con `postQuotedPostId`. Le risposte
   includono in `postQuotedPost` un solo livello di citazione, se visibile a chi legge.
 - Mastodon e gli altri server compatibili con FEP-044f possono citare

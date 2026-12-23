@@ -438,7 +438,13 @@ di gestione delle app in questo sprint.
 
 ## 7. HTTP, errori e sicurezza
 
-Cache privata/no-cache con ETag sul corpo e Link, Vary Authorization,
+Per le REST autenticate, `Accept-Language` seleziona la lingua dei testi
+generati dal server per la singola richiesta, incluse le notifiche e la
+dicitura degli account cancellati. In assenza di una corrispondenza si usa
+la preferenza dell’account, poi la lingua dell’istanza. Le risposte 2xx
+indicano la lingua selezionata in `Content-Language`.
+
+Cache privata/no-cache con ETag su lingua, corpo e Link, `Vary: Authorization, Accept-Language`,
 If-None-Match/304 dopo autenticazione e autorizzazione. Non elimina il costo
 di interrogazione/refresh server. Scritture/errori no-store. Last-Modified e
 If-Modified-Since rinviati. Problem Details condivisi per REST e validazione;

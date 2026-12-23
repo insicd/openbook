@@ -187,7 +187,7 @@ class PostTest extends TestCase
     public function test_validation_cache_and_authentication_are_applied(): void
     {
         $this->cachePost();
-        $first = $this->get('/rest/v1/posts')->assertOk()->assertHeader('Vary', 'Authorization');
+        $first = $this->get('/rest/v1/posts')->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->withHeader('If-None-Match', $first->headers->get('ETag'))->get('/rest/v1/posts')->assertStatus(304);
         $this->withoutHeader('If-None-Match');
         foreach (['engine=unknown', 'afterAt=2026-01-01T00:00:00Z', 'sort=postTimelineAt', 'limit=0', 'limit=101', 'after=bad', 'after=00000000-0000-4000-8000-000000000000', 'direction=asc', 'cursor=old'] as $query) {

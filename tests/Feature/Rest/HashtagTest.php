@@ -34,7 +34,7 @@ class HashtagTest extends TestCase
         $this->getJson('/rest/v1/hashtags/bad-tag')->assertNotFound();
         $this->assertDatabaseCount('hashtags', 0);
         Hashtag::create(['name' => 'foto']);
-        $etag = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization')
+        $etag = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')
             ->assertExactJson(['hashtagName' => 'foto', 'followStatus' => 'none'])->headers->get('ETag');
         $this->getJson($url, ['If-None-Match' => $etag])->assertStatus(304);
         $this->putJson($url.'/follow')->assertCreated();

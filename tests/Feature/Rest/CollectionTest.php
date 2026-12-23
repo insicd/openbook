@@ -117,7 +117,7 @@ class CollectionTest extends TestCase
             'collectionName' => 'Blocked', 'collectionVisibility' => 'private', 'postId' => $restricted->id,
         ])->assertNotFound();
 
-        $etag = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization')->headers->get('ETag');
+        $etag = $this->getJson($url)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')->headers->get('ETag');
         $this->getJson($url, ['If-None-Match' => $etag])->assertNotModified();
         $public->update(['visibility' => 'private']);
         $this->getJson($url, ['If-None-Match' => $etag])->assertNotFound();

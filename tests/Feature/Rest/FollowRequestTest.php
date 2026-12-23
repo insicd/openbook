@@ -68,7 +68,7 @@ class FollowRequestTest extends TestCase
         $ids = [];
         $url = '/rest/v1/me/follow-requests?limit=1';
         for ($i = 0; $i < 3; $i++) {
-            $response = $this->getJson($url)->assertOk()->assertJsonCount(1)->assertHeader('Vary', 'Authorization');
+            $response = $this->getJson($url)->assertOk()->assertJsonCount(1)->assertHeader('Vary', 'Authorization, Accept-Language');
             $this->assertTrue($response->headers->hasCacheControlDirective('private'));
             $ids[] = $response->json('0.personId');
             $response->assertJsonMissingPath('0.email')->assertJsonMissingPath('0.followStatus');

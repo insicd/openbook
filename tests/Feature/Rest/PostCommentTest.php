@@ -194,7 +194,7 @@ class PostCommentTest extends TestCase
     {
         $post = $this->makePost();
         $comment = $this->comment($post);
-        $response = $this->getJson($this->url($post, $comment))->assertOk()->assertHeader('Vary', 'Authorization');
+        $response = $this->getJson($this->url($post, $comment))->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
         $etag = $response->headers->get('ETag');
         $this->withHeader('If-None-Match', $etag)->getJson($this->url($post, $comment))->assertStatus(304);
         $mutation = $this->patchJson($this->url($post, $comment), ['commentContent' => 'Updated'])->assertOk()->assertHeaderMissing('ETag');

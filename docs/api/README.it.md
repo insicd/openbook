@@ -91,6 +91,21 @@ Ruoli admin/moderatore non conferiscono privilegi aggiuntivi nelle route REST.
 - I dati federati rappresentano ciò che l’istanza conosce: elenchi e cronologie
   remote possono essere parziali, non sono inventari globali.
 
+## Lingua della risposta
+
+Con `Accept-Language: fi-FI, en;q=0.8` il client preferisce il finlandese e
+come seconda scelta l’inglese. OpenBook supporta inglese (`en`), finlandese
+(`fi`) e italiano (`it`). Per le varianti regionali usa la lingua di base.
+In assenza di una preferenza supportata usa la lingua dell’account, poi
+quella dell’istanza. Un peso pari a zero esclude la lingua quando è
+disponibile un’alternativa.
+
+Le risposte REST con esito positivo indicano in `Content-Language` la lingua
+dei testi generati dal server, come le notifiche, gli avvisi automatici sui
+contenuti sensibili e la dicitura per gli utenti cancellati. Contenuti degli utenti,
+identificativi delle API e impostazioni dell’account restano invariati. In cache occorre distinguere
+le risposte per autorizzazione e preferenza linguistica.
+
 ## Limiti di upload
 
 GET /instance include `instanceUploadLimits`, con tutte le dimensioni in byte:
@@ -541,7 +556,7 @@ eliminazione account, staff e amministrazione rimangono nella UI nativa.
 
 ## HTTP, cache e sicurezza
 
-Le letture usano `Cache-Control: private, no-cache`, ETag e Vary Authorization.
+Le letture usano `Cache-Control: private, no-cache`, ETag e `Vary: Authorization, Accept-Language`.
 Inviare If-None-Match per ottenere 304 solo dopo autenticazione e controlli
 attuali di accessibilità. Separare la cache del client per utente e URL;
 invalidare/rivalidare i dati interessati dopo le scritture.

@@ -157,7 +157,7 @@ class MePostTest extends TestCase
     public function test_private_cache_tracks_changes_and_isolated_bearer_identities(): void
     {
         $post = $this->published($this->viewer->actor);
-        $first = $this->getJson('/rest/v1/me/posts')->assertOk()->assertHeader('Vary', 'Authorization');
+        $first = $this->getJson('/rest/v1/me/posts')->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->assertTrue($first->headers->hasCacheControlDirective('private'));
         $etag = $first->headers->get('ETag');
         $this->withHeader('If-None-Match', $etag)->getJson('/rest/v1/me/posts')->assertStatus(304);
