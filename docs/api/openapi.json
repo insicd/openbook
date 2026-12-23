@@ -2072,7 +2072,7 @@
                       "instanceDescription": "A friendly OpenBook instance.",
                       "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
                       "instanceUploadLimits": {
-                        "maxAttachmentsPerPost": 4,
+                        "maxAttachmentsPerPost": 10,
                         "maxAttachmentBytes": 8388608,
                         "maxVideoAttachmentBytes": null,
                         "maxRequestBytes": 67108864
@@ -2087,7 +2087,7 @@
                       "instanceUrl": "https://social.example",
                       "instanceDescription": "",
                       "instanceUploadLimits": {
-                        "maxAttachmentsPerPost": 4,
+                        "maxAttachmentsPerPost": 10,
                         "maxAttachmentBytes": 8388608,
                         "maxVideoAttachmentBytes": null,
                         "maxRequestBytes": 67108864
@@ -12773,7 +12773,7 @@
           "instanceDescription": "A friendly OpenBook instance.",
           "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
           "instanceUploadLimits": {
-            "maxAttachmentsPerPost": 4,
+            "maxAttachmentsPerPost": 10,
             "maxAttachmentBytes": 8388608,
             "maxVideoAttachmentBytes": null,
             "maxRequestBytes": 67108864

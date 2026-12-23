@@ -181,6 +181,10 @@ the link. Private message shares keep their own access checks.
 
 ## Attachment formats
 
+OpenBook imports up to 20 supported attachments per remote post, comment,
+event or event comment. The local upload limit in the admin panel only
+applies to local publishing. Other servers can impose their own limits.
+
 For a local HDR photo, OpenBook sends a single attachment with a string
 `url` and `mediaType` set to `image/jpeg`. When the full-size HDR AVIF is
 available, OpenBook advertises it through [schema:encoding](https://schema.org/encoding)

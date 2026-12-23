@@ -1264,16 +1264,22 @@ class InboxActivityProcessorTest extends TestCase
         ));
     }
 
-    public function test_a_pixelfed_style_note_with_image_attachment_is_stored(): void
+    public function test_a_pixelfed_style_note_keeps_the_first_twenty_images_regardless_of_the_local_upload_limit(): void
     {
         Queue::fake();
+        config(['openbook.media.max_attachments_per_post' => 4]);
         $follower = $this->createFullAccount('pixfollower');
         $remote = $this->createRemoteActor('fotografo', 'pixelfed.example');
         app(FollowManager::class)->follow($follower->actor, $remote)
             ->update(['status' => Follow::STATUS_ACCEPTED, 'accepted_at' => now()]);
 
         $noteUri = $remote->uri.'/p/'.uniqid();
-        $imageUrl = 'https://pixelfed.example/storage/m/_v2/'.uniqid().'.jpg';
+        $images = array_map(fn (int $number) => [
+            'type' => 'Document',
+            'mediaType' => 'image/jpeg',
+            'url' => "https://pixelfed.example/storage/m/_v2/{$number}.jpg",
+            'name' => "Tramonto {$number}",
+        ], range(1, 21));
         $status = $this->process([
             'id' => $noteUri.'/activity',
             'type' => 'Create',
@@ -1284,14 +1290,7 @@ class InboxActivityProcessorTest extends TestCase
                 'attributedTo' => $remote->uri,
                 'content' => '',
                 'url' => $noteUri,
-                'attachment' => [
-                    [
-                        'type' => 'Document',
-                        'mediaType' => 'image/jpeg',
-                        'url' => $imageUrl,
-                        'name' => 'Tramonto',
-                    ],
-                ],
+                'attachment' => $images,
                 'published' => now()->toAtomString(),
                 'to' => ['https://www.w3.org/ns/activitystreams#Public'],
             ],
@@ -1301,9 +1300,8 @@ class InboxActivityProcessorTest extends TestCase
         $post = Post::query()->where('uri', $noteUri)->first();
         $this->assertNotNull($post);
         $this->assertSame($noteUri, $post->body);
-        $this->assertCount(1, $post->media);
-        $this->assertSame($imageUrl, $post->media->first()->url());
-        $this->assertSame('Tramonto', $post->media->first()->alt_text);
+        $this->assertSame(array_slice(array_column($images, 'url'), 0, 20), $post->media->map->url()->all());
+        $this->assertSame('Tramonto 1', $post->media->first()->alt_text);
     }
 
     public function test_a_note_with_inline_gif_in_content_stores_media_attachment(): void
