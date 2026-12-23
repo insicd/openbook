@@ -334,6 +334,14 @@ la rivalidazione privata via ETag.
 ## Scritture e relazioni
 
 POST /posts accetta NewPost con `postContent` e `postVisibility` obbligatori.
+
+Per citare un post, impostare `postQuotedPostId` al `postId` dell’originale
+su questa istanza, anche per autori remoti. Il campo è facoltativo sia in JSON
+sia in multipart. ID non validi, post non disponibili e messaggi diretti
+restituiscono 422. La risposta include `postQuotedPost` solo se chi legge può
+vedere l’originale. Per seguire eventuali altre citazioni, richiedere il
+dettaglio tramite il `postId` dell’originale.
+
 Inviare `application/json` per post senza allegati. `postAttachments` viene
 ignorato nelle richieste JSON.
 Per gli allegati usare `multipart/form-data`: la parte `post` contiene il JSON di
@@ -567,7 +575,7 @@ Se il client non supporta PKCE, non completa il flusso automaticamente.
 ## Estensioni previste
 
 Le estensioni previste comprendono le risorse Community ed Event e la ricerca
-di altre entità. Modifica degli allegati dei post, sondaggi, citazioni,
+di altre entità. Modifica degli allegati e delle citazioni, sondaggi,
 messaggistica e ulteriori impostazioni richiedono contratti dedicati.
 
 ## Verifica email

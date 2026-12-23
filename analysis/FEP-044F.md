@@ -4,7 +4,7 @@
 
 **Ogni post locale pubblico è citabile automaticamente.** OpenBook agisce solo come server dell'autore citato. Se Bob su Mastodon cita un post di Alice su OpenBook, il server di Alice risponde senza richiedere alcuna azione ad Alice.
 
-Quando invece Alice cita qualcuno da OpenBook, tutto continua a funzionare come oggi. Nessuna richiesta di consenso in uscita, modifica al compositore, attesa, nuova preferenza o variazione alle API REST. Restano invariati anche il trattamento delle citazioni ricevute tra terzi, i rilanci e le condivisioni private. Questa prima implementazione copre solo un ruolo della [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/).
+Quando Alice cita qualcuno da OpenBook, il web e le REST usano lo stesso flusso di pubblicazione, senza richieste di consenso in uscita. Le REST accettano `NewPost.postQuotedPostId` e includono in `Post.postQuotedPost` un solo livello di citazione, verificando la visibilità per chi legge. Restano invariati anche il trattamento delle citazioni ricevute tra terzi, i rilanci e le condivisioni private. Questa prima implementazione copre solo un ruolo della [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/).
 
 ## Come funziona
 

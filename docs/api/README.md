@@ -321,6 +321,13 @@ a single set of results and supports private ETag revalidation.
 ## Writes and relationships
 
 POST /posts accepts NewPost with required `postContent` and `postVisibility`.
+
+To quote a post, set `postQuotedPostId` to the original's `postId` on this
+instance, even for a remote author. JSON and multipart requests both accept it.
+Invalid IDs, unavailable posts and direct messages return 422.
+Responses include `postQuotedPost` only when the reader can see the original.
+It contains one level of detail. Use its `postId` to fetch any further quote.
+
 Send `application/json` for posts without attachments. `postAttachments` is ignored
 in JSON requests.
 Send `multipart/form-data` for attachments: the `post` part contains the NewPost
@@ -546,7 +553,7 @@ PKCE support cannot complete this flow automatically.
 
 Planned extensions include Community and Event resources and search for
 additional entities.
-Changing post attachments, polls, quotes, messaging and further settings
+Editing post attachments and quotes, polls, messaging and further settings
 still need dedicated contracts.
 
 ## Email verification

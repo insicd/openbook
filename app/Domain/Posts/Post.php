@@ -352,6 +352,15 @@ class Post extends Model
     }
 
     /** @param Builder<Post> $query */
+    public function scopeQuotableBy(Builder $query, Actor $viewer): Builder
+    {
+        return $query->availableTo($viewer)
+            ->where('visibility', '!=', self::VISIBILITY_DIRECT)
+            ->whereHas('actor', fn (Builder $actor) => $actor
+                ->where('status', Actor::STATUS_ACTIVE)->where('remote_suspended', false));
+    }
+
+    /** @param Builder<Post> $query */
     public function scopePubliclyCollectableBy(Builder $query, string|Expression $curatorId, ?string $remoteAuthority = null): Builder
     {
         return $query->where('posts.visibility', self::VISIBILITY_PUBLIC)

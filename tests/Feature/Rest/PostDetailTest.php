@@ -46,6 +46,25 @@ class PostDetailTest extends TestCase
         return '/rest/v1/posts/'.$post->id;
     }
 
+    public function test_quote_visibility_is_rechecked_before_conditional_detail_and_feed_responses(): void
+    {
+        $original = $this->published($this->createFullAccount('quoted')->actor);
+        $quote = $this->published($this->viewer->actor, ['quoted_post_id' => $original->id, 'body' => 'Comment']);
+        $detail = $this->getJson($this->url($quote))->assertOk()
+            ->assertJsonPath('postQuotedPost.postId', $original->id)
+            ->assertJsonPath('postQuotedPost.postContent', 'Original text');
+
+        $this->getJson('/rest/v1/posts?engine=timeline')->assertOk()
+            ->assertJsonPath('0.postQuotedPost.postId', $original->id)
+            ->assertJsonMissingPath('0.postQuotedPost.postTimelineAt');
+
+        $original->update(['visibility' => Post::VISIBILITY_FOLLOWERS]);
+        $this->withHeader('If-None-Match', $detail->headers->get('ETag'))->getJson($this->url($quote))
+            ->assertOk()->assertJsonMissingPath('postQuotedPost')->assertDontSee($original->id);
+        $this->getJson('/rest/v1/posts?engine=timeline')->assertOk()->assertJsonPath('0.postId', $quote->id)
+            ->assertJsonMissingPath('0.postQuotedPost')->assertDontSee($original->id);
+    }
+
     public function test_local_detail_has_the_post_shape_and_conditional_private_cache(): void
     {
         $post = $this->published($this->viewer->actor);

@@ -67,7 +67,7 @@ final class PersonPostController extends Controller
         $viewer = $request->user()->actor;
         $page = $feeds->forProfile($owner, $viewer, $cursor);
         $page->getCollection()->load(Post::GENERATOR_LABEL);
-        Post::annotateViewerState($page->getCollection(), $viewer);
+        PostResource::prepare($page->getCollection(), $viewer);
         $items = $page->getCollection()->map(fn (Post $post): array => (new PostResource($post))
             ->withTimelineContext(useShareSort: ! $owner->isGroup())->resolve($request));
         $response = response()->json($items->values()->all());

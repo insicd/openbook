@@ -6973,7 +6973,7 @@
       "get": {
         "operationId": "listPosts",
         "summary": "List posts",
-        "description": "Returns a direct array of posts. The default world engine matches the World section: cached public remote posts with its visibility and content-warning exclusions. The timeline engine matches the authenticated user's home feed, including relevant announces. While a follow request is pending, the timeline includes posts and announces from that account that the user can already see. The author must approve the request before the user can see that author's followers-only posts. Each post appears once; postAuthor and postPublishedAt always describe the original post. postAnnounce is an optional Post property for either engine, present when the entry has a selected announce context. The timeline selects the latest relevant announce and also includes postTimelineAt. World lists original posts without selecting an announce context. No remote fetch is triggered. Polls, quotes and community details are not yet represented. Requires an authenticated active account. Revalidation uses ETag and If-None-Match; Last-Modified is not emitted in this version.",
+        "description": "Returns a direct array of posts. The default world engine matches the World section: cached public remote posts with its visibility and content-warning exclusions. The timeline engine matches the authenticated user's home feed, including relevant announces. While a follow request is pending, the timeline includes posts and announces from that account that the user can already see. The author must approve the request before the user can see that author's followers-only posts. Each post appears once; postAuthor and postPublishedAt always describe the original post. postAnnounce is an optional Post property for either engine, present when the entry has a selected announce context. The timeline selects the latest relevant announce and also includes postTimelineAt. World lists original posts without selecting an announce context. No remote fetch is triggered. Polls and community details are not yet represented. Requires an authenticated active account. Revalidation uses ETag and If-None-Match; Last-Modified is not emitted in this version.",
         "tags": [
           "Posts"
         ],
@@ -7757,7 +7757,7 @@
       "get": {
         "operationId": "getPost",
         "summary": "Get a post",
-        "description": "Returns a single published Post visible to the authenticated user. Private messages are excluded. Remote posts use the same refresh policy as their website detail page: replies and reaction totals are refreshed when due. If the remote server is unavailable, available cached data is returned. Availability and visibility are checked again after refresh, before returning data or HTTP 304. The detail has no selected announce context and omits postAnnounce and postTimelineAt. Polls, quotes and community details are not yet represented. Uses ETag and If-None-Match; Last-Modified is not emitted. Requires an authenticated active account.",
+        "description": "Returns a single published Post visible to the authenticated user. Private messages are excluded. Remote posts use the same refresh policy as their website detail page: replies and reaction totals are refreshed when due. If the remote server is unavailable, available cached data is returned. Availability and visibility are checked again after refresh, before returning data or HTTP 304. The detail has no selected announce context and omits postAnnounce and postTimelineAt. Polls and community details are not yet represented. Uses ETag and If-None-Match; Last-Modified is not emitted. Requires an authenticated active account.",
         "tags": [
           "Posts"
         ],
@@ -12334,7 +12334,7 @@
       },
       "Post": {
         "type": "object",
-        "description": "A post returned by an authenticated feed. This initial representation includes text, author, warning, media, location, counters and current-user interactions. Polls, quotes and other related resources are not yet represented.",
+        "description": "A published post with its author, content, counters and current-user interactions. A visible quoted post is embedded at most one level deep.",
         "required": [
           "postId",
           "postUri",
@@ -12360,6 +12360,15 @@
           },
           "postAuthor": {
             "$ref": "#/components/schemas/PersonReference"
+          },
+          "postQuotedPost": {
+            "$ref": "#/components/schemas/Post",
+            "description": "Original post visible to the current user, without nested quotes or feed context. Omitted when absent or unavailable.",
+            "not": {
+              "required": [
+                "postQuotedPost"
+              ]
+            }
           },
           "postGenerator": {
             "$ref": "#/components/schemas/PostGenerator"
@@ -12556,6 +12565,11 @@
               "followers"
             ],
             "description": "The audience of the new post. Must be provided explicitly. Direct posts are not supported by this initial creation schema."
+          },
+          "postQuotedPostId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Use the postId returned by this instance to quote a visible published post in JSON or multipart requests. Direct messages and unavailable posts cannot be quoted. An invalid or unavailable target returns 422. Quoting does not grant readers access to the original."
           },
           "postGenerator": {
             "$ref": "#/components/schemas/PostGenerator"

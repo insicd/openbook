@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Rest\V1;
 
 use App\Domain\Posts\Post;
+use App\Federation\Actors\Actor;
 use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -16,6 +17,23 @@ class PostResource extends JsonResource
     private bool $timelineContext = false;
 
     private bool $useShareSort = true;
+
+    /** @param iterable<Post> $posts */
+    public static function prepare(iterable $posts, Actor $viewer): void
+    {
+        $posts = collect($posts);
+        $ids = $posts->pluck('quoted_post_id')->filter()->unique();
+        if ($ids->isNotEmpty()) {
+            // Web cards can have an unfiltered quotedPost. Only embed the viewer's selection.
+            $quotes = Post::query()->whereKey($ids->all())->quotableBy($viewer)
+                ->with(self::RELATIONS)->get()->keyBy('id');
+            foreach ($posts as $post) {
+                $post->setRelation('visibleQuotedPost', $quotes->get($post->quoted_post_id));
+            }
+            $posts = $posts->concat($quotes);
+        }
+        Post::annotateViewerState($posts, $viewer);
+    }
 
     public function withTimelineContext(bool $useShareSort = true): self
     {
@@ -71,6 +89,10 @@ class PostResource extends JsonResource
         }
         if ($post->media->isNotEmpty()) {
             $data['postAttachments'] = MediaResource::collection($post->media)->resolve($request);
+        }
+        $quoted = $post->getRelations()['visibleQuotedPost'] ?? null;
+        if ($quoted !== null) {
+            $data['postQuotedPost'] = (new self($quoted))->resolve($request);
         }
         if ($this->timelineContext) {
             $sortAt = $this->useShareSort ? ($post->shared_at ?? $post->published_at) : $post->published_at;

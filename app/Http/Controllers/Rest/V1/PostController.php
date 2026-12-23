@@ -156,7 +156,7 @@ final class PostController extends Controller
     private function postResponse(Request $request, Post $post): Response
     {
         $post->load(PostResource::RELATIONS);
-        Post::annotateViewerState([$post], $request->user()->actor);
+        PostResource::prepare([$post], $request->user()->actor);
 
         return (new PostResource($post))->toResponse($request);
     }
@@ -224,7 +224,7 @@ final class PostController extends Controller
         $limit = (int) ($values['limit'] ?? 20);
         $page = $timeline ? $feeds->forActor($viewer, $cursor, $limit) : $feeds->world($cursor, $limit);
         $page->getCollection()->load(Post::GENERATOR_LABEL);
-        Post::annotateViewerState($page->getCollection(), $viewer);
+        PostResource::prepare($page->getCollection(), $viewer);
         $items = $page->getCollection()->map(function (Post $post) use ($request, $timeline): array {
             $resource = new PostResource($post);
             if ($timeline) {

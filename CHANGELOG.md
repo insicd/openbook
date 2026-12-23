@@ -19,6 +19,8 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Le app REST possono citare un post con `postQuotedPostId`. Le risposte
+  includono in `postQuotedPost` un solo livello di citazione, se visibile a chi legge.
 - Mastodon e gli altri server compatibili con FEP-044f possono citare
   i post pubblici locali. OpenBook approva automaticamente le richieste
   valide e revoca il permesso se il post viene eliminato o reso non pubblico.
