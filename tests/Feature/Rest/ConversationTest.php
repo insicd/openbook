@@ -9,6 +9,7 @@ use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
+use App\Federation\Actors\RemoteActorDeletionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -16,12 +17,13 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesRemoteActors;
 use Tests\Concerns\UsesPassportKeys;
 use Tests\TestCase;
 
 class ConversationTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase, UsesPassportKeys;
+    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase, UsesPassportKeys;
 
     private User $alice;
 
@@ -44,6 +46,52 @@ class ConversationTest extends TestCase
         $this->composer = app(MessageComposer::class);
         Passport::actingAs($this->bob, ['api'], 'rest');
         $this->withToken('test-token');
+    }
+
+    public function test_remote_deletion_keeps_history_and_redacts_the_participant_before_cache_validation(): void
+    {
+        $remote = $this->createRemoteActor('formercontact');
+        $sent = $this->composer->send($this->bob->actor, $remote, 'My message');
+        $url = self::URL.$sent->conversation_id;
+        $before = $this->getJson($url)->assertOk()->assertJsonPath('conversationCanSend', true);
+        $this->assertSame(['active', 'active'], $before->json('conversationParticipants.*.personStatus'));
+        $remote->update(['remote_suspended' => true]);
+        $suspended = $this->getJson($url)->assertOk()->assertJsonPath('conversationCanSend', false);
+        $this->assertContains('inactive', $suspended->json('conversationParticipants.*.personStatus'));
+
+        $this->assertTrue(app(RemoteActorDeletionService::class)->delete($remote));
+        $detail = $this->getJson($url, ['If-None-Match' => $suspended->headers->get('ETag')])->assertOk()
+            ->assertJsonPath('conversationCanSend', false)->assertJsonPath('conversationLastMessage.messageId', $sent->id)
+            ->assertDontSee('deleted-')->assertDontSee('deleted.invalid')->assertDontSee('formercontact');
+        $participant = collect($detail->json('conversationParticipants'))->firstWhere('personId', $remote->id);
+        $this->assertSame('deleted', $participant['personStatus']);
+        $this->assertSame(__('openbook.messages.deleted_user'), $participant['personName']);
+        $this->assertSame('', $participant['personUsername']);
+        $this->assertSame('', $participant['personDomain']);
+        $this->assertArrayNotHasKey('personAvatar', $participant);
+        $this->assertSame($detail->json(), $this->getJson(self::INBOX)->assertOk()->json('0'));
+        $this->getJson($url.'/messages')->assertOk()->assertJsonPath('0.messageContent', 'My message');
+        $this->getJson('/rest/v1/persons/'.$remote->id)->assertNotFound();
+        $this->postJson($url.'/messages', ['messageContent' => 'Blocked'])->assertForbidden();
+        $this->assertDatabaseCount('posts', 1);
+    }
+
+    public function test_deleted_remote_sender_leaves_an_empty_read_only_conversation(): void
+    {
+        $remote = $this->createRemoteActor('removedsender');
+        $resolver = app(ConversationResolver::class);
+        $chat = $resolver->findOrCreate($this->bob->actor, $remote);
+        Post::create(['actor_id' => $remote->id, 'conversation_id' => $chat->id, 'body' => 'Removed',
+            'visibility' => Post::VISIBILITY_DIRECT, 'status' => Post::STATUS_PUBLISHED, 'published_at' => now()]);
+        $resolver->touch($chat, now());
+        $this->assertTrue(app(RemoteActorDeletionService::class)->delete($remote));
+
+        $this->getJson(self::INBOX)->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.conversationId', $chat->id)->assertJsonPath('0.conversationLastMessage', null)
+            ->assertJsonPath('0.conversationCanSend', false)->assertJsonPath('0.conversationUnread', false)
+            ->assertJsonFragment(['personStatus' => 'deleted'])->assertDontSee('deleted.invalid');
+        $this->getJson(self::URL.$chat->id.'/messages')->assertOk()->assertJsonCount(0);
+        $this->postJson('/rest/v1/persons/'.$remote->id.'/messages', ['messageContent' => 'Blocked'])->assertNotFound();
     }
 
     public function test_detail_is_private_conditional_and_rechecks_send_permission_and_the_last_share(): void

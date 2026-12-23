@@ -80,16 +80,17 @@
         @forelse ($conversations as $conversation)
             @php
                 $other = $conversation->otherParticipant($viewer);
+                $deleted = $other->isDeleted();
                 $preview = $previews[$conversation->id] ?? null;
                 $isUnread = $unreadFlags[$conversation->id] ?? false;
             @endphp
             <a href="{{ route('messages.show', ['conversation' => $conversation] + $shareQuery) }}"
                 class="ob-message-row {{ $isUnread ? 'ob-message-row--unread' : '' }}">
-                <x-avatar :actor="$other" style="width:48px;height:48px" />
+                <x-avatar :actor="$deleted ? null : $other" style="width:48px;height:48px" />
                 <div class="ob-message-row__body">
                     <div class="ob-message-row__top">
                         <span class="ob-message-row__name">
-                            <strong>{!! $other->displayNameHtml() !!}</strong>
+                            <strong>{{ $deleted ? __('openbook.messages.deleted_user') : $other->displayNameHtml() }}</strong>
                             @if ($isUnread)
                                 <span class="ob-message-row__unread">{{ __('openbook.messages.unread') }}</span>
                             @endif

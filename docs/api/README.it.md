@@ -296,6 +296,13 @@ Restituisce entrambi i partecipanti, la tua posizione di lettura,
 `conversationUnread`, `conversationCanSend` e l’ultimo messaggio disponibile,
 anche se inviato da te. In una chat vuota l’ultimo messaggio è nullo.
 
+Controlla `personStatus` per ogni partecipante. Con `deleted`, il riferimento
+mantiene `personId` e un nome di cortesia in `personName`. Username e dominio
+sono stringhe vuote e l’avatar è omesso. Mostra «Utente cancellato» nella
+lingua del client, senza indirizzo o link al profilo. La conversazione resta
+consultabile anche se vuota e `conversationCanSend` è falso. Usa questo campo
+per abilitare l’invio anche con partecipanti `active` o `inactive`.
+
 Dopo aver mostrato un messaggio ricevuto, invia il suo ID a
 `PATCH /rest/v1/conversations/{conversationId}`.
 

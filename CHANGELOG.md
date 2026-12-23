@@ -149,6 +149,10 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- Le conversazioni con account remoti cancellati mostrano «Utente cancellato»
+  sul web e restano consultabili in sola lettura. Le REST espongono
+  `personStatus` in `PersonReference` e distinguono `deleted` da `inactive`
+  senza mostrare l’identificativo tecnico di anonimizzazione.
 - Le citazioni ricevute da Mastodon mostrano una sola scheda anche quando
   il post originale è locale. Se OpenBook non riesce a mostrarlo, conserva
   il link nel testo. «Recupera aggiornamenti» corregge anche le copie già importate.

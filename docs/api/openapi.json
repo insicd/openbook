@@ -973,6 +973,7 @@
                       "personId": "01900000-0000-7000-8000-000000000001",
                       "personUsername": "alex",
                       "personDomain": "social.example",
+                      "personStatus": "active",
                       "personName": "Alex Example"
                     }
                   ],
@@ -1860,6 +1861,7 @@
                           "personId": "01900000-0000-7000-8000-000000000001",
                           "personUsername": "alex",
                           "personDomain": "example.org",
+                          "personStatus": "active",
                           "personName": "Alex Example",
                           "personAvatar": "https://example.org/images/alex.png"
                         },
@@ -4230,6 +4232,7 @@
                           "personId": "01900000-0000-7000-8000-000000000001",
                           "personUsername": "alex",
                           "personDomain": "example.org",
+                          "personStatus": "active",
                           "personName": "Alex Example",
                           "personAvatar": "https://example.org/images/alex.png"
                         },
@@ -5986,6 +5989,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   }
@@ -6345,6 +6349,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   }
@@ -6702,6 +6707,7 @@
                       "personId": "01900000-0000-7000-8000-000000000001",
                       "personUsername": "alex",
                       "personDomain": "example.org",
+                      "personStatus": "active",
                       "personName": "Alex Example",
                       "personAvatar": "https://example.org/images/alex.png"
                     },
@@ -6729,6 +6735,7 @@
                         "personId": "01900000-0000-7000-8000-000000000003",
                         "personUsername": "sam",
                         "personDomain": "example.org",
+                        "personStatus": "active",
                         "personName": "Sam Example",
                         "personAvatar": "https://example.org/images/sam.png"
                       },
@@ -7105,6 +7112,7 @@
                           "personId": "01900000-0000-7000-8000-000000000001",
                           "personUsername": "alex",
                           "personDomain": "example.org",
+                          "personStatus": "active",
                           "personName": "Alex Example",
                           "personAvatar": "https://example.org/images/alex.png"
                         },
@@ -7139,6 +7147,7 @@
                           "personId": "01900000-0000-7000-8000-000000000001",
                           "personUsername": "alex",
                           "personDomain": "example.org",
+                          "personStatus": "active",
                           "personName": "Alex Example",
                           "personAvatar": "https://example.org/images/alex.png"
                         },
@@ -7166,6 +7175,7 @@
                             "personId": "01900000-0000-7000-8000-000000000003",
                             "personUsername": "sam",
                             "personDomain": "example.org",
+                            "personStatus": "active",
                             "personName": "Sam Example",
                             "personAvatar": "https://example.org/images/sam.png"
                           },
@@ -7474,6 +7484,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   },
@@ -7819,6 +7830,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   },
@@ -8094,6 +8106,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   },
@@ -9559,6 +9572,7 @@
                       "personId": "01900000-0000-7000-8000-000000000001",
                       "personUsername": "alex",
                       "personDomain": "example.org",
+                      "personStatus": "active",
                       "personName": "Alex Example",
                       "personAvatar": "https://example.org/images/alex.png"
                     },
@@ -9858,6 +9872,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   },
@@ -10236,6 +10251,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   },
@@ -10514,6 +10530,7 @@
                     "personId": "01900000-0000-7000-8000-000000000001",
                     "personUsername": "alex",
                     "personDomain": "example.org",
+                    "personStatus": "active",
                     "personName": "Alex Example",
                     "personAvatar": "https://example.org/images/alex.png"
                   },
@@ -11394,6 +11411,7 @@
             "personId": "01900000-0000-7000-8000-000000000002",
             "personUsername": "alex",
             "personDomain": "social.example",
+            "personStatus": "active",
             "personName": "Alex Example"
           }
         }
@@ -11565,6 +11583,7 @@
             "personId": "01900000-0000-7000-8000-000000000007",
             "personUsername": "alex",
             "personDomain": "social.example",
+            "personStatus": "active",
             "personName": "Alex"
           },
           "messageContent": "",
@@ -11899,15 +11918,7 @@
             ]
           },
           "personStatus": {
-            "type": "string",
-            "description": "The effective account status: active for an active account, inactive for a blocked, disabled or suspended account. Local and remote accounts use the same values. An active status does not grant access to every operation. Values are case-sensitive.",
-            "examples": [
-              "active"
-            ],
-            "enum": [
-              "active",
-              "inactive"
-            ]
+            "$ref": "#/components/schemas/PersonStatus"
           },
           "personPublishedAt": {
             "type": [
@@ -12132,6 +12143,18 @@
           }
         ]
       },
+      "PersonStatus": {
+        "type": "string",
+        "description": "Effective account status. Inactive includes blocked, disabled and suspended accounts. Deleted identifies a removed account in retained references. Its profile returns 404. Active does not grant permission to perform every operation.",
+        "enum": [
+          "active",
+          "inactive",
+          "deleted"
+        ],
+        "examples": [
+          "active"
+        ]
+      },
       "PersonReference": {
         "type": "object",
         "description": "A compact Person reference for lists and related resources. The same representation is used for individuals, applications, feeds and groups.",
@@ -12139,7 +12162,8 @@
           "personId",
           "personUsername",
           "personDomain",
-          "personName"
+          "personName",
+          "personStatus"
         ],
         "properties": {
           "personId": {
@@ -12149,26 +12173,30 @@
           },
           "personUsername": {
             "type": "string",
-            "description": "The account username without the domain."
+            "description": "The account username without the domain. Empty for deleted accounts."
           },
           "personDomain": {
             "type": "string",
-            "description": "The domain of the account."
+            "description": "The domain of the account. Empty for deleted accounts."
           },
           "personName": {
             "type": "string",
-            "description": "The display name, falling back to the username when no display name is available."
+            "description": "The display name or username. Deleted accounts have a fallback label. Clients should localize this label using personStatus and hide the handle and profile link."
+          },
+          "personStatus": {
+            "$ref": "#/components/schemas/PersonStatus"
           },
           "personAvatar": {
             "type": "string",
             "format": "uri",
-            "description": "The avatar image URL. Omitted when no avatar is available."
+            "description": "The avatar image URL. Omitted for deleted accounts or when no avatar is available."
           }
         },
         "example": {
           "personId": "01900000-0000-7000-8000-000000000001",
           "personUsername": "alex",
           "personDomain": "example.org",
+          "personStatus": "active",
           "personName": "Alex Example",
           "personAvatar": "https://example.org/images/alex.png"
         }
@@ -13079,6 +13107,7 @@
             "personId": "01900000-0000-7000-8000-000000000001",
             "personUsername": "alex",
             "personDomain": "example.org",
+            "personStatus": "active",
             "personName": "Alex Example",
             "personAvatar": "https://example.org/images/alex.png"
           },

@@ -48,7 +48,7 @@ class SearchTest extends TestCase
                 'personId' => $bot->id,
                 'personUsername' => 'gardenbot',
                 'personDomain' => 'social.example',
-                'personName' => 'Gardenbot',
+                'personName' => 'Gardenbot', 'personStatus' => 'active',
             ]]]);
         Http::assertNothingSent();
     }

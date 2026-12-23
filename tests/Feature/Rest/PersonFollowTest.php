@@ -78,12 +78,12 @@ class PersonFollowTest extends TestCase
         Passport::actingAs($other, ['api'], 'rest');
         $this->get($this->url($owner, 'following'))->assertOk()->assertExactJson([[
             'personId' => $remote->id, 'personUsername' => 'robot',
-            'personDomain' => 'remote.example', 'personName' => 'Robot',
+            'personDomain' => 'remote.example', 'personName' => 'Robot', 'personStatus' => 'active',
             'personAvatar' => 'https://remote.example/avatar.png',
         ]]);
         $this->get($this->url($owner, 'followers'))->assertOk()->assertExactJson([[
             'personId' => $other->actor->id, 'personUsername' => 'other',
-            'personDomain' => $other->actor->domain, 'personName' => 'Other Person',
+            'personDomain' => $other->actor->domain, 'personName' => 'Other Person', 'personStatus' => 'active',
         ]]);
     }
 

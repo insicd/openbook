@@ -286,6 +286,13 @@ your own read position, `conversationUnread`, `conversationCanSend` and the
 latest available message, which may be yours. The last message is null
 in an empty conversation.
 
+Check `personStatus` on each participant. A `deleted` participant keeps
+their `personId` and a fallback `personName`. Username and domain are empty
+strings and the avatar is omitted. Show a localized “Deleted user” label
+without a handle or profile link. The conversation remains readable even
+when empty and `conversationCanSend` is false. Use this flag for sending
+permissions regardless of whether a participant is `active` or `inactive`.
+
 After displaying an incoming message, send its ID to
 `PATCH /rest/v1/conversations/{conversationId}`.
 

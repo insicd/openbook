@@ -688,6 +688,7 @@ return [
         'compose_placeholder' => 'Write to :name…',
         'send' => 'Send',
         'send_error' => 'Could not send the message. Please try again.',
+        'deleted_user' => 'Deleted user',
         'cannot_send' => 'You cannot message this person.',
         'message_action' => 'Message',
         'message_aria' => 'Send a private message',

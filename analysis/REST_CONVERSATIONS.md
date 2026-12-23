@@ -143,6 +143,11 @@ tornano in testa dopo un nuovo messaggio. Come sul web, la chat entra
 nell’elenco al primo arrivo. Se tutti i messaggi sono stati eliminati,
 la chat resta in elenco con anteprima nulla.
 
+Se un partecipante viene cancellato, il suo riferimento espone
+`personStatus: deleted`. Il client mostra «Utente cancellato» nella propria
+lingua e nasconde indirizzo e accesso al profilo. Lo storico disponibile
+resta consultabile e `conversationCanSend` è falso.
+
 Per lo storico restituire ogni pagina dal messaggio più vecchio al più
 recente, ordinando per `messageReceivedAt` e poi `messageId`. In questo
 modo un messaggio federato consegnato in ritardo figura tra i nuovi arrivi.
