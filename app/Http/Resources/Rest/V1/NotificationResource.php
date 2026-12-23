@@ -29,6 +29,20 @@ final class NotificationResource extends JsonResource
         }
 
         $target = $notification->notifiable;
+        if ($notification->isMessage()) {
+            if (! $target instanceof Post || ! $target->isDirectMessage()) {
+                return $data;
+            }
+
+            $data['notificationTarget'] = ['conversationId' => $target->conversation_id, 'messageId' => $target->id];
+            $share = $notification->type === Notification::TYPE_CONTENT_SHARED ? ShareResource::fromMessage($target) : null;
+            if ($share !== null) {
+                $data['notificationShare'] = $share;
+            }
+
+            return $data;
+        }
+
         $person = $notification->targetActor();
         $destination = match (true) {
             $target instanceof Post => ['postId' => $target->id],

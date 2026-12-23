@@ -49,9 +49,7 @@ final class PostController extends Controller
 
             return $response;
         }
-        $post->refresh()->load(Post::CARD_RELATIONS);
-        Post::annotateViewerState([$post], $author);
-        $response = (new PostResource($post))->toResponse($request);
+        $response = $this->postResponse($request, $post->refresh());
         $response->setStatusCode(201);
         $response->headers->set('Location', route('rest.v1.posts.show', ['postId' => $post->id]));
         $response->headers->set('Cache-Control', 'no-store');
@@ -61,7 +59,7 @@ final class PostController extends Controller
 
     public function update(Request $request, string $postId, PostComposer $composer): Response
     {
-        $values = $this->postInput($request, partial: true);
+        $values = $this->patchInput($request);
         $post = DB::transaction(function () use ($request, $postId, $composer, $values): Post {
             $post = $this->ownedPost($request, $postId);
             Gate::authorize('update', $post);
@@ -85,10 +83,7 @@ final class PostController extends Controller
                 'language' => $post->language,
             ]);
         });
-        $post->refresh()->load(Post::CARD_RELATIONS);
-        Post::annotateViewerState([$post], $request->user()->actor);
-        $response = (new PostResource($post))->toResponse($request);
-        $response->setStatusCode(200);
+        $response = $this->postResponse($request, $post->refresh());
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;
@@ -117,7 +112,7 @@ final class PostController extends Controller
         return $post;
     }
 
-    private function postInput(Request $request, bool $partial = false): array
+    private function patchInput(Request $request): array
     {
         abort_unless($request->isJson(), 415);
         try {
@@ -129,17 +124,15 @@ final class PostController extends Controller
             $this->invalid(['body' => ['The request body must be a JSON object.']]);
         }
         $data = $request->json()->all();
-        $presence = $partial ? ['sometimes', 'required'] : ['required'];
-        $validator = Validator::make($data, [
-            'postContent' => [...$presence, 'string', 'regex:/\S/u', 'max:'.(int) config('openbook.posts.max_length')],
-            'postVisibility' => [...$presence, 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
-        ]);
-        $errors = $validator->errors()->toArray();
-        if ($partial && $data === []) {
-            $errors['body'] = ['At least one property must be supplied.'];
+        if ($data === []) {
+            $this->invalid(['body' => ['At least one property must be supplied.']]);
         }
-        if ($errors !== []) {
-            $this->invalid($errors);
+        $validator = Validator::make($data, [
+            'postContent' => ['sometimes', 'required', 'string', 'regex:/\S/u', 'max:'.(int) config('openbook.posts.max_length')],
+            'postVisibility' => ['sometimes', 'required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
+        ]);
+        if ($validator->fails()) {
+            $this->invalid($validator->errors()->toArray());
         }
 
         return $validator->validated();
@@ -156,10 +149,16 @@ final class PostController extends Controller
             }
             $post = $this->visiblePost($request, $postId);
         }
-        $post->load(Post::CARD_RELATIONS);
+
+        return $this->conditionalResponse($request, $this->postResponse($request, $post));
+    }
+
+    private function postResponse(Request $request, Post $post): Response
+    {
+        $post->load(PostResource::RELATIONS);
         Post::annotateViewerState([$post], $request->user()->actor);
 
-        return $this->conditionalResponse($request, (new PostResource($post))->toResponse($request));
+        return (new PostResource($post))->toResponse($request);
     }
 
     public function like(Request $request, string $postId, ReactionManager $reactions): Response
@@ -224,6 +223,7 @@ final class PostController extends Controller
         }
         $limit = (int) ($values['limit'] ?? 20);
         $page = $timeline ? $feeds->forActor($viewer, $cursor, $limit) : $feeds->world($cursor, $limit);
+        $page->getCollection()->load(Post::GENERATOR_LABEL);
         Post::annotateViewerState($page->getCollection(), $viewer);
         $items = $page->getCollection()->map(function (Post $post) use ($request, $timeline): array {
             $resource = new PostResource($post);

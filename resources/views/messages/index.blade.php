@@ -105,12 +105,16 @@
                             @endif
                             @if (filled($preview->body))
                                 {{ Str::limit(strip_tags((string) \App\Domain\Posts\PostBodyRenderer::render($preview->body, $preview->custom_emojis)), 120) }}
-                            @elseif ($preview->quoted_post_id)
+                            @elseif ($preview->quotedPost)
                                 {{ __('openbook.messages.shared_post_preview') }}
-                            @elseif ($preview->quoted_actor_id)
+                            @elseif ($preview->quotedActor)
                                 {{ __('openbook.messages.shared_profile_preview') }}
-                            @elseif ($preview->quoted_event_id)
+                            @elseif ($preview->quotedEvent)
                                 {{ __('openbook.messages.shared_event_preview') }}
+                            @elseif ($preview->quotedHashtag)
+                                #{{ $preview->quotedHashtag->name }}
+                            @else
+                                {{ __('openbook.messages.share_unavailable') }}
                             @endif
                         </div>
                     @endif

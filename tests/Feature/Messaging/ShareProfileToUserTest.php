@@ -160,8 +160,12 @@ class ShareProfileToUserTest extends TestCase
         $this->assertSame($remote->id, $message->quoted_actor_id);
 
         $note = NoteSerializer::forPost($message);
-        $this->assertStringContainsString(route('actors.show', $remote), $note['content']);
-        $this->assertStringNotContainsString($remote->uri, $note['content']);
+        $this->assertStringContainsString($remote->uri, $note['content']);
+        $this->assertStringNotContainsString(route('actors.show', $remote), $note['content']);
+        $this->assertSame([$bob->actor->activityPubId()], $note['to']);
+        $this->assertSame(['Mention'], array_column($note['tag'], 'type'));
+        $this->assertSame($remote->uri, $note['attachment'][0]['href']);
+        $this->assertSame('application/ld+json; profile="https://www.w3.org/ns/activitystreams"', $note['attachment'][0]['mediaType']);
 
         $this->actingAs($bob)
             ->get(route('messages.show', $conversation))
@@ -181,13 +185,16 @@ class ShareProfileToUserTest extends TestCase
         $conversation = app(ConversationResolver::class)
             ->findOrCreate($alice->actor, $bob->actor);
 
-        app(MessageComposer::class)->send(
+        $message = app(MessageComposer::class)->send(
             $alice->actor,
             $bob->actor,
             'Ti consiglio questo profilo',
             $conversation,
-            quotedActor: $carol->actor,
+            shareIds: ['quoted_actor_id' => $carol->actor->id],
         );
+        $note = NoteSerializer::forPost($message);
+        $this->assertSame($carol->actor->activityPubId(), $note['attachment'][0]['href']);
+        $this->assertStringContainsString($carol->actor->profileUrl(), $note['content']);
 
         $this->actingAs($bob)
             ->get(route('messages.show', $conversation))

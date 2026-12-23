@@ -2,12 +2,8 @@
 
 namespace App\Application\Services;
 
-use App\Domain\Messaging\Conversation;
-use App\Domain\Notifications\Notification;
-use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
-use App\Federation\Serialization\NoteSerializer;
 
 /**
  * Collega un post direct federato alla conversazione 1:1 e notifica il destinatario locale.
@@ -19,126 +15,31 @@ final class DirectMessageLinker
         private readonly NotificationCreator $notificationCreator,
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $note
-     */
-    public function link(Post $post, Actor $author, array $note, bool $wasNew, ?Post $threadParent = null): void
+    public function link(Post $post, Actor $author, Actor $recipient, bool $notify): void
     {
-        if ($post->visibility !== Post::VISIBILITY_DIRECT) {
+        if ($post->visibility !== Post::VISIBILITY_DIRECT || $post->conversation_id !== null || $author->id === $recipient->id) {
             return;
         }
 
-        $conversation = null;
-
-        if ($threadParent?->conversation_id !== null) {
-            $conversation = Conversation::query()->find($threadParent->conversation_id);
-        }
-
-        if ($conversation === null) {
-            $other = $this->resolveOtherParticipant($post, $author, $note);
-
-            if ($other === null || $other->id === $author->id) {
-                return;
-            }
-
-            $conversation = $this->conversations->findOrCreate($author, $other);
-        }
-
-        if ($post->conversation_id !== $conversation->id) {
-            $post->update(['conversation_id' => $conversation->id]);
-        }
-
+        $conversation = $this->conversations->findOrCreate($author, $recipient);
+        $post->update(['conversation_id' => $conversation->id]);
         $this->conversations->touch($conversation, $post->created_at);
 
-        $conversation->loadMissing(['participantLow', 'participantHigh']);
-        $other = $conversation->otherParticipant($author);
-
-        if ($wasNew && $other !== null && $other->isLocal() && $other->isPerson() && $author->id !== $other->id) {
-            $this->notificationCreator->notify(
-                $other,
-                Notification::TYPE_DIRECT_MESSAGE,
-                $author,
-                $post,
-            );
+        $post->setRelation('conversation', $conversation);
+        if ($notify) {
+            $this->notifyRecipient($post, $author);
         }
     }
 
-    /**
-     * @param  array<string, mixed>  $note
-     */
-    private function resolveOtherParticipant(Post $post, Actor $author, array $note): ?Actor
+    public function notifyRecipient(Post $post, Actor $author): void
     {
-        $post->loadMissing('mentions.actor');
-
-        foreach ($post->mentions as $mention) {
-            if ($mention->actor !== null && $mention->actor->id !== $author->id) {
-                return $mention->actor;
-            }
+        if (! $post->isDirectMessage()) {
+            return;
         }
 
-        foreach ($this->audienceUris($note) as $uri) {
-            $actor = Actor::query()->where('uri', $uri)->first();
-
-            if ($actor !== null && $actor->id !== $author->id) {
-                $this->ensureMention($post, $actor);
-
-                return $actor;
-            }
+        $other = $post->conversation?->localRecipientFor($author);
+        if ($other !== null) {
+            $this->notificationCreator->notifyMessage($other, $author, $post);
         }
-
-        return null;
-    }
-
-    /**
-     * @param  array<string, mixed>  $note
-     * @return list<string>
-     */
-    private function audienceUris(array $note): array
-    {
-        $uris = [];
-
-        foreach (['to', 'cc'] as $field) {
-            $value = $note[$field] ?? null;
-
-            if (is_string($value) && $value !== '') {
-                $uris[] = $value;
-
-                continue;
-            }
-
-            if (! is_array($value)) {
-                continue;
-            }
-
-            foreach ($value as $item) {
-                if (is_string($item) && $item !== '' && ! $this->isSpecialAudience($item)) {
-                    $uris[] = $item;
-                }
-            }
-        }
-
-        return array_values(array_unique($uris));
-    }
-
-    private function isSpecialAudience(string $address): bool
-    {
-        if (in_array($address, [
-            NoteSerializer::PUBLIC_STREAM,
-            'as:Public',
-            'Public',
-        ], true)) {
-            return true;
-        }
-
-        return str_ends_with($address, '/followers');
-    }
-
-    private function ensureMention(Post $post, Actor $actor): void
-    {
-        Mention::query()->firstOrCreate([
-            'mentionable_type' => $post->getMorphClass(),
-            'mentionable_id' => $post->id,
-            'actor_id' => $actor->id,
-        ]);
     }
 }

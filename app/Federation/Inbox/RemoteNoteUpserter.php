@@ -5,6 +5,7 @@ namespace App\Federation\Inbox;
 use App\Application\Services\DeliverySource;
 use App\Application\Services\DeliveryStats;
 use App\Application\Services\DirectMessageLinker;
+use App\Application\Services\DirectMessagePolicy;
 use App\Application\Services\DomainBlockManager;
 use App\Application\Services\HashtagStats;
 use App\Application\Services\NotificationCreator;
@@ -13,8 +14,8 @@ use App\Domain\Comments\Comment;
 use App\Domain\Locations\PostLocation;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Hashtag;
-use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
+use App\Domain\Posts\PostGenerator;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Outbox\RemoteOutboxFetcher;
@@ -22,7 +23,6 @@ use App\Federation\Polls\RemotePollDocument;
 use App\Federation\Polls\RemotePollSynchronizer;
 use App\Federation\Posts\RemoteReactionCountSync;
 use App\Federation\Replies\RemoteRepliesFetcher;
-use App\Federation\Serialization\NoteSerializer;
 use App\Federation\Support\ActivityPubTimestamp;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +47,7 @@ final class RemoteNoteUpserter
     public function __construct(
         private readonly NotificationCreator $notificationCreator,
         private readonly DirectMessageLinker $directMessageLinker,
+        private readonly DirectMessagePolicy $messagePolicy,
         private readonly RemoteAttachmentIngester $attachments,
         private readonly RemoteNoteDocumentFetcher $noteDocumentFetcher,
         private readonly RemoteActorResolver $remoteActorResolver,
@@ -73,6 +74,7 @@ final class RemoteNoteUpserter
         bool $trackDelivery = true,
         ?array $receivedVia = null,
         bool $requireNewerPublicRevision = false,
+        bool $notifyDirectMessage = true,
     ): ?Post {
         $post = DB::transaction(fn (): ?Post => $this->upsertPostWithinTransaction(
             $note,
@@ -86,6 +88,7 @@ final class RemoteNoteUpserter
             $source,
             $receivedVia,
             $requireNewerPublicRevision,
+            $notifyDirectMessage,
         ));
         if ($trackDelivery && $post !== null) {
             $this->deliveryStats->record($post, $delivery ?? new DeliverySource);
@@ -109,6 +112,7 @@ final class RemoteNoteUpserter
         ?InboxItem $source,
         ?array $receivedVia,
         bool $requireNewerPublicRevision,
+        bool $notifyDirectMessage,
     ): ?Post {
         /** @var Post $post */
         $post = Post::query()->where('uri', $noteUri)->lockForUpdate()->first() ?? new Post(['uri' => $noteUri]);
@@ -142,13 +146,16 @@ final class RemoteNoteUpserter
             && $post->remote_updated_at !== null
             && $remoteUpdatedAt !== null
             && $remoteUpdatedAt->lessThan($post->remote_updated_at)) {
-            return $pollDocument !== null || $requireNewerPublicRevision ? null : $post;
+            return $post->isDirectMessage() || $pollDocument !== null || $requireNewerPublicRevision ? null : $post;
         }
 
-        $visibility = null;
+        $visibility = $this->visibilityFromAudience($note);
+        if ($post->isDirectMessage() && ($post->actor_id !== $actor->id || $visibility !== Post::VISIBILITY_DIRECT)) {
+            return null;
+        }
+
         if ($requireNewerPublicRevision) {
             $previousRevision = $post->remote_updated_at ?? $post->published_at;
-            $visibility = $this->visibilityFromAudience($note);
             if ($wasNew || ! $post->isPublished() || $post->actor_id !== $actor->id
                 || ! in_array($post->visibility, [Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED], true)
                 || $visibility !== $post->visibility
@@ -160,31 +167,19 @@ final class RemoteNoteUpserter
             $publishedAt = $post->published_at ?? $publishedAt;
         }
 
-        $quotedPost = null;
-        $quoteUri = null;
+        if ($directMessageThreadParent?->visibility === Post::VISIBILITY_DIRECT || $directMessageThreadParent?->conversation_id !== null) {
+            $visibility = Post::VISIBILITY_DIRECT;
+        }
 
-        if ($resolveQuote) {
-            $quoteUri = RemotePostObject::quoteUri($note);
-            $quotedPost = $this->resolveQuotedPost($note, $noteUri);
-
-            if ($quotedPost !== null && filled($quotedPost->uri)) {
-                $body = RemotePostObject::stripQuoteFallbackFromBody($body, $quotedPost->uri);
-            } elseif ($quoteUri !== null) {
-                $body = RemotePostObject::stripQuoteFallbackFromBody($body, $quoteUri);
+        $direct = $visibility === Post::VISIBILITY_DIRECT;
+        if ($direct) {
+            $recipient = $this->directRecipient($post, $actor, $note);
+            if ($recipient === null || ! $this->messagePolicy->canSend($actor, $recipient)) {
+                return null;
             }
         }
 
         $sensitive = (bool) ($note['sensitive'] ?? false);
-
-        $visibility ??= $this->visibilityFromAudience($note);
-
-        if ($directMessageThreadParent !== null && $directMessageThreadParent->visibility === Post::VISIBILITY_DIRECT) {
-            $visibility = Post::VISIBILITY_DIRECT;
-        } elseif (RemotePostObject::isExplicitDirectMessage($note)) {
-            $visibility = Post::VISIBILITY_DIRECT;
-        } elseif ($directMessageThreadParent !== null && $directMessageThreadParent->conversation_id !== null) {
-            $visibility = Post::VISIBILITY_DIRECT;
-        }
 
         $attributes = [
             'actor_id' => $actor->id,
@@ -200,13 +195,16 @@ final class RemoteNoteUpserter
             'remote_updated_at' => $remoteUpdatedAt ?? $post->remote_updated_at,
         ];
 
-        if ($resolveQuote) {
-            if ($quotedPost !== null) {
-                $attributes['quoted_post_id'] = $quotedPost->id;
-            } elseif ($quoteUri === null) {
-                $attributes['quoted_post_id'] = null;
+        // DirectMessageShareResolver checks private shares after linking the conversation.
+        if ($resolveQuote && ! $direct) {
+            $quoteUri = RemotePostObject::quoteUri($note);
+            $quotedPost = $this->resolveQuotedPost($note, $noteUri, $quoteUri);
+            if ($quoteUri !== null) {
+                $attributes['body'] = RemotePostObject::stripQuoteFallbackFromBody($body, $quotedPost?->uri ?: $quoteUri);
             }
-            // quoteUri presente ma non risolto: lascia l'eventuale citazione gia' in cache.
+            if ($quotedPost !== null || $quoteUri === null) {
+                $attributes['quoted_post_id'] = $quotedPost?->id;
+            }
         }
 
         $statsBefore = $wasNew ? [] : app(HashtagStats::class)->snapshot($post);
@@ -228,16 +226,21 @@ final class RemoteNoteUpserter
 
         RemoteReactionCountSync::applyFromNote($post, $note);
 
-        if ($wasNew) {
-            $this->attachAudienceRecipients($post, $note, $actor);
-            $this->attachTags($post, $note, $notifyMentions);
+        $generator = $note['generator'] ?? null;
+        if ($wasNew && ! $direct && ($generator['type'] ?? null) === 'Application') {
+            PostGenerator::recordFor($post, [
+                'name' => $generator['name'] ?? null,
+                'version' => $generator['softwareVersion'] ?? null,
+                'platform' => $generator['operatingSystem'] ?? null,
+            ]);
+        }
 
-            if ($post->visibility === Post::VISIBILITY_DIRECT) {
-                $this->directMessageLinker->link($post, $actor, $note, true, $directMessageThreadParent);
-            }
-        } elseif ($post->visibility === Post::VISIBILITY_DIRECT && $post->conversation_id === null) {
-            $this->attachAudienceRecipients($post, $note, $actor);
-            $this->directMessageLinker->link($post, $actor, $note, false, $directMessageThreadParent);
+        if ($direct && $post->conversation_id === null) {
+            $post->mentions()->firstOrCreate(['actor_id' => $recipient->id]);
+            $this->directMessageLinker->link($post, $actor, $recipient, $wasNew && $notifyDirectMessage);
+        } elseif (! $direct && $wasNew) {
+            $this->attachAudienceRecipients($post, RemotePostObject::recipientUris($note, $actor->uri), $actor);
+            $this->attachTags($post, $note, $notifyMentions);
         }
 
         $this->syncHashtags($post, $note);
@@ -314,10 +317,8 @@ final class RemoteNoteUpserter
     /**
      * @param  array<string, mixed>  $note
      */
-    private function resolveQuotedPost(array $note, string $quotingUri): ?Post
+    private function resolveQuotedPost(array $note, string $quotingUri, ?string $quoteUri): ?Post
     {
-        $quoteUri = RemotePostObject::quoteUri($note);
-
         if ($quoteUri === null || $quoteUri === '' || $quoteUri === $quotingUri) {
             return null;
         }
@@ -494,102 +495,29 @@ final class RemoteNoteUpserter
             return Post::VISIBILITY_DIRECT;
         }
 
-        $to = $this->audienceList($note['to'] ?? null);
-        $cc = $this->audienceList($note['cc'] ?? null);
+        $to = RemotePostObject::audienceList($note['to'] ?? null);
+        $cc = RemotePostObject::audienceList($note['cc'] ?? null);
 
-        if ($this->addressesPublic($to)) {
+        if (array_any($to, RemotePostObject::isPublicAudienceUri(...))) {
             return Post::VISIBILITY_PUBLIC;
         }
 
-        if ($this->addressesPublic($cc)) {
+        if (array_any($cc, RemotePostObject::isPublicAudienceUri(...))) {
             return Post::VISIBILITY_UNLISTED;
         }
 
-        if ($this->isDirectAudience($to, $cc)) {
-            return Post::VISIBILITY_DIRECT;
-        }
-
-        if ($to === [] && $cc === []) {
-            return Post::VISIBILITY_DIRECT;
-        }
-
-        return Post::VISIBILITY_FOLLOWERS;
-    }
-
-    /**
-     * Audience con soli destinatari specifici (stile DM Mastodon), senza Public
-     * ne' collection followers.
-     *
-     * @param  list<string>  $to
-     * @param  list<string>  $cc
-     */
-    private function isDirectAudience(array $to, array $cc): bool
-    {
-        $all = array_merge($to, $cc);
-
-        if ($all === []) {
-            return false;
-        }
-
-        foreach ($all as $address) {
-            if ($this->addressesPublic([$address]) || $this->isFollowersCollection($address) || $this->isGroupActorUri($address)) {
-                return false;
+        foreach (array_merge($to, $cc) as $address) {
+            if (str_ends_with($address, '/followers') || $this->isGroupActorUri($address)) {
+                return Post::VISIBILITY_FOLLOWERS;
             }
         }
 
-        return true;
+        return Post::VISIBILITY_DIRECT;
     }
 
     private function isGroupActorUri(string $address): bool
     {
         return Actor::query()->where('uri', $address)->where('type', Actor::TYPE_GROUP)->exists();
-    }
-
-    private function isFollowersCollection(string $address): bool
-    {
-        return str_ends_with($address, '/followers');
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function audienceList(mixed $value): array
-    {
-        if (is_string($value) && $value !== '') {
-            return [$value];
-        }
-
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $addresses = [];
-
-        foreach ($value as $item) {
-            if (is_string($item) && $item !== '') {
-                $addresses[] = $item;
-            }
-        }
-
-        return $addresses;
-    }
-
-    /**
-     * @param  list<string>  $addresses
-     */
-    private function addressesPublic(array $addresses): bool
-    {
-        foreach ($addresses as $address) {
-            if (in_array($address, [
-                NoteSerializer::PUBLIC_STREAM,
-                'as:Public',
-                'Public',
-            ], true)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function syncHashtags(Post $post, array $note): void
@@ -616,85 +544,62 @@ final class RemoteNoteUpserter
      *
      * @param  array<string, mixed>  $note
      */
-    public function attachTags(Post|Comment $target, array $note, bool $notifyMentions = true): void
+    private function attachTags(Post|Comment $target, array $note, bool $notifyMentions): void
     {
-        $tags = is_array($note['tag'] ?? null) ? $note['tag'] : [];
-
-        foreach ($tags as $tag) {
-            if (! is_array($tag)) {
+        foreach (RemotePostObject::mentionUris($note) as $uri) {
+            $query = Actor::query()->where('uri', $uri);
+            if ($target instanceof Post) {
+                $query->where('is_local', true);
+            }
+            $mentionedActor = $query->first();
+            if ($mentionedActor === null) {
                 continue;
             }
-
-            if (($tag['type'] ?? null) === 'Mention' && is_string($tag['href'] ?? null)) {
-                $query = Actor::query()->where('uri', $tag['href']);
-                if (! $target instanceof Comment) {
-                    $query->where('is_local', true);
-                }
-                $mentionedActor = $query->first();
-
-                if ($mentionedActor === null) {
-                    continue;
-                }
-
-                $created = Mention::query()->firstOrCreate(
-                    [
-                        'mentionable_type' => $target->getMorphClass(),
-                        'mentionable_id' => $target->id,
-                        'actor_id' => $mentionedActor->id,
-                    ],
-                );
-
-                if ($notifyMentions && $created->wasRecentlyCreated) {
-                    if ($target instanceof Post && $target->visibility === Post::VISIBILITY_DIRECT) {
-                        continue;
-                    }
-
-                    $this->notificationCreator->notify($mentionedActor, Notification::TYPE_MENTION, $target->actor, $target);
-                }
+            $mention = $target->mentions()->firstOrCreate(['actor_id' => $mentionedActor->id]);
+            if ($notifyMentions && $mention->wasRecentlyCreated) {
+                $this->notificationCreator->notify($mentionedActor, Notification::TYPE_MENTION, $target->actor, $target);
             }
         }
     }
 
-    /**
-     * Crea menzioni implicite dai campi to/cc (typical Mastodon DM addressing).
-     *
-     * @param  array<string, mixed>  $note
-     */
-    private function attachAudienceRecipients(Post $post, array $note, Actor $author): void
+    private function directRecipient(Post $post, Actor $author, array $note): ?Actor
     {
-        foreach ($this->audienceActorUris($note) as $uri) {
+        $audience = RemotePostObject::recipientUris($note, $author->uri);
+        if ($post->conversation_id !== null) {
+            $recipient = $post->conversation?->localRecipientFor($author);
+
+            return $audience === [] || in_array($recipient?->uri, $audience, true) ? $recipient : null;
+        }
+
+        // Textual mentions are a fallback only without explicit recipients.
+        if ($audience === []) {
+            $audience = RemotePostObject::mentionUris($note);
+        }
+        if ($audience === []) {
+            return null;
+        }
+        $locals = Actor::query()->where('is_local', true)->where('type', Actor::TYPE_PERSON)
+            ->whereIn('uri', $audience)->get()->keyBy('uri');
+        foreach ($audience as $uri) {
+            if ($locals->has($uri)) {
+                return $locals->get($uri);
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<string> $audience */
+    private function attachAudienceRecipients(Post $post, array $audience, Actor $author): void
+    {
+        foreach ($audience as $uri) {
             $actor = Actor::query()->where('uri', $uri)->first();
 
             if ($actor === null || $actor->id === $author->id) {
                 continue;
             }
 
-            Mention::query()->firstOrCreate([
-                'mentionable_type' => $post->getMorphClass(),
-                'mentionable_id' => $post->id,
-                'actor_id' => $actor->id,
-            ]);
+            $post->mentions()->firstOrCreate(['actor_id' => $actor->id]);
         }
-    }
-
-    /**
-     * @param  array<string, mixed>  $note
-     * @return list<string>
-     */
-    private function audienceActorUris(array $note): array
-    {
-        $uris = [];
-
-        foreach (['to', 'cc'] as $field) {
-            foreach ($this->audienceList($note[$field] ?? null) as $address) {
-                if ($this->addressesPublic([$address]) || $this->isFollowersCollection($address)) {
-                    continue;
-                }
-
-                $uris[] = $address;
-            }
-        }
-
-        return array_values(array_unique($uris));
     }
 }

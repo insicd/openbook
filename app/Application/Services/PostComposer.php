@@ -11,6 +11,7 @@ use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostAttachment;
+use App\Domain\Posts\PostGenerator;
 use App\Federation\Actors\Actor;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Serialization\ActivitySerializer;
@@ -52,7 +53,7 @@ final class PostComposer
     ) {}
 
     /**
-     * @param  array{title?: ?string, content_warning?: ?string, body: string, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images?: array<int, UploadedFile>, prepared_media?: array<int, PreparedMedia>, alt_texts?: array<int, ?string>}  $data
+     * @param  array{title?: ?string, content_warning?: ?string, body: string, generator?: array{name?: ?string, platform?: ?string, version?: ?string}, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images?: array<int, UploadedFile>, prepared_media?: array<int, PreparedMedia>, alt_texts?: array<int, ?string>}  $data
      */
     public function compose(Actor $author, array $data): Post
     {
@@ -91,6 +92,10 @@ final class PostComposer
                 'status' => Post::STATUS_PUBLISHED,
                 'published_at' => now(),
             ]);
+
+            if (isset($data['generator'])) {
+                PostGenerator::recordFor($post, $data['generator']);
+            }
 
             if ($pollDefinition !== null) {
                 $this->pollPublisher->create($post, $pollDefinition);

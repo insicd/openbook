@@ -48,18 +48,12 @@ class ConversationController extends Controller
         $viewer = $request->user()->actor;
         $paginator = $this->conversations->forActor($viewer);
 
-        $previews = [];
-        $unreadFlags = [];
-
-        foreach ($paginator as $conversation) {
-            $previews[$conversation->id] = $this->conversations->latestMessagePreview($conversation);
-            $unreadFlags[$conversation->id] = $this->readTracker->isUnread($conversation, $viewer);
-        }
+        $ids = $paginator->getCollection()->modelKeys();
 
         return view('messages.index', [
             'conversations' => $paginator,
-            'previews' => $previews,
-            'unreadFlags' => $unreadFlags,
+            'previews' => $this->conversations->previews($viewer, $ids),
+            'unreadFlags' => $this->readTracker->unreadFlags($viewer, $ids),
             'viewer' => $viewer,
             'quotedPost' => $this->quotedPostFromRequest($request),
             'quotedActor' => $this->quotedActorFromRequest($request),
@@ -73,11 +67,9 @@ class ConversationController extends Controller
 
         abort_unless($conversation->involves($viewer), 404);
 
-        $conversation->load(['participantLow.user.profile', 'participantHigh.user.profile']);
+        $conversation->load(ConversationListQuery::PARTICIPANT_RELATIONS);
         $other = $conversation->otherParticipant($viewer);
-        $messages = $this->conversations->messagesFor($conversation);
-
-        $this->readTracker->markRead($conversation, $viewer, $messages->last());
+        $messages = $this->conversations->messagesFor($conversation, $viewer);
 
         $canSend = $this->policy->canSend($viewer, $other);
 
@@ -91,6 +83,18 @@ class ConversationController extends Controller
             'quotedActor' => $this->quotedActorFromRequest($request),
             'quotedEvent' => $this->quotedEventFromRequest($request),
         ]);
+    }
+
+    public function read(Request $request, Conversation $conversation): Response
+    {
+        $viewer = $request->user()->actor;
+        abort_unless($conversation->involves($viewer), 404);
+
+        $data = $request->validate(['message_id' => ['required', 'uuid']]);
+        $message = $this->conversations->receivedMessage($conversation, $viewer, $data['message_id']) ?? abort(404);
+        $this->readTracker->markRead($conversation, $viewer, $message);
+
+        return response()->noContent();
     }
 
     public function openLocal(Request $request, string $username): RedirectResponse
@@ -123,6 +127,8 @@ class ConversationController extends Controller
 
         $actors = $this->mentionSuggest->forPrefix($prefix, $viewer, includeRemoteApplications: true);
 
+        $shareQuery = $actors->isEmpty() ? [] : $this->shareQueryParameters($request);
+
         return response()->json([
             'suggestions' => $actors->map(fn (Actor $actor) => [
                 'handle' => $actor->isLocal()
@@ -131,7 +137,7 @@ class ConversationController extends Controller
                 'display_name' => $actor->displayNameForText(),
                 'avatar_url' => $actor->avatarUrl(),
                 'is_local' => $actor->isLocal(),
-                'open_url' => $this->openUrlFor($actor, $this->shareQueryParameters($request)),
+                'open_url' => $this->openUrlFor($actor, $shareQuery),
             ])->values(),
         ]);
     }
@@ -165,8 +171,6 @@ class ConversationController extends Controller
     }
 
     /**
-     * Parametro ?quote= (post) o ?share= (profilo) da portare nel thread.
-     *
      * @return array<string, string>
      */
     private function shareQueryParameters(Request $request): array
@@ -249,45 +253,17 @@ class ConversationController extends Controller
         $conversation->load(['participantLow', 'participantHigh']);
         $recipient = $conversation->otherParticipant($viewer);
 
-        $quotedId = $request->validated('quoted_post_id') ?? null;
-        $quoted = $this->quotedPostResolver->resolveForShare(
-            $viewer,
-            is_string($quotedId) ? $quotedId : null,
-        );
-        $quotedActorId = $request->validated('quoted_actor_id') ?? null;
-        $quotedActor = $this->quotedActorResolver->resolveForShare(
-            $viewer,
-            is_string($quotedActorId) ? $quotedActorId : null,
-        );
-        $quotedEventId = $request->validated('quoted_event_id') ?? null;
-        $quotedEvent = $this->quotedEventResolver->resolveForShare(
-            $viewer,
-            is_string($quotedEventId) ? $quotedEventId : null,
-        );
-
         $post = $this->messageComposer->send(
             $viewer,
             $recipient,
-            (string) ($request->validated('body') ?? ''),
+            (string) $request->validated('body'),
             $conversation,
-            $quoted,
-            $quotedActor,
-            $quotedEvent,
+            $request->safe()->except('body'),
         );
 
-        $post->load([
-            'actor.user.profile',
-            'quotedPost.actor.user.profile',
-            'quotedPost.community.actor',
-            'quotedPost.media.thumbnail',
-            'quotedPost.hashtags',
-            'quotedActor.user.profile',
-            'quotedEvent.actor.user.profile',
-            'quotedEvent.location',
-            'quotedEvent.media.thumbnail',
-        ]);
-
         if ($request->expectsJson()) {
+            $post->load($this->conversations->messageRelations($viewer));
+
             return response()->json([
                 'message' => $this->messagePresenter->toArray($post, $viewer),
             ], 201);
@@ -319,11 +295,7 @@ class ConversationController extends Controller
         $afterId = $request->query('after');
         $afterId = is_string($afterId) && $afterId !== '' ? $afterId : null;
 
-        $messages = $this->conversations->messagesAfter($conversation, $afterId);
-
-        if ($afterId === null || $messages->isNotEmpty()) {
-            $this->readTracker->markRead($conversation, $viewer, $messages->last());
-        }
+        $messages = $this->conversations->messagesAfter($conversation, $viewer, $afterId);
 
         if ($messages->isNotEmpty()) {
             $last = $messages->last();

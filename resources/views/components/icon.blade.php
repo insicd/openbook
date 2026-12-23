@@ -8,6 +8,7 @@
 --}}
 @php
     $paths = [
+        'chart' => '<path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/>',
         'video' => '<rect x="3" y="5" width="12" height="14" rx="2"/><path d="m15 10 6-4v12l-6-4"/>',
         'shield' => '<path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7l-9-4Z"/>',
         'list' => '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',

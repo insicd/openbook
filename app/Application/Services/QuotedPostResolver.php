@@ -20,11 +20,10 @@ final class QuotedPostResolver
         $post = Post::query()
             ->with(Post::CARD_RELATIONS)
             ->whereKey($quotedPostId)
-            ->where('status', Post::STATUS_PUBLISHED)
-            ->visibleTo($viewer)
+            ->availableTo($viewer)
             ->first();
 
-        if ($post === null || $post->isDirectMessage() || $post->actor?->isRemotelySuspended()) {
+        if ($post?->actor?->isRemotelySuspended()) {
             return null;
         }
 

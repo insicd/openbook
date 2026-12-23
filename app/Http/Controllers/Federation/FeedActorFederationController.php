@@ -9,6 +9,7 @@ use App\Federation\Actors\Actor;
 use App\Federation\Serialization\ActivitySerializer;
 use App\Federation\Serialization\ActorSerializer;
 use App\Federation\Serialization\CollectionSerializer;
+use App\Federation\Serialization\NoteSerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Support\ActivityPubNegotiation;
 use Illuminate\Http\JsonResponse;
@@ -54,7 +55,7 @@ final class FeedActorFederationController extends Controller
         $perPage = (int) config('openbook.feed.per_page', 20);
         $pageNumber = max(1, (int) $page);
         $posts = (clone $query)
-            ->with(['actor.endpoints', 'media.thumbnail', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'community.actor', 'location'])
+            ->with(NoteSerializer::POST_RELATIONS)
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->forPage($pageNumber, $perPage)

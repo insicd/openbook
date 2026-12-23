@@ -10,7 +10,7 @@ use stdClass;
 
 trait ValidatesRestInput
 {
-    protected function validatedJson(Request $request, array $rules): array
+    protected function validatedJson(Request $request, array $rules, bool $raw = false): array
     {
         abort_unless($request->isJson(), 415);
         try {
@@ -21,7 +21,8 @@ trait ValidatesRestInput
         if (! $payload instanceof stdClass) {
             $this->invalid(['body' => ['The request body must be a JSON object.']]);
         }
-        $validator = Validator::make($request->json()->all(), $rules);
+        // Strict inputs distinguish explicit null from strings converted to null by middleware.
+        $validator = Validator::make($raw ? (array) $payload : $request->json()->all(), $rules);
         $errors = $validator->errors()->toArray();
         foreach (array_diff(array_keys((array) $payload), array_keys($rules)) as $field) {
             $errors[$field] = ['This field is not supported.'];

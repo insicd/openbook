@@ -8,18 +8,19 @@ final class CollectionPage
 {
     public readonly Collection $items;
 
-    private readonly ?string $nextAfter;
+    private readonly ?string $nextCursor;
 
-    public function __construct(Collection $rows, int $limit, string $cursorField = 'id')
+    public function __construct(Collection $rows, int $limit, string $cursorField = 'id', private readonly bool $backwards = false)
     {
-        $this->items = $rows->take($limit)->values();
-        $this->nextAfter = $rows->count() > $limit ? $this->items->last()->getAttribute($cursorField) : null;
+        $items = $rows->take($limit);
+        $this->nextCursor = $rows->count() > $limit ? $items->last()->getAttribute($cursorField) : null;
+        $this->items = ($backwards ? $items->reverse() : $items)->values();
     }
 
     public function nextUrl(string $url, array $query = []): ?string
     {
-        return $this->nextAfter === null
+        return $this->nextCursor === null
             ? null
-            : $url.'?'.http_build_query([...$query, 'after' => $this->nextAfter]);
+            : $url.'?'.http_build_query([...$query, ($this->backwards ? 'before' : 'after') => $this->nextCursor]);
     }
 }

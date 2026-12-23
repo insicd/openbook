@@ -28,6 +28,15 @@ Scrivi nella casella di composizione. Le icone nella barra inferiore aprono i
 controlli avanzati, come titolo, avviso sul contenuto, allegati, visibilità e
 sondaggio. Aprire un altro pannello conserva i valori già inseriti.
 
+Per ogni nuovo post inviato dal sito, il server registra OpenBook come
+applicazione di origine, la piattaforma Web e la versione in uso all’invio.
+Questi dati restano invariati durante l’elaborazione dei video e le modifiche
+successive. Eliminando il post si eliminano anche i dati di origine.
+
+Nel dettaglio del post, a destra degli hashtag e sopra le azioni, puoi vedere il nome dell’applicazione
+dichiarato dal client e, se presente, la piattaforma. Se manca il nome, la
+dicitura viene omessa. La versione non compare nella pagina.
+
 Il testo supporta Markdown, link, hashtag e menzioni. Puoi allegare immagini e
 audio; i video locali sono disponibili quando l’amministratore li abilita.
 I video richiedono elaborazione: la pubblicazione avviene quando questa termina.
@@ -144,7 +153,10 @@ scelte alla pubblicazione. Per i sondaggi di altri server, vedi
 ## Home, hashtag e ricerca
 
 La Home mostra in ordine cronologico inverso i tuoi post, quelli degli account
-seguiti e le loro condivisioni. Seguendo un hashtag entrano nella Home anche
+seguiti e le loro condivisioni. Mentre una richiesta di follow è in attesa,
+vedi già in Home i post e i rilanci di quell’account che puoi leggere.
+Per i post riservati ai follower serve l’accettazione della richiesta.
+Seguendo un hashtag entrano nella Home anche
 post pubblici pertinenti già conosciuti dall’istanza. Gli hashtag seguiti sono
 una preferenza privata del tuo account.
 
@@ -172,6 +184,19 @@ Il riquadro delle tendenze mostra hashtag usati di recente nei contenuti locali
 pubblici o non elencati. La Home e Mondo richiedono JavaScript per caricare i feed.
 Profili, community e pagine degli hashtag offrono anche link di paginazione
 quando JavaScript è disabilitato.
+
+## Applicazioni di origine dei post
+
+Solo gli amministratori possono accedere alla pagina Applicazioni. La pagina
+usa i filtri di `StatsQuery` sui post pubblici e conta quelli con dati di
+origine pubblicati negli ultimi 7, 30 (predefinito) o 90 giorni. Si può
+raggruppare per applicazione, per piattaforma o per combinazione di applicazione,
+piattaforma e versione. I valori mancanti restano visibili. Il dettaglio delle
+versioni resta escluso dai dati delle statistiche generali.
+
+I conteggi distinguono i post degli autori locali da quelli degli autori
+remoti, limitatamente ai post presenti sull’istanza. Le applicazioni dichiarano
+questi dati e il numero di post non consente di stimare le installazioni.
 
 ## Stats
 
@@ -343,11 +368,26 @@ La campanella apre le notifiche recenti; la pagina Notifiche contiene l’elenco
 completo. I badge si aggiornano mentre la scheda è visibile. Le notifiche push
 sono disponibili quando abilitate e autorizzate nel browser.
 
-La sezione **Messaggi** raccoglie le conversazioni private. Nuovi messaggi nella
-stessa conversazione aggiornano la relativa notifica. Aprire la conversazione
-la segna come letta; leggere le sole notifiche generali mantiene distinto lo
-stato di lettura dei messaggi. Il thread segue l’ordine di arrivo sull’istanza,
+La sezione **Messaggi** raccoglie le conversazioni private. I messaggi di
+testo aggiornano una sola notifica per conversazione. Ogni condivisione
+riconosciuta ha una notifica distinta, anche se accompagnata da testo o se
+lo stesso contenuto viene inviato più volte. La notifica apre la chat.
+
+La chat segna come lette le notifiche fino all’ultimo messaggio ricevuto
+apparso nella scheda visibile. Le successive restano da leggere. Inviare,
+scaricare messaggi o leggere le notifiche generali lascia invariata la
+posizione di lettura. Il thread segue l’ordine di arrivo sull’istanza,
 mentre la data mostrata sul messaggio resta quella della pubblicazione originale.
+
+Durante l’aggiornamento, le posizioni di lettura riferite a un messaggio
+proprio vengono spostate sull’ultimo messaggio ricevuto disponibile che lo
+precede, oppure azzerate se non ce ne sono. Le posizioni già valide e quelle
+il cui messaggio è stato rimosso fisicamente restano invariate.
+
+Un messaggio può includere un solo riferimento a un post, un profilo, un
+evento o un hashtag. Chat e anteprime verificano la visibilità per chi legge.
+Il riferimento a un hashtag esistente è separato dai tag che indicizzano i
+post. Aprirlo non attiva il follow e la condivisione resta privata.
 
 ## Mondo, community ed eventi
 

@@ -26,6 +26,19 @@ use Throwable;
  */
 final class NotificationCreator
 {
+    public function notifyMessage(Actor $recipient, Actor $sender, Post $message): void
+    {
+        if (! $recipient->isPerson()) {
+            return;
+        }
+
+        $shareId = $message->quoted_post_id ?? $message->quoted_actor_id
+            ?? $message->quoted_event_id ?? $message->quoted_hashtag_id;
+        $type = $shareId === null ? Notification::TYPE_DIRECT_MESSAGE : Notification::TYPE_CONTENT_SHARED;
+
+        $this->notify($recipient, $type, $sender, $message);
+    }
+
     public function notify(Actor $recipientActor, string $type, ?Actor $causedBy, Model $notifiable): ?Notification
     {
         if (! $recipientActor->isLocal() || $recipientActor->user_id === null) {

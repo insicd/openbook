@@ -31,10 +31,10 @@ trait PaginatesRestCollections
         return $values;
     }
 
-    protected function pageResponse(Request $request, ?CollectionPage $page, array $parameters, callable $serialize): Response
+    protected function pageResponse(Request $request, ?CollectionPage $page, array $parameters, callable $serialize, string $cursor = 'after'): Response
     {
         if ($page === null) {
-            $this->invalid(['after' => ['The reference item is unavailable in this list.']]);
+            $this->invalid([$cursor => ['The reference item is unavailable in this list.']]);
         }
 
         $response = response()->json($page->items->map($serialize));

@@ -23,6 +23,14 @@ class Hashtag extends Model
         'name',
     ];
 
+    public static function forMessageShare(string $name, bool $create = false): ?self
+    {
+        $tag = $create ? self::query()->firstOrCreate(['name' => $name]) : self::query()->where('name', $name)->first();
+
+        // An accent-insensitive collation can match a different tag.
+        return $tag?->name === $name ? $tag : null;
+    }
+
     public function posts(): BelongsToMany
     {
         return $this->belongsToMany(Post::class, 'post_hashtags');

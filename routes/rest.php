@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Rest\V1\CollectionController;
+use App\Http\Controllers\Rest\V1\ConversationController;
 use App\Http\Controllers\Rest\V1\FollowRequestController;
 use App\Http\Controllers\Rest\V1\HashtagController;
 use App\Http\Controllers\Rest\V1\HashtagFollowController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Rest\V1\HashtagPostController;
 use App\Http\Controllers\Rest\V1\InstanceController;
 use App\Http\Controllers\Rest\V1\MeController;
 use App\Http\Controllers\Rest\V1\MePostController;
+use App\Http\Controllers\Rest\V1\MessageController;
 use App\Http\Controllers\Rest\V1\NotificationController;
 use App\Http\Controllers\Rest\V1\PersonController;
 use App\Http\Controllers\Rest\V1\PersonFollowController;
@@ -23,6 +25,7 @@ Route::get('/instance', [InstanceController::class, 'show'])->name('rest.v1.inst
 Route::get('/search', SearchController::class)->name('rest.v1.search');
 Route::get('/me', [MeController::class, 'show'])->name('rest.v1.me.show');
 Route::get('/me/posts', [MePostController::class, 'index'])->name('rest.v1.me.posts');
+Route::get('/me/conversations', [ConversationController::class, 'index'])->name('rest.v1.me.conversations.index');
 Route::get('/me/notifications', [NotificationController::class, 'index'])->name('rest.v1.me.notifications.index');
 Route::get('/me/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('rest.v1.me.notifications.unread-count');
 Route::patch('/me/notifications', [NotificationController::class, 'read'])->name('rest.v1.me.notifications.read-all');
@@ -41,6 +44,12 @@ Route::patch('/posts/{postId}', [PostController::class, 'update'])->name('rest.v
 Route::delete('/posts/{postId}', [PostController::class, 'destroy'])->name('rest.v1.posts.destroy');
 Route::put('/posts/{postId}/like', [PostController::class, 'like'])->name('rest.v1.posts.like');
 Route::delete('/posts/{postId}/like', [PostController::class, 'unlike'])->name('rest.v1.posts.unlike');
+Route::post('/persons/{personId}/messages', [MessageController::class, 'toPerson'])->name('rest.v1.persons.messages.store');
+Route::get('/conversations/{conversationId}', [ConversationController::class, 'show'])->name('rest.v1.conversations.show');
+Route::patch('/conversations/{conversationId}', [ConversationController::class, 'update'])->name('rest.v1.conversations.update');
+Route::get('/conversations/{conversationId}/messages', [MessageController::class, 'index'])->name('rest.v1.conversations.messages.index');
+Route::post('/conversations/{conversationId}/messages', [MessageController::class, 'toConversation'])->name('rest.v1.conversations.messages.store');
+
 Route::get('/persons/{personId}', [PersonController::class, 'show'])->name('rest.v1.persons.show');
 Route::get('/persons/{personId}/follow', [PersonFollowController::class, 'show'])->name('rest.v1.persons.follow.show');
 Route::put('/persons/{personId}/follow', [PersonFollowController::class, 'store'])->name('rest.v1.persons.follow.store');

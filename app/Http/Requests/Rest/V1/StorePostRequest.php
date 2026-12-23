@@ -4,10 +4,12 @@ namespace App\Http\Requests\Rest\V1;
 
 use App\Application\Services\NearestCityFinder;
 use App\Domain\Posts\Post;
+use App\Domain\Posts\PostGenerator;
 use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Requests\Posts\AttachmentRules;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -36,7 +38,6 @@ final class StorePostRequest extends FormRequest
         }
         try {
             $payload = json_decode($json, flags: JSON_THROW_ON_ERROR);
-            $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             abort(400);
         }
@@ -44,7 +45,20 @@ final class StorePostRequest extends FormRequest
             $this->invalid(['body' => ['The post must be a JSON object.']]);
         }
         $this->payload = $payload;
-        $this->postData = $this->multipart ? $data : $this->json()->all();
+        if (! $this->multipart) {
+            $this->postData = $this->json()->all();
+
+            return;
+        }
+
+        $this->postData = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        // The multipart JSON part bypasses Laravel's TrimStrings middleware.
+        if (is_array($this->postData['postGenerator'] ?? null)) {
+            $this->postData['postGenerator'] = array_map(
+                static fn ($value) => is_string($value) ? Str::trim($value) : $value,
+                $this->postData['postGenerator']
+            );
+        }
     }
 
     public function validationData(): array
@@ -61,6 +75,10 @@ final class StorePostRequest extends FormRequest
                 'regex:/\S/u',
                 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
+            'postGenerator' => ['sometimes', 'array'],
+            'postGenerator.name' => ['nullable', 'string', 'max:'.PostGenerator::NAME_LIMIT],
+            'postGenerator.platform' => ['nullable', 'string', 'max:'.PostGenerator::PLATFORM_LIMIT],
+            'postGenerator.version' => ['nullable', 'string', 'max:'.PostGenerator::VERSION_LIMIT],
             'postAttributes' => ['sometimes', 'array'],
             'postAttributes.postLocation' => ['sometimes', 'array', 'required_array_keys:locationLatitude,locationLongitude'],
             'postAttributes.postLocation.locationLatitude' => ['required_with:postAttributes.postLocation', 'numeric:strict', 'between:-90,90'],
@@ -85,7 +103,9 @@ final class StorePostRequest extends FormRequest
             if (is_string($content) && $content !== '' && ! preg_match('/\S/u', $content)) {
                 $validator->errors()->add('postContent', 'The text must not consist only of whitespace.');
             }
-            foreach (['postAttributes' => $this->payload->postAttributes ?? null,
+            foreach ([
+                'postGenerator' => $this->payload->postGenerator ?? null,
+                'postAttributes' => $this->payload->postAttributes ?? null,
                 'postAttributes.postLocation' => $this->payload->postAttributes->postLocation ?? null] as $field => $value) {
                 if ($value !== null && ! $value instanceof \stdClass) {
                     $validator->errors()->add($field, 'This field must be a JSON object.');
@@ -138,6 +158,7 @@ final class StorePostRequest extends FormRequest
         }
 
         return ['body' => $values['postContent'], 'visibility' => $values['postVisibility'],
+            'generator' => $values['postGenerator'] ?? null,
             'images' => $files, 'alt_texts' => $altTexts, 'location_id' => $city?->geoname_id];
     }
 

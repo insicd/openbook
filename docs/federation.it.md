@@ -156,6 +156,62 @@ I contenuti di alcuni servizi dipendono dalle loro modalità di federazione:
 per esempio Threads rende disponibili i post ricevuti dopo il follow quando
 l’account ha abilitato la condivisione sul Fediverso.
 
+## Applicazione di origine
+
+Quando disponibile, OpenBook include l’applicazione di origine nella proprietà
+ActivityStreams `generator` del post (`Note` o `Question`). L’oggetto
+`Application` può contenere `name`, `operatingSystem` e `softwareVersion`.
+Nel contesto JSON-LD OpenBook associa gli ultimi due campi a
+[operatingSystem](https://schema.org/operatingSystem) e
+[softwareVersion](https://schema.org/softwareVersion).
+
+L’applicazione dichiara i propri dati. **La versione è consultabile sui post
+pubblici via ActivityPub**, anche se viene omessa nelle risposte REST.
+I post per soli follower mantengono gli stessi destinatari. Commenti
+e messaggi privati non includono il generatore.
+
+OpenBook legge l’applicazione incorporata alla prima importazione del post.
+Ignora i campi non validi senza scaricare i link alle applicazioni. Le
+modifiche conservano i metadati originali. Altri server possono ignorarli.
+
+## Condivisioni nei messaggi privati
+
+OpenBook verifica le preferenze del destinatario locale prima di salvare
+un messaggio privato o una sua modifica e prima di recuperare il contenuto
+condiviso. Con «Solo i tuoi follower» la richiesta di follow deve essere
+accettata. I messaggi ignorati non generano notifiche.
+
+Se una modifica sostituisce il post condiviso con un `quoteUrl` che non
+si riesce a risolvere, la vecchia anteprima scompare e il link presente
+nel testo rimane leggibile.
+
+Una risposta privata indirizzata a un’altra persona va nella chat con
+il nuovo destinatario. Il destinatario esplicito ha la precedenza sulle
+menzioni nel testo e sul messaggio padre. Un aggiornamento non può
+spostare un messaggio esistente in un’altra conversazione o renderlo pubblico.
+
+Quando condividi un post, un profilo, un evento o un hashtag in chat,
+Openbook invia un riferimento in `attachment` insieme agli eventuali media.
+Il messaggio include un link leggibile anche se non aggiungi testo.
+Il link a un profilo remoto punta al server di origine. Condividere un
+profilo non aggiunge quella persona alla conversazione. Per gli hashtag,
+il link nel testo punta alla pagina del tag sul server del mittente.
+
+In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
+`attachment` o [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.
+Un allegato esplicito di tipo `Hashtag`
+apre la pagina locale del tag. Openbook usa il nome senza interrogare il
+link remoto né seguire il tag. Un hashtag nel testo o nel solo campo `tag`
+non genera una scheda. Se il database locale trova un nome diverso,
+ad esempio `#café` per `#cafe`, Openbook conserva testo e link originali
+senza allegare l’altro hashtag.
+
+Openbook mostra al massimo una scheda per messaggio. Riferimenti coincidenti
+producono una sola scheda. Se sono discordanti, il testo e i link restano
+intatti. Per un post, profilo o evento sconosciuto, Openbook prova a
+recuperarlo dall’origine. La condivisione non modifica i permessi di lettura.
+Altri software possono mostrare soltanto il link.
+
 ## Profili remoti
 
 I campi del profilo, la biografia e le immagini sono aggiornati dalle informazioni

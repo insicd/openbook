@@ -64,6 +64,10 @@ class Notification extends Model
 
     public const TYPE_DIRECT_MESSAGE = 'direct_message';
 
+    public const TYPE_CONTENT_SHARED = 'content_shared';
+
+    private const MESSAGE_TYPES = [self::TYPE_DIRECT_MESSAGE, self::TYPE_CONTENT_SHARED];
+
     public const TYPE_EVENT_JOIN_ACCEPTED = 'event_join_accepted';
 
     public const TYPE_EVENT_JOIN_REJECTED = 'event_join_rejected';
@@ -96,13 +100,18 @@ class Notification extends Model
 
     public function scopeForDirectConversation(Builder $query, string $recipientId, string $conversationId): Builder
     {
-        return $query
-            ->where('recipient_id', $recipientId)
-            ->where('type', self::TYPE_DIRECT_MESSAGE)
+        $messages = Post::query()->select('id')->where('conversation_id', $conversationId);
+
+        return $query->forMessages($recipientId, $messages, [self::TYPE_DIRECT_MESSAGE]);
+    }
+
+    /** @param  Builder<Post>  $messageIds */
+    public function scopeForMessages(Builder $query, string $recipientId, Builder $messageIds, array $types = self::MESSAGE_TYPES): Builder
+    {
+        return $query->where('recipient_id', $recipientId)
+            ->whereIn('type', $types)
             ->where('notifiable_type', (new Post)->getMorphClass())
-            ->whereIn('notifiable_id', Post::query()
-                ->select('id')
-                ->where('conversation_id', $conversationId));
+            ->whereIn('notifiable_id', $messageIds);
     }
 
     public function recipient(): BelongsTo
@@ -123,6 +132,11 @@ class Notification extends Model
     public function pushNotification(): HasOne
     {
         return $this->hasOne(PushNotification::class);
+    }
+
+    public function isMessage(): bool
+    {
+        return in_array($this->type, self::MESSAGE_TYPES, true);
     }
 
     public function isRead(): bool
@@ -321,11 +335,12 @@ class Notification extends Model
     {
         $target = $this->notifiable;
 
-        if ($target instanceof Post) {
-            if ($target->conversation_id !== null && $this->type === self::TYPE_DIRECT_MESSAGE) {
-                return route('messages.show', $target->conversation_id);
-            }
+        if ($this->isMessage()) {
+            return $target instanceof Post && $target->isDirectMessage()
+                ? route('messages.show', $target->conversation_id) : null;
+        }
 
+        if ($target instanceof Post) {
             return route('posts.show', $target);
         }
 

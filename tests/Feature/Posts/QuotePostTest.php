@@ -332,13 +332,16 @@ class QuotePostTest extends TestCase
         ]);
         $original = app(PostComposer::class)->compose($author->actor, ['body' => 'Originale federato.']);
         $quote = app(PostComposer::class)->compose($quoter->actor, [
-            'body' => 'Citazione federata.',
+            'body' => 'Citazione federata. #foto',
             'quoted_post_id' => $original->id,
         ]);
 
         Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Create'
             && $job->activity['object']['id'] === url('/posts/'.$quote->id)
             && $job->activity['object']['quoteUrl'] === url('/posts/'.$original->id)
+            && ! isset($job->activity['object']['attachment'])
+            && $job->activity['object']['tag'][0]['type'] === 'Hashtag'
+            && $job->activity['object']['tag'][0]['name'] === '#foto'
         );
         Queue::assertNotPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Announce');
 

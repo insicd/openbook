@@ -150,6 +150,58 @@ blocks access, the image may become unavailable. Content from some services
 depends on their federation behavior: for example, Threads makes posts received
 after following available when the account has enabled Fediverse sharing.
 
+## Publishing application
+
+When available, OpenBook includes the publishing application in the
+ActivityStreams `generator` of a post (`Note` or `Question`). The embedded
+`Application` can include `name`, `operatingSystem` and `softwareVersion`.
+OpenBook maps the latter two fields to [operatingSystem](https://schema.org/operatingSystem)
+and [softwareVersion](https://schema.org/softwareVersion) in the JSON-LD context.
+
+The application is self-reported. **The version can be read on public posts
+via ActivityPub**, even though REST responses omit it. Followers-only posts
+keep their audience. Comments and private messages omit the generator.
+
+OpenBook reads the embedded application when first importing a post.
+It ignores invalid fields and does not fetch application links. Edits
+preserve the original metadata. Other servers may ignore these fields.
+
+## Sharing in private messages
+
+OpenBook checks the local recipient’s preferences before storing a private
+message or edit and before fetching shared content. The followers-only
+setting requires an accepted follow. Ignored messages generate no notifications.
+
+If an edit replaces the shared post with a `quoteUrl` that cannot be
+resolved, the old preview disappears and the link in the text remains readable.
+
+A private reply addressed to a different person goes to the conversation
+with that recipient. An explicit recipient takes precedence over mentions
+in the text and the parent message. An update cannot move an existing
+message to another conversation or make it public.
+
+When you share a post, profile, event or hashtag in a chat, Openbook sends
+one reference in `attachment` alongside any media. The message includes
+a readable link even when you add no text. Remote profile links point to
+the original server. Sharing a profile does not add that person to the
+conversation. The link in the text points to the hashtag page
+on the sending server.
+
+On receipt, Openbook recognises posts, profiles and events shared through
+`attachment` or [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.
+An explicit `Hashtag` attachment opens
+the local tag page. Openbook uses the name without fetching the remote
+link or following the tag. A hashtag in the text or in `tag` alone does
+not create a card. If the local database matches a different spelling
+such as `#café` for `#cafe`, Openbook keeps the original text and link
+without attaching the other hashtag.
+
+Openbook shows at most one card per message. Matching references produce
+one card. Conflicting references leave the original text and links intact.
+For an unknown post, profile or event, Openbook tries to fetch it from its
+origin. Sharing does not change read permissions. Other software may show
+only the link.
+
 ## Remote profiles
 
 Profile fields, biography and images are updated from information published by

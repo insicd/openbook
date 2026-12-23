@@ -26,6 +26,7 @@ class PostControllerTest extends TestCase
 
         $response = $this->actingAs($user)->post(route('posts.store'), [
             'body' => 'Il mio post dalla richiesta HTTP.',
+            'generator' => ['name' => 'Forged'],
             'visibility' => Post::VISIBILITY_PUBLIC,
         ]);
 
@@ -39,6 +40,12 @@ class PostControllerTest extends TestCase
         $post = Post::query()->where('body', 'Il mio post dalla richiesta HTTP.')->first();
         $this->assertNotNull($post);
         $response->assertRedirect(route('posts.show', $post));
+        $this->assertDatabaseHas('post_generators', [
+            'post_id' => $post->id,
+            'software' => 'OpenBook',
+            'platform' => 'Web',
+            'version' => config('openbook.version'),
+        ]);
         $this->assertDatabaseHas('posts', [
             'actor_id' => $user->actor->id,
             'body' => 'Il mio post dalla richiesta HTTP.',
@@ -203,6 +210,7 @@ class PostControllerTest extends TestCase
         $author = $this->createFullAccount('proprietario');
         $post = $this->publishPost($author, 'Post da eliminare.');
 
+        $post->generator()->create(['software' => 'Example']);
         $stranger = $this->createFullAccount('nonproprietario');
 
         $this->actingAs($stranger)->delete(route('posts.destroy', $post))->assertForbidden();
@@ -211,6 +219,7 @@ class PostControllerTest extends TestCase
 
         $post->refresh();
         $this->assertSame(Post::STATUS_DELETED, $post->status);
+        $this->assertNull($post->generator);
         $this->assertSame('', $post->body);
     }
 

@@ -9,7 +9,6 @@ use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Inbox\RemoteEventIngester;
 use App\Federation\Inbox\RemoteEventObject;
 use App\Federation\Inbox\RemoteNoteDocumentFetcher;
-use App\Federation\Inbox\RemotePostObject;
 
 /** Risolve e importa un Event pubblico cercato tramite il suo URL remoto. */
 final class RemoteEventUrlResolver
@@ -49,10 +48,7 @@ final class RemoteEventUrlResolver
             return null;
         }
 
-        $actorUri = RemoteEventObject::creatorUri($event)
-            ?? RemotePostObject::actorUris($event['attributedTo'] ?? null)[0]
-            ?? null;
-
+        $actorUri = RemoteEventObject::primaryAuthorUri($event);
         if ($actorUri === null) {
             return null;
         }

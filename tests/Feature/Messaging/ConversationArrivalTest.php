@@ -43,8 +43,8 @@ class ConversationArrivalTest extends TestCase
         $viewer = $this->createFullAccount('viewer');
         $alice = $this->createFullAccount('alice');
         $bob = $this->createFullAccount('bob');
-        $first = app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Primo');
-        app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Secondo');
+        app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Primo');
+        $second = app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Secondo');
         app(MessageComposer::class)->send($bob->actor, $viewer->actor, 'Altra chat');
         app(MessageComposer::class)->send($alice->actor, $bob->actor, 'Non del viewer');
 
@@ -58,7 +58,7 @@ class ConversationArrivalTest extends TestCase
         $feed->assertOk()->assertJsonPath('unread_count', 0)->assertJsonPath('unread_conversations_count', 2);
         $etag = $feed->headers->get('ETag');
 
-        $this->get(route('messages.show', $first->conversation_id))->assertOk();
+        $this->confirmRead($second);
         $feed = $this->withHeader('If-None-Match', $etag)->getJson(route('notifications.feed'));
         $feed->assertOk()->assertJsonPath('unread_count', 0)->assertJsonPath('unread_conversations_count', 1);
         $this->assertNotSame($etag, $feed->headers->get('ETag'));
@@ -77,7 +77,8 @@ class ConversationArrivalTest extends TestCase
         $viewer = $this->createFullAccount('viewer');
         $sender = $this->createFullAccount('sender');
         $first = app(MessageComposer::class)->send($sender->actor, $viewer->actor, 'Primo');
-        $this->actingAs($viewer)->get(route('messages.show', $first->conversation_id))->assertOk();
+        $this->actingAs($viewer);
+        $this->confirmRead($first);
         $this->travel(1)->minute();
         $newMessages = [];
         for ($i = 0; $i < 51; $i++) {
@@ -86,12 +87,15 @@ class ConversationArrivalTest extends TestCase
 
         $response = $this->getJson(route('messages.feed', $first->conversation_id).'?after='.$first->id);
         $response->assertOk()->assertJsonCount(50, 'messages');
+        $this->confirmRead($newMessages[49]);
         $this->assertSame(1, app(ConversationReadTracker::class)->unreadCountFor($viewer->actor));
         $this->assertSame(1, Notification::query()->where('recipient_id', $viewer->id)->whereNull('read_at')->count());
 
         $this->withHeader('If-None-Match', $response->headers->get('ETag'))
             ->getJson(route('messages.feed', $first->conversation_id).'?after='.$response->json('messages.49.id'))
             ->assertOk()->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.id', $newMessages[50]->id);
+        $this->assertSame(1, app(ConversationReadTracker::class)->unreadCountFor($viewer->actor));
+        $this->confirmRead($newMessages[50]);
         $this->assertSame(0, app(ConversationReadTracker::class)->unreadCountFor($viewer->actor));
     }
 
@@ -137,12 +141,13 @@ class ConversationArrivalTest extends TestCase
         $bob = $this->createFullAccount('bob');
         $a = app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Chat A');
         $b = app(MessageComposer::class)->send($bob->actor, $viewer->actor, 'Chat B');
-        $this->actingAs($viewer)->get(route('messages.show', $b->conversation_id))->assertOk();
-        $this->get(route('messages.show', $a->conversation_id))->assertOk();
+        $this->actingAs($viewer);
+        $this->confirmRead($b);
+        $this->confirmRead($a);
         $this->travel(1)->minute();
-        app(MessageComposer::class)->send($bob->actor, $viewer->actor, 'Nuovo B');
-        app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Nuovo A');
-        $this->getJson(route('messages.feed', $a->conversation_id).'?after='.$a->id)->assertOk();
+        $newB = app(MessageComposer::class)->send($bob->actor, $viewer->actor, 'Nuovo B');
+        $newA = app(MessageComposer::class)->send($alice->actor, $viewer->actor, 'Nuovo A');
+        $this->confirmRead($newA);
         $response = $this->get(route('messages.index'))->assertOk()
             ->assertViewHas('unreadFlags', fn ($flags) => $flags[$b->conversation_id] && ! $flags[$a->conversation_id])
             ->assertSee(__('openbook.messages.unread'));
@@ -155,7 +160,7 @@ class ConversationArrivalTest extends TestCase
         }
         $this->assertSame(1, app(ConversationReadTracker::class)->unreadCountFor($viewer->actor));
 
-        $this->get(route('messages.show', $b->conversation_id))->assertOk();
+        $this->confirmRead($newB);
         $this->get(route('messages.index'))->assertOk()->assertDontSee('ob-message-row__unread', false);
     }
 
@@ -166,7 +171,8 @@ class ConversationArrivalTest extends TestCase
         $viewer = $this->createFullAccount('viewer');
         $bob = $this->createFullAccount('bob');
         $b = app(MessageComposer::class)->send($bob->actor, $viewer->actor, 'Primo B');
-        $this->actingAs($viewer)->get(route('messages.show', $b->conversation_id))->assertOk();
+        $this->actingAs($viewer);
+        $this->confirmRead($b);
         app(MessageComposer::class)->send($bob->actor, $viewer->actor, 'Secondo B');
         $this->get(route('messages.index'))->assertOk()->assertViewHas('unreadFlags', fn ($flags) => $flags[$b->conversation_id]);
     }
@@ -176,13 +182,13 @@ class ConversationArrivalTest extends TestCase
         Queue::fake();
         $viewer = $this->createFullAccount('viewer');
         $remote = $this->createRemoteActor('sender');
-        $note = ['to' => [$viewer->actor->uri], 'cc' => []];
         $first = Post::query()->create(['actor_id' => $remote->id, 'body' => 'Primo remoto', 'visibility' => 'direct', 'status' => 'published', 'published_at' => now()->subMinutes(5)]);
-        app(DirectMessageLinker::class)->link($first, $remote, $note, true);
-        $this->actingAs($viewer)->get(route('messages.show', $first->conversation_id))->assertOk();
+        app(DirectMessageLinker::class)->link($first, $remote, $viewer->actor, true);
+        $this->actingAs($viewer);
+        $this->confirmRead($first);
         $this->travel(1)->minute();
         $delayed = Post::query()->create(['actor_id' => $remote->id, 'body' => 'Remoto importato in ritardo', 'visibility' => 'direct', 'status' => 'published', 'published_at' => now()->subMinutes(2)]);
-        app(DirectMessageLinker::class)->link($delayed, $remote, $note, true);
+        app(DirectMessageLinker::class)->link($delayed, $remote, $viewer->actor, true);
         $this->get(route('messages.index'))->assertOk()->assertViewHas('unreadFlags', fn ($flags) => $flags[$first->conversation_id]);
         $feed = $this->getJson(route('messages.feed', $first->conversation_id).'?after='.$first->id);
         $feed->assertOk()->assertJsonCount(1, 'messages')
@@ -191,7 +197,14 @@ class ConversationArrivalTest extends TestCase
         $this->get(route('messages.show', $first->conversation_id))->assertOk()
             ->assertSeeInOrder(['Primo remoto', 'Remoto importato in ritardo'])
             ->assertSee($delayed->published_at->format('d/m/Y H:i'));
+        $this->confirmRead($delayed);
         $this->assertSame(0, app(ConversationReadTracker::class)->unreadCountFor($viewer->actor));
         $this->assertSame($delayed->created_at->timestamp, Conversation::findOrFail($first->conversation_id)->last_message_at->timestamp);
+    }
+
+    private function confirmRead(Post $message): void
+    {
+        $this->postJson(route('messages.read', $message->conversation_id), ['message_id' => $message->id])
+            ->assertNoContent();
     }
 }

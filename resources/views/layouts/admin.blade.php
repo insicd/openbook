@@ -31,6 +31,9 @@
             </a>
             <hr class="ob-admin-nav__divider">
             @can('administer')
+                <a href="{{ route('admin.generators.index') }}" class="ob-side-nav__link {{ request()->routeIs('admin.generators.index') ? 'is-active' : '' }}">
+                    <x-icon name="chart" /> {{ __('openbook.admin.generators.nav') }}
+                </a>
                 <a href="{{ route('admin.settings.edit') }}" class="ob-side-nav__link {{ request()->routeIs('admin.settings.*') ? 'is-active' : '' }}">
                     <x-icon name="settings" /> {{ __('openbook.admin.nav.settings') }}
                 </a>

@@ -4,6 +4,7 @@ namespace App\Federation\Serialization;
 
 use App\Domain\Comments\Comment;
 use App\Domain\Feeds\FeedActorIdentity;
+use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostBodyRenderer;
@@ -11,6 +12,7 @@ use App\Federation\Actors\Actor;
 use App\Federation\Actors\LocalActorUrls;
 use App\Federation\Delivery\CommentAudience;
 use App\Federation\Replies\PostRepliesCollection;
+use App\Federation\Support\ObjectLink;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -25,6 +27,18 @@ final class NoteSerializer
 {
     public const PUBLIC_STREAM = 'https://www.w3.org/ns/activitystreams#Public';
 
+    private const BASE_RELATIONS = [
+        'actor.endpoints', 'media.thumbnail', 'hashtags', 'mentions.actor', 'quotedPost',
+        'community.actor', 'location', 'poll.options',
+    ];
+
+    public const POST_RELATIONS = [...self::BASE_RELATIONS, 'generator'];
+
+    private const GENERATOR_CONTEXT = [
+        'softwareVersion' => 'https://schema.org/softwareVersion',
+        'operatingSystem' => 'https://schema.org/operatingSystem',
+    ];
+
     public const HASHTAG_CONTEXT = ['Hashtag' => 'as:Hashtag'];
 
     /**
@@ -32,7 +46,8 @@ final class NoteSerializer
      */
     public static function forPost(Post $post, bool $includeInteractionTotals = false): array
     {
-        $post->loadMissing(['actor.endpoints', 'media', 'hashtags', 'mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent', 'community.actor', 'location', 'poll.options']);
+        $message = $post->visibility === Post::VISIBILITY_DIRECT || $post->conversation_id !== null;
+        $post->loadMissing($message ? self::BASE_RELATIONS : self::POST_RELATIONS);
 
         $actor = $post->actor;
         $uri = self::postUri($post);
@@ -43,23 +58,12 @@ final class NoteSerializer
             $post->setRelation('actor', $actor);
         }
 
-        if ($post->quotedPost !== null) {
-            $quotedUri = self::postUri($post->quotedPost);
-            // Fallback testuale per client che non conoscono quoteUrl: il link
-            // all'originale resta leggibile anche senza supporto nativo alle citazioni.
-            $content .= '<p><a href="'.e($quotedUri).'">'.e($quotedUri).'</a></p>';
-        }
-
-        if ($post->quotedActor !== null) {
-            // Pagina profilo su questa istanza (non l'URI ActivityPub remoto),
-            // cosi' il destinatario puo' seguire da Openbook.
-            $profileUrl = $post->quotedActor->profileUrl();
-            $content .= '<p><a href="'.e($profileUrl).'">'.e($profileUrl).'</a></p>';
-        }
-
-        if ($post->quotedEvent !== null) {
-            $eventUrl = route('events.show', $post->quotedEvent);
-            $content .= '<p><a href="'.e($eventUrl).'">'.e($eventUrl).'</a></p>';
+        $quoteUri = $post->quotedPost === null ? null : self::postUri($post->quotedPost);
+        $share = $post->isDirectMessage() ? self::messageShare($post, $quoteUri) : null;
+        $label = $share?->label ?? $quoteUri;
+        if ($label !== null) {
+            $url = e($label);
+            $content .= '<p><a href="'.$url.'">'.$url.'</a></p>';
         }
 
         $groupActors = self::groupActorsForPost($post);
@@ -82,8 +86,8 @@ final class NoteSerializer
             $note['name'] = $post->title;
         }
 
-        if ($post->quotedPost !== null) {
-            $note['quoteUrl'] = self::postUri($post->quotedPost);
+        if ($quoteUri !== null) {
+            $note['quoteUrl'] = $quoteUri;
         }
 
         if (filled($post->content_warning)) {
@@ -110,6 +114,9 @@ final class NoteSerializer
         }
 
         $attachments = self::attachmentsFor($post);
+        if ($share !== null) {
+            $attachments[] = $share->toArray();
+        }
 
         if ($attachments !== []) {
             $note['attachment'] = $attachments;
@@ -164,11 +171,55 @@ final class NoteSerializer
             $note = LocalPollSerializer::forPost($note, $post->poll);
         }
 
-        if ($post->hashtags->isNotEmpty()) {
+        if ($post->hashtags->isNotEmpty() || $share?->hashtag !== null) {
             $note['@context'] = [...(array) $note['@context'], self::HASHTAG_CONTEXT];
         }
 
+        if ($message || $post->generator === null) {
+            return $note;
+        }
+
+        $generator = $post->generator;
+        $note['generator'] = array_filter([
+            'type' => 'Application',
+            'name' => $generator->software,
+            'softwareVersion' => $generator->version,
+            'operatingSystem' => $generator->platform,
+        ], 'filled');
+        $context = array_intersect_key(self::GENERATOR_CONTEXT, $note['generator']);
+        if ($context !== []) {
+            $note['@context'] = [...(array) $note['@context'], $context];
+        }
+
         return $note;
+    }
+
+    private static function messageShare(Post $post, ?string $quoteUri): ?ObjectLink
+    {
+        if ($quoteUri !== null) {
+            return new ObjectLink($quoteUri, $quoteUri);
+        }
+
+        $post->loadMissing(['quotedActor', 'quotedEvent', 'quotedHashtag']);
+        if ($post->quotedActor !== null) {
+            $actor = $post->quotedActor;
+            $uri = $actor->activityPubId();
+
+            return new ObjectLink($uri, $actor->isLocal() ? $actor->profileUrl() : $uri);
+        }
+
+        if ($post->quotedEvent !== null) {
+            return new ObjectLink($post->quotedEvent->uri, route('events.show', $post->quotedEvent));
+        }
+
+        return $post->quotedHashtag === null ? null : self::hashtagLink($post->quotedHashtag);
+    }
+
+    private static function hashtagLink(Hashtag $tag): ObjectLink
+    {
+        $url = route('hashtags.show', $tag->name);
+
+        return new ObjectLink($url, $url, $tag->name);
     }
 
     /**
@@ -176,7 +227,7 @@ final class NoteSerializer
      */
     public static function forComment(Comment $comment, ?CommentAudience $audience = null): array
     {
-        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media']);
+        $comment->loadMissing(['actor.endpoints', 'parent.actor', 'post.actor', 'post.community.actor', 'mentions.actor', 'media.thumbnail']);
 
         $actor = $comment->actor;
         $uri = self::commentUri($comment);
@@ -428,8 +479,6 @@ final class NoteSerializer
      */
     private static function attachmentsFor(Post|Comment $content): array
     {
-        $content->loadMissing('media.thumbnail');
-
         return $content->media->map(function ($media) {
             $type = 'Image';
 
@@ -461,11 +510,7 @@ final class NoteSerializer
      */
     private static function hashtagTagsFor(Post $post): SupportCollection
     {
-        return $post->hashtags->map(fn ($hashtag) => [
-            'type' => 'Hashtag',
-            'href' => route('hashtags.show', $hashtag->name),
-            'name' => '#'.$hashtag->name,
-        ]);
+        return $post->hashtags->map(fn (Hashtag $tag) => self::hashtagLink($tag)->toArray());
     }
 
     /**

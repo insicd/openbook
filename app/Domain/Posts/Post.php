@@ -41,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $quoted_post_id
  * @property string|null $quoted_actor_id
  * @property string|null $quoted_event_id
+ * @property string|null $quoted_hashtag_id
  * @property string|null $title
  * @property string|null $content_warning
  * @property string $body
@@ -61,6 +62,7 @@ use Illuminate\Support\Carbon;
  * @property-read Post|null $quotedPost
  * @property-read Actor|null $quotedActor
  * @property-read Event|null $quotedEvent
+ * @property-read Hashtag|null $quotedHashtag
  */
 class Post extends Model
 {
@@ -77,6 +79,8 @@ class Post extends Model
     public const STATUS_PUBLISHED = 'published';
 
     public const STATUS_DELETED = 'deleted';
+
+    public const GENERATOR_LABEL = 'generator:post_id,software,platform';
 
     /**
      * Relazioni da eager-loadare insieme a ogni elenco di post, cosi' le
@@ -117,6 +121,7 @@ class Post extends Model
         'quoted_post_id',
         'quoted_actor_id',
         'quoted_event_id',
+        'quoted_hashtag_id',
         'title',
         'content_warning',
         'body',
@@ -181,7 +186,7 @@ class Post extends Model
     }
 
     /**
-     * Post citato (quote): presente solo sulle citazioni create localmente.
+     * Post citato o condiviso in un messaggio, anche tramite federazione.
      * nullOnDelete in migration: se l'originale sparisce, la citazione resta
      * come post autonomo senza card annidata.
      */
@@ -196,8 +201,7 @@ class Post extends Model
     }
 
     /**
-     * Profilo citato in un messaggio diretto: pagina locale Openbook
-     * ({@see Actor::profileUrl()}), non l'URI ActivityPub remoto.
+     * Profilo condiviso in un messaggio diretto, risolto sull'istanza locale.
      */
     public function quotedActor(): BelongsTo
     {
@@ -209,6 +213,11 @@ class Post extends Model
         return $this->belongsTo(Event::class, 'quoted_event_id');
     }
 
+    public function quotedHashtag(): BelongsTo
+    {
+        return $this->belongsTo(Hashtag::class, 'quoted_hashtag_id');
+    }
+
     public function attachments(): HasMany
     {
         return $this->hasMany(PostAttachment::class)->orderBy('position');
@@ -217,6 +226,11 @@ class Post extends Model
     public function poll(): HasOne
     {
         return $this->hasOne(Poll::class);
+    }
+
+    public function generator(): HasOne
+    {
+        return $this->hasOne(PostGenerator::class);
     }
 
     public function location(): HasOne

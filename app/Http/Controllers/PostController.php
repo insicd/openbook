@@ -37,6 +37,7 @@ class PostController extends Controller
     public function store(StorePostRequest $request, PostSubmission $submission): RedirectResponse|JsonResponse
     {
         $data = $request->validated();
+        $data['generator'] = ['name' => 'OpenBook', 'platform' => 'Web', 'version' => config('openbook.version')];
         $data['images'] = $request->file('images', []);
 
         $post = $submission->submit($request->user()->actor, $data);
@@ -176,11 +177,9 @@ class PostController extends Controller
         );
 
         if (! $wantsActivityPub && $post->isDirectMessage() && $viewer !== null) {
-            $post->loadMissing('conversation');
+            abort_unless($post->conversation?->involves($viewer), 404);
 
-            if ($post->conversation !== null && $post->conversation->involves($viewer)) {
-                return redirect()->route('messages.show', $post->conversation_id);
-            }
+            return redirect()->route('messages.show', $post->conversation_id);
         }
 
         if ($wantsActivityPub) {
@@ -204,7 +203,7 @@ class PostController extends Controller
             $post = Post::query()->whereKey($post->id)->visibleTo($viewer)->firstOrFail();
         }
 
-        $post->load(Post::CARD_RELATIONS);
+        $post->load([...Post::CARD_RELATIONS, Post::GENERATOR_LABEL]);
         Post::annotateViewerState([$post], $viewer);
 
         $comments = Comment::query()

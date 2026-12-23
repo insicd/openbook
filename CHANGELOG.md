@@ -19,6 +19,45 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- In Admin → Applicazioni gli amministratori possono confrontare i post
+  pubblici per app, piattaforma e versione dichiarate negli ultimi 7, 30 o
+  90 giorni, con conteggi separati per autori locali e remoti.
+- Il dettaglio web del post mostra a destra degli hashtag l’applicazione di origine
+  e l’eventuale piattaforma, per esempio «Pubblicato tramite ImagoBook (iOS)».
+- OpenBook invia e riceve l’applicazione di origine dei post tramite
+  `generator` in ActivityPub. La versione, se indicata, è consultabile sui
+  post pubblici anche se non compare nelle risposte REST.
+- Le app possono indicare nome, piattaforma e versione con `postGenerator`
+  alla creazione di un post via REST, anche con allegati. Il server rimuove
+  gli spazi iniziali e finali prima di verificare le lunghezze. Le risposte REST
+  mostrano solo nome e piattaforma quando disponibili.
+- Per i nuovi post pubblicati dal sito, OpenBook registra il nome del
+  software, la piattaforma web e la versione in uso al momento dell’invio.
+- Le app possono elencare le conversazioni private in ordine di ultima
+  attività con anteprima, stato di lettura e possibilità di risposta.
+- Le app possono scorrere lo storico di una chat privata con `before` e
+  recuperare i nuovi arrivi con `after`, senza segnare i messaggi come letti.
+- Le app possono consultare il dettaglio di una conversazione e confermare
+  la lettura fino a un messaggio ricevuto. La consultazione lascia invariata
+  la lettura. Una conferma arretrata da un altro dispositivo non fa
+  ricomparire messaggi già letti.
+- Le app possono inviare messaggi privati via REST a una persona o in una
+  conversazione esistente. Ogni messaggio può includere testo, un post,
+  un profilo, un evento o un hashtag. L’invio lascia invariata la lettura
+  dei messaggi precedenti.
+- Ogni condivisione ricevuta in chat ha una notifica distinta, anche quando
+  è accompagnata da testo. I messaggi di solo testo continuano a usare
+  una notifica per conversazione. La chat segna come lette solo le notifiche
+  fino all’ultimo messaggio visualizzato.
+- **Condivisioni nei messaggi privati federati**. Openbook invia e riceve
+  post, profili, eventi e hashtag tramite `attachment`, mantenendo un link
+  leggibile anche senza testo. I link ai profili remoti puntano al server
+  di origine. In ricezione resta il supporto ai riferimenti FEP-e232.
+  La chat mostra la scheda se il destinatario può accedere al contenuto.
+  Se i riferimenti sono discordanti, conserva il testo e i link originali.
+- Le chat e le anteprime dei messaggi mostrano gli hashtag condivisi.
+  Il riferimento apre la pagina del tag senza seguirlo automaticamente
+  né aggiungere il messaggio al feed pubblico.
 - **Hashtag nelle API REST**: dettaglio, elenco paginato dei tag seguiti
   e classifica delle tendenze come sul web. La ricerca senza filtro include
   profili e hashtag. Con `type=hashtag` o `type=profile` si ottiene una sola
@@ -66,6 +105,13 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e
+  `contentShared`, `notificationTarget` usa `conversationId` e `messageId`
+  al posto di `postId`. Le condivisioni includono `notificationShare` solo
+  finché il destinatario può accedere al contenuto.
+- La Home e la timeline REST includono i post e i rilanci già visibili degli
+  account con richiesta di follow in attesa. I post riservati ai follower
+  restano accessibili solo dopo l'accettazione.
 - **Payload REST dei post più tolleranti**: creazione e modifica ignorano i campi
   sconosciuti, anche nei metadati annidati e nelle richieste multipart. I campi
   riconosciuti mantengono le normali validazioni.
@@ -77,6 +123,26 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- I messaggi privati federati e le loro modifiche rispettano le preferenze
+  del destinatario. Con «Solo i tuoi follower» serve un follow accettato.
+- Per le chat esistenti, l’aggiornamento corregge le posizioni di lettura
+  riferite a messaggi propri senza segnare come letti gli arrivi successivi.
+- Se una modifica in chat sostituisce un post con un link non raggiungibile,
+  OpenBook conserva il nuovo link nel testo e rimuove la vecchia anteprima.
+- Una risposta privata federata indirizzata a un’altra persona va nella
+  chat con il nuovo destinatario. Una menzione nel testo non dà accesso
+  alla chat o al messaggio tramite il suo link. Un aggiornamento remoto
+  non può rendere pubblico un messaggio privato.
+- La chat applica anche gli aggiornamenti del solo allegato ricevuti
+  nello stesso secondo. Se il database confonde due hashtag con accenti
+  diversi, viene conservato il link originale senza mostrare il tag errato.
+- Dopo l’invio di un evento in chat, ricaricare la pagina non ripropone
+  l’evento nel modulo di invio.
+- La chat segna i messaggi come letti quando compaiono nella scheda visibile.
+  Inviare un messaggio o caricare la conversazione in background lascia
+  invariati i messaggi non letti e le relative notifiche.
+- La chat verifica i permessi di chi legge prima di mostrare le schede
+  dei contenuti condivisi, anche dopo un cambio di visibilità.
 - **Commenti federati**. Le istanze possono recuperare il thread di un post
   OpenBook tramite la collezione ActivityPub `replies`, dalle risposte più
   recenti. Il totale include le risposte federate annidate e la migrazione

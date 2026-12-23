@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Application\Services\DirectMessageLinker;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use Illuminate\Console\Command;
@@ -18,7 +17,7 @@ final class RepairDirectMessageCommentsCommand extends Command
 
     protected $description = 'Sposta in /messaggi i reply DM federati salvati per errore come commenti.';
 
-    public function handle(DirectMessageLinker $linker): int
+    public function handle(): int
     {
         $dryRun = (bool) $this->option('dry-run');
         $converted = 0;
@@ -28,7 +27,7 @@ final class RepairDirectMessageCommentsCommand extends Command
             ->where('status', Comment::STATUS_PUBLISHED)
             ->with('post')
             ->orderBy('created_at')
-            ->chunkById(100, function ($comments) use ($dryRun, $linker, &$converted): void {
+            ->chunkById(100, function ($comments) use ($dryRun, &$converted): void {
                 foreach ($comments as $comment) {
                     $parent = $comment->post;
 
@@ -47,14 +46,14 @@ final class RepairDirectMessageCommentsCommand extends Command
                         continue;
                     }
 
-                    DB::transaction(function () use ($comment, $parent, $linker, &$converted): void {
+                    DB::transaction(function () use ($comment, $parent, &$converted): void {
                         if (Post::query()->where('uri', $comment->uri)->exists()) {
                             $comment->delete();
 
                             return;
                         }
 
-                        $post = Post::query()->create([
+                        Post::query()->create([
                             'uri' => $comment->uri,
                             'actor_id' => $comment->actor_id,
                             'body' => $comment->body,
@@ -63,13 +62,6 @@ final class RepairDirectMessageCommentsCommand extends Command
                             'published_at' => $comment->created_at,
                             'conversation_id' => $parent->conversation_id,
                         ]);
-
-                        if ($parent->conversation_id === null) {
-                            $post->loadMissing('actor');
-                            $linker->link($post, $post->actor, ['to' => [], 'cc' => []], true, $parent);
-                        } elseif ($post->conversation_id !== $parent->conversation_id) {
-                            $post->update(['conversation_id' => $parent->conversation_id]);
-                        }
 
                         if ($parent->comments_count > 0) {
                             $parent->decrement('comments_count');

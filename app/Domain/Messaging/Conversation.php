@@ -66,6 +66,17 @@ class Conversation extends Model
         return $this->participantLow;
     }
 
+    public function localRecipientFor(Actor $sender): ?Actor
+    {
+        if (! $this->involves($sender)) {
+            return null;
+        }
+
+        $recipient = $this->otherParticipant($sender);
+
+        return $recipient->isLocal() && $recipient->isPerson() ? $recipient : null;
+    }
+
     public function involves(Actor $actor): bool
     {
         return $this->participant_low_id === $actor->id

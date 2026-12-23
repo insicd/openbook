@@ -19,31 +19,6 @@ final class ConversationMessagePresenter
      */
     public function toArray(Post $message, Actor $viewer): array
     {
-        $message->loadMissing([
-            'actor.user.profile',
-            'quotedPost.actor.user.profile',
-            'quotedPost.community.actor',
-            'quotedPost.media.thumbnail',
-            'quotedPost.hashtags',
-            'quotedActor.user.profile',
-            'quotedEvent.actor.user.profile',
-            'quotedEvent.location',
-            'quotedEvent.media.thumbnail',
-        ]);
-
-        $quoteHtml = '';
-
-        if ($message->quotedPost !== null) {
-            $quoteHtml = view('messages._quote', ['quotedPost' => $message->quotedPost])->render();
-        } elseif ($message->quotedActor !== null) {
-            $quoteHtml = view('messages._profile', [
-                'quotedActor' => $message->quotedActor,
-                'showFollow' => true,
-            ])->render();
-        } elseif ($message->quotedEvent !== null) {
-            $quoteHtml = view('messages._event', ['quotedEvent' => $message->quotedEvent])->render();
-        }
-
         return [
             'id' => $message->id,
             'mine' => $message->actor_id === $viewer->id,
@@ -51,7 +26,7 @@ final class ConversationMessagePresenter
             'published_at' => $message->published_at->toIso8601String(),
             'published_label' => $this->dates->format($message->published_at, 'd/m/Y H:i'),
             'body_html' => (string) PostBodyRenderer::render($message->body, $message->custom_emojis),
-            'quote_html' => $quoteHtml,
+            'quote_html' => trim(view('messages._share', ['message' => $message])->render()),
         ];
     }
 

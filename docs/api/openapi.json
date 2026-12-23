@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, conversations, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {
@@ -2513,6 +2513,484 @@
         }
       }
     },
+    "/persons/{personId}/messages": {
+      "post": {
+        "operationId": "sendMessageToPerson",
+        "summary": "Send a private message to a person",
+        "description": "Finds or creates the individual conversation with the recipient. Eligible remote application accounts can also receive messages. Requires a verified email. Sending leaves previous messages unread. Retrying can create another message.",
+        "tags": [
+          "Messages"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/SendMessage"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/MessageCreated"
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden",
+            "description": "Sending is forbidden by the account or recipient policy. An unverified email returns code emailVerificationRequired."
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/MessageInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/me/conversations": {
+      "get": {
+        "operationId": "listMyConversations",
+        "summary": "List my private conversations",
+        "description": "Returns conversations with at least one message arrival, most recent activity first. Higher conversationId values come first when arrival times match. The latest available message may be null after deletion. Reading this list leaves messages and notifications unchanged. Follow the next link and reconcile entries by conversationId because new activity can move conversations between pages.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of conversations for the authenticated participant. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Conversation"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput",
+            "description": "Invalid pagination parameters or a conversation ID unavailable in this list."
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}": {
+      "get": {
+        "operationId": "getConversation",
+        "summary": "Get a private conversation",
+        "description": "Returns the current state without marking messages or notifications as read. Only participants have access.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The conversation for this participant.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound",
+            "description": "The conversation does not exist or the authenticated person is not a participant."
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateConversation",
+        "summary": "Confirm the last read message",
+        "description": "After displaying incoming messages, confirm the most recent one shown. This marks conversation notifications through that message as read. Later messages remain unread. Repeated or earlier positions leave the current position unchanged. Local arrival time and then message ID determine the order.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchConversation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The conversation with the effective read position.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound",
+            "description": "The conversation does not exist or the authenticated person is not a participant."
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "description": "Invalid body, unsupported field, or the specified ID does not identify an available incoming message in this conversation.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/RestNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/conversations/{conversationId}/messages": {
+      "get": {
+        "operationId": "listConversationMessages",
+        "summary": "List messages in a private conversation",
+        "description": "Only participants can access this history. Without a cursor, returns the latest messages. Each page is ordered by messageReceivedAt and then messageId, oldest first. Use at most one cursor. Follow the next link to continue in the same direction, towards older messages by default. Reading history leaves message and notification read states unchanged.",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "name": "before",
+            "description": "Return messages immediately before this available message in the same conversation, excluding the message itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "after",
+            "description": "Return messages immediately after this available message in the same conversation, excluding the message itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of messages. An empty page is an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Message"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound",
+            "description": "The conversation does not exist or the authenticated person is not a participant."
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput",
+            "description": "Invalid limit, conflicting cursors, or a cursor that does not identify an available message in this conversation."
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "sendMessageToConversation",
+        "summary": "Send a message in an existing conversation",
+        "description": "Only participants can send. The conversation determines the recipient. Sending permission is checked again for each message. Requires a verified email. Sending leaves previous messages unread. Retrying can create another message.",
+        "tags": [
+          "Messages"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/SendMessage"
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/MessageCreated"
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden",
+            "description": "Sending is forbidden by the account or recipient policy. An unverified email returns code emailVerificationRequired."
+          },
+          "404": {
+            "$ref": "#/components/responses/MessageTargetNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/MessageInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
     "/me/notifications": {
       "get": {
         "operationId": "listMyNotifications",
@@ -2567,6 +3045,21 @@
                     "notificationTarget": {
                       "postId": "01900000-0000-7000-8000-000000000002",
                       "commentId": "01900000-0000-7000-8000-000000000003"
+                    }
+                  },
+                  {
+                    "notificationId": "01900000-0000-7000-8000-000000000004",
+                    "notificationType": "contentShared",
+                    "notificationCreatedAt": "2026-11-30T08:30:00Z",
+                    "notificationRead": false,
+                    "notificationMessage": "Alex shared something with you privately.",
+                    "notificationTarget": {
+                      "conversationId": "01900000-0000-7000-8000-000000000005",
+                      "messageId": "01900000-0000-7000-8000-000000000006"
+                    },
+                    "notificationShare": {
+                      "shareType": "hashtag",
+                      "hashtagName": "photography"
                     }
                   }
                 ]
@@ -6480,7 +6973,7 @@
       "get": {
         "operationId": "listPosts",
         "summary": "List posts",
-        "description": "Returns a direct array of posts. The default world engine matches the World section: cached public remote posts with its visibility and content-warning exclusions. The timeline engine matches the authenticated user's home feed, including relevant announces. Each post appears once; postAuthor and postPublishedAt always describe the original post. postAnnounce is an optional Post property for either engine, present when the entry has a selected announce context. The timeline selects the latest relevant announce and also includes postTimelineAt. World lists original posts without selecting an announce context. No remote fetch is triggered. Polls, quotes and community details are not yet represented. Requires an authenticated active account. Revalidation uses ETag and If-None-Match; Last-Modified is not emitted in this version.",
+        "description": "Returns a direct array of posts. The default world engine matches the World section: cached public remote posts with its visibility and content-warning exclusions. The timeline engine matches the authenticated user's home feed, including relevant announces. While a follow request is pending, the timeline includes posts and announces from that account that the user can already see. The author must approve the request before the user can see that author's followers-only posts. Each post appears once; postAuthor and postPublishedAt always describe the original post. postAnnounce is an optional Post property for either engine, present when the entry has a selected announce context. The timeline selects the latest relevant announce and also includes postTimelineAt. World lists original posts without selecting an announce context. No remote fetch is triggered. Polls, quotes and community details are not yet represented. Requires an authenticated active account. Revalidation uses ETag and If-None-Match; Last-Modified is not emitted in this version.",
         "tags": [
           "Posts"
         ],
@@ -10905,6 +11398,263 @@
           }
         }
       },
+      "Conversation": {
+        "type": "object",
+        "description": "A private conversation as seen by the authenticated participant. Read positions of other participants are private.",
+        "required": [
+          "conversationId",
+          "conversationType",
+          "conversationParticipants",
+          "conversationUnread",
+          "conversationLastReadMessageId",
+          "conversationCanSend",
+          "conversationLastMessage"
+        ],
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationType": {
+            "type": "string",
+            "enum": [
+              "individual"
+            ],
+            "description": "An individual conversation has two participants."
+          },
+          "conversationParticipants": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/PersonReference"
+            },
+            "description": "Both participants, including the authenticated person. Identify the other person by personId, regardless of order."
+          },
+          "conversationUnread": {
+            "type": "boolean",
+            "description": "Whether any incoming message is newer than the authenticated person’s read position in local arrival order."
+          },
+          "conversationLastReadMessageId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Last confirmed incoming message for the authenticated person, or null before the first confirmation. The message may since have been removed."
+          },
+          "conversationCanSend": {
+            "type": "boolean",
+            "description": "Whether this account can currently send a message. Permission is checked again on each send."
+          },
+          "conversationLastMessage": {
+            "description": "Most recent available message in local arrival order, including outgoing messages. Null for an empty conversation.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Message"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PatchConversation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "conversationLastReadMessageId"
+        ],
+        "properties": {
+          "conversationLastReadMessageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID of the latest incoming message displayed to the authenticated participant. It must still be available in this conversation."
+          }
+        },
+        "example": {
+          "conversationLastReadMessageId": "01900000-0000-7000-8000-000000000006"
+        }
+      },
+      "NewMessage": {
+        "type": "object",
+        "description": "Supply text, one share, or both. Whitespace-only text counts as absent. Explicit null values and unknown properties are rejected. A hashtag must already exist on this instance. An invalid or inaccessible share prevents the entire send.",
+        "additionalProperties": false,
+        "properties": {
+          "messageContent": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Plain text. Leading and trailing whitespace is removed."
+          },
+          "messageShare": {
+            "$ref": "#/components/schemas/Share"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "messageContent"
+            ],
+            "properties": {
+              "messageContent": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          },
+          {
+            "required": [
+              "messageShare"
+            ]
+          }
+        ],
+        "example": {
+          "messageShare": {
+            "shareType": "hashtag",
+            "hashtagName": "photography"
+          }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "description": "A private conversation message. Use messageConversationId to reply.",
+        "required": [
+          "messageId",
+          "messageConversationId",
+          "messageAuthor",
+          "messageContent",
+          "messagePublishedAt",
+          "messageReceivedAt"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageConversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageAuthor": {
+            "$ref": "#/components/schemas/PersonReference"
+          },
+          "messageContent": {
+            "type": "string",
+            "description": "Plain text, empty for a share without text."
+          },
+          "messagePublishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Original publication time."
+          },
+          "messageReceivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time recorded on this instance, including locally sent messages."
+          },
+          "messageShare": {
+            "$ref": "#/components/schemas/Share",
+            "description": "Omitted if there is no share or the item is unavailable to the viewer."
+          }
+        },
+        "example": {
+          "messageId": "01900000-0000-7000-8000-000000000006",
+          "messageConversationId": "01900000-0000-7000-8000-000000000005",
+          "messageAuthor": {
+            "personId": "01900000-0000-7000-8000-000000000007",
+            "personUsername": "alex",
+            "personDomain": "social.example",
+            "personName": "Alex"
+          },
+          "messageContent": "",
+          "messageShare": {
+            "shareType": "hashtag",
+            "hashtagName": "photography"
+          },
+          "messagePublishedAt": "2026-11-30T08:30:00Z",
+          "messageReceivedAt": "2026-11-30T08:30:00Z"
+        }
+      },
+      "Share": {
+        "description": "One shared item. Use shareType to select the corresponding identifier. A hashtag identifies the tag itself.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "postId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "post"
+              },
+              "postId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "personId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "person"
+              },
+              "personId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "eventId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "event"
+              },
+              "eventId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "shareType",
+              "hashtagName"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "shareType": {
+                "type": "string",
+                "const": "hashtag"
+              },
+              "hashtagName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Canonical lowercase name without the number sign. Letters, numbers and underscores are allowed."
+              }
+            }
+          }
+        ]
+      },
       "Notification": {
         "type": "object",
         "required": [
@@ -10921,7 +11671,7 @@
           },
           "notificationType": {
             "type": "string",
-            "description": "Lower camel case event type, such as comment, followRequest or collectionIncluded. Display the message for unfamiliar types.",
+            "description": "Lower camel case event type. Text messages use directMessage and update one notification per conversation. Each recognised share uses contentShared, including shares with text. Display the message for unfamiliar types.",
             "example": "comment"
           },
           "notificationCreatedAt": {
@@ -10941,10 +11691,10 @@
           },
           "notificationActor": {
             "$ref": "#/components/schemas/PersonReference",
-            "description": "The profile that caused the notification, when available."
+            "description": "The profile that caused the notification, when available. For contentShared this is the sender, even when sharing someone else’s profile."
           },
           "notificationTarget": {
-            "description": "The accessible destination for a post, comment or profile notification. Omitted when there is no supported destination.",
+            "description": "Accessible destination, omitted when unavailable. For directMessage and contentShared use conversationId and messageId. A message ID cannot be used to retrieve a post.",
             "oneOf": [
               {
                 "type": "object",
@@ -10975,8 +11725,30 @@
                     "format": "uuid"
                   }
                 }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "conversationId",
+                  "messageId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "conversationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "messageId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
               }
             ]
+          },
+          "notificationShare": {
+            "$ref": "#/components/schemas/Share",
+            "description": "Only present for contentShared while the recipient can access the shared item. The conversation destination can remain available after access changes."
           }
         }
       },
@@ -11528,6 +12300,37 @@
           }
         }
       },
+      "PostGenerator": {
+        "type": "object",
+        "description": "Optional application metadata declared by the publishing client. It is not a verified identity. All fields are optional. Leading and trailing whitespace is removed before length validation. Null or blank fields and unknown properties are ignored. Later edits preserve the original values. Responses omit this object when neither name nor platform is available.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Application name."
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "Platform on which the application ran."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "Application version. Omitted from all REST responses. It may be shared through ActivityPub.",
+            "writeOnly": true
+          }
+        }
+      },
       "Post": {
         "type": "object",
         "description": "A post returned by an authenticated feed. This initial representation includes text, author, warning, media, location, counters and current-user interactions. Polls, quotes and other related resources are not yet represented.",
@@ -11556,6 +12359,9 @@
           },
           "postAuthor": {
             "$ref": "#/components/schemas/PersonReference"
+          },
+          "postGenerator": {
+            "$ref": "#/components/schemas/PostGenerator"
           },
           "postName": {
             "type": "string",
@@ -11701,7 +12507,7 @@
           },
           "postAnnounce": {
             "type": "object",
-            "description": "Optional announce context for a Post. Present when the feed entry has a selected announce; omitted otherwise. The home timeline uses the latest relevant announce by the user or a followed account. A person-post list uses the profile's selected announce. Describes one announce, not all shares of the post. World and post details do not select an announce context. An author may announce their own post. Original authorship remains in postAuthor.",
+            "description": "Optional announce context for a Post. Present when the feed entry has a selected announce; omitted otherwise. The home timeline uses the latest relevant announce by the user or an account the user follows or has requested to follow. A person-post list uses the profile's selected announce. Describes one announce, not all shares of the post. World and post details do not select an announce context. An author may announce their own post. Original authorship remains in postAuthor.",
             "required": [
               "announceAuthor",
               "announcePublishedAt"
@@ -11749,6 +12555,9 @@
               "followers"
             ],
             "description": "The audience of the new post. Must be provided explicitly. Direct posts are not supported by this initial creation schema."
+          },
+          "postGenerator": {
+            "$ref": "#/components/schemas/PostGenerator"
           },
           "postAttributes": {
             "type": "object",
@@ -12387,6 +13196,16 @@
       }
     },
     "requestBodies": {
+      "SendMessage": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/NewMessage"
+            }
+          }
+        }
+      },
       "MarkNotificationRead": {
         "required": true,
         "content": {
@@ -12495,6 +13314,51 @@
       }
     },
     "responses": {
+      "MessageCreated": {
+        "description": "The message was saved locally. Delivery to a remote recipient may still be pending.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Message"
+            }
+          }
+        }
+      },
+      "MessageTargetNotFound": {
+        "description": "The recipient or conversation is unavailable to this account.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "MessageInvalidInput": {
+        "description": "The message or share is invalid or unavailable.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/BodyValidationProblemDetails"
+            }
+          }
+        }
+      },
       "RestForbidden": {
         "description": "The account cannot access this operation.",
         "headers": {

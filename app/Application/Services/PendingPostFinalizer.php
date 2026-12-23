@@ -7,6 +7,7 @@ use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\MediaStorage;
 use App\Infrastructure\Media\VideoPreparer;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -60,6 +61,7 @@ final class PendingPostFinalizer
                 $locked->forceFill([
                     'status' => PendingPostPublication::STATUS_PUBLISHED,
                     'post_id' => $post->id,
+                    'payload' => Arr::except($locked->payload, 'generator'),
                     'claimed_at' => null,
                     'claim_token' => null,
                     'last_error' => null,

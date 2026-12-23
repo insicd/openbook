@@ -49,6 +49,12 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
+| Conversation | `GET /rest/v1/me/conversations` | Elenca le tue conversazioni private |
+| Conversation | `GET /rest/v1/conversations/{conversationId}` | Partecipanti, ultimo messaggio e posizione di lettura personale |
+| Conversation | `PATCH /rest/v1/conversations/{conversationId}` | Conferma fino a quale messaggio hai letto |
+| Message | `POST /rest/v1/persons/{personId}/messages` | Avvia o prosegui una conversazione privata |
+| Message | `GET /rest/v1/conversations/{conversationId}/messages` | Consulta lo storico dei messaggi |
+| Message | `POST /rest/v1/conversations/{conversationId}/messages` | Invia un messaggio in una conversazione esistente |
 | Notification | `GET /rest/v1/me/notifications` | Notifiche ricevute, ordinate dalla più recente |
 | Notification | `GET /rest/v1/me/notifications/unread-count` | Conteggio per il badge |
 | Notification | `PATCH /rest/v1/me/notifications`, `PATCH /rest/v1/me/notifications/{notificationId}` | Segna tutte o una sola come lette |
@@ -698,4 +704,22 @@ conversazione. Una notifica sconosciuta o di un altro destinatario dà `404`.
 L’app riceve il testo localizzato del Web in forma semplice, il profilo che
 ha generato la notifica quando disponibile e un riferimento strutturato al
 post, al commento o al profilo di destinazione quando consultabile via REST.
+Per le [notifiche delle conversazioni](REST_CONVERSATIONS.md#6-notifiche)
+la destinazione è la coppia `conversationId` e `messageId`. Il riferimento
+`notificationShare` è distinto e dipende dall’accesso attuale al contenuto.
 Le altre notifiche rimangono leggibili anche senza una destinazione nativa.
+
+## 15. Invio di messaggi privati
+
+Le due POST accettano `NewMessage` e restituiscono `201 Message`.
+[MessageComposer](../app/Application/Services/MessageComposer.php) applica
+le regole web anche alle app. Identità, campi, condivisioni e posizione
+di lettura sono descritti in [REST_CONVERSATIONS](REST_CONVERSATIONS.md).
+
+## 16. Dettaglio e lettura delle conversazioni
+
+La GET e la PATCH restituiscono la stessa rappresentazione personale
+[Conversation](REST_CONVERSATIONS.md#conversation). Il controllo di
+partecipazione precede la validazione dell’ETag e del corpo. La PATCH usa
+la stessa selezione dei messaggi ricevuti e lo stesso servizio di lettura
+della chat web.

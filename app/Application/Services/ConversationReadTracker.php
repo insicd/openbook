@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ConversationReadTracker
 {
-    public function markRead(Conversation $conversation, Actor $viewer, ?Post $lastMessage = null): void
+    public function markRead(Conversation $conversation, Actor $viewer, Post $lastMessage): void
     {
         $userId = $viewer->user_id;
 
@@ -25,15 +25,14 @@ final class ConversationReadTracker
         }
 
         abort_unless($conversation->involves($viewer), 403);
-        abort_unless($lastMessage === null || $lastMessage->conversation_id === $conversation->id, 403);
+        abort_unless($lastMessage->conversation_id === $conversation->id, 403);
 
         DB::transaction(function () use ($conversation, $userId, $lastMessage): void {
+            // Serializza le conferme da schede diverse anche alla prima lettura.
+            Conversation::query()->lockForUpdate()->findOrFail($conversation->id, ['id']);
+
             $read = ConversationRead::query()
                 ->where('conversation_id', $conversation->id)->where('user_id', $userId)->first();
-
-            if ($read !== null && $lastMessage === null) {
-                return;
-            }
 
             if ($read?->last_read_message_id !== null
                 && ($read->last_read_at->timestamp > $lastMessage->created_at->timestamp
@@ -44,12 +43,8 @@ final class ConversationReadTracker
 
             DB::table('conversation_reads')->updateOrInsert(
                 ['conversation_id' => $conversation->id, 'user_id' => $userId],
-                ['last_read_at' => $lastMessage?->created_at, 'last_read_message_id' => $lastMessage?->id],
+                ['last_read_at' => $lastMessage->created_at, 'last_read_message_id' => $lastMessage->id],
             );
-
-            if ($lastMessage === null) {
-                return;
-            }
 
             $shownMessageIds = Post::query()->select('id')
                 ->where('conversation_id', $conversation->id)
@@ -60,13 +55,32 @@ final class ConversationReadTracker
                         });
                 });
 
-            Notification::query()->forDirectConversation($userId, $conversation->id)
-                ->whereNull('read_at')->whereIn('notifiable_id', $shownMessageIds)
+            Notification::query()->forMessages($userId, $shownMessageIds)
+                ->whereNull('read_at')
                 ->update(['read_at' => now()]);
 
             // Il badge chat cambia anche quando la notifica generale era già letta.
             User::query()->whereKey($userId)->increment('notifications_revision');
         });
+    }
+
+    /** @return array<string, string|null> */
+    public function lastReadMessageIds(Actor $viewer, array $conversationIds): array
+    {
+        return ConversationRead::query()->where('user_id', $viewer->user_id)
+            ->whereIn('conversation_id', $conversationIds)->pluck('last_read_message_id', 'conversation_id')->all();
+    }
+
+    /** @return array<string, bool> */
+    public function unreadFlags(Actor $viewer, array $conversationIds): array
+    {
+        if ($viewer->user_id === null || $conversationIds === []) {
+            return [];
+        }
+
+        $ids = $this->unreadQuery($viewer)->whereKey($conversationIds)->pluck('conversations.id');
+
+        return array_fill_keys($ids->all(), true) + array_fill_keys($conversationIds, false);
     }
 
     public function unreadCountFor(Actor $viewer): int
@@ -90,11 +104,6 @@ final class ConversationReadTracker
             ->whereNotNull('user_id')->pluck('user_id');
 
         User::query()->whereKey($userIds)->increment('notifications_revision');
-    }
-
-    public function isUnread(Conversation $conversation, Actor $viewer): bool
-    {
-        return $viewer->user_id !== null && $this->unreadQuery($viewer)->whereKey($conversation->id)->exists();
     }
 
     private function unreadQuery(Actor $viewer): Builder

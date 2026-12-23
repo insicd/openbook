@@ -55,7 +55,7 @@ class AdminAccessTest extends TestCase
         $this->assertSame(1, $xpath->query('//div[@class="ob-admin-shell"]/aside[@class="ob-admin-nav"]')->length);
         $this->assertSame(1, $xpath->query('//div[@class="ob-admin-shell"]/main[@id="ob-admin-content"]')->length);
         $this->assertSame(3, $xpath->query('//aside//hr')->length);
-        $expected = ['admin.dashboard', 'admin.settings.edit', 'admin.appearance.edit', 'admin.users.index', 'admin.moderation.edit', 'admin.reports.index', 'admin.video.edit', 'admin.object_storage.edit', 'admin.database.index', 'admin.queue.index', 'admin.audit.index', 'admin.updates.show', 'admin.relays.index'];
+        $expected = ['admin.dashboard', 'admin.generators.index', 'admin.settings.edit', 'admin.appearance.edit', 'admin.users.index', 'admin.moderation.edit', 'admin.reports.index', 'admin.video.edit', 'admin.object_storage.edit', 'admin.database.index', 'admin.queue.index', 'admin.audit.index', 'admin.updates.show', 'admin.relays.index'];
         $actual = [];
         foreach ($xpath->query('//aside//a') as $link) {
             $actual[] = $link->getAttribute('href');

@@ -6,9 +6,11 @@ use App\Domain\Messaging\Conversation;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
+use App\Domain\Posts\PostGenerator;
 use App\Federation\Inbox\InboxActivityProcessor;
 use App\Federation\Inbox\InboxItem;
 use App\Federation\Inbox\RemoteNoteUpserter;
+use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesAccounts;
@@ -49,6 +51,7 @@ class DirectMessageFederationTest extends TestCase
                 'attributedTo' => $remote->uri,
                 'to' => [$local->actor->uri],
                 'cc' => [$remote->uri],
+                'generator' => ['type' => 'Application', 'name' => 'Private'],
                 'content' => '<p>Ciao da Mastodon</p>',
                 'contentMap' => ['it' => '<p>Ciao da Mastodon</p>'],
                 'published' => now()->toAtomString(),
@@ -74,6 +77,9 @@ class DirectMessageFederationTest extends TestCase
         $this->assertNotNull($post);
         $this->assertSame(Post::VISIBILITY_DIRECT, $post->visibility);
         $this->assertSame('Ciao da Mastodon', $post->body);
+        $this->assertNull($post->generator);
+        $post->setRelation('generator', new PostGenerator(['software' => 'Private']));
+        $this->assertArrayNotHasKey('generator', NoteSerializer::forPost($post));
         $this->assertSame('it', $post->language);
         $this->assertNotNull($post->conversation_id);
 

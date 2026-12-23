@@ -2,15 +2,15 @@
 
 namespace App\Application\Services;
 
-use App\Domain\Events\Event;
 use App\Domain\Messaging\Conversation;
-use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Mention;
 use App\Domain\Posts\Post;
+use App\Exceptions\MessageSendingDenied;
 use App\Federation\Actors\Actor;
 use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Serialization\ActivitySerializer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -18,64 +18,49 @@ use Illuminate\Validation\ValidationException;
  */
 final class MessageComposer
 {
+    public const MAX_LENGTH = 5000;
+
     public function __construct(
         private readonly ConversationResolver $conversations,
-        private readonly ConversationReadTracker $readTracker,
         private readonly DirectMessagePolicy $policy,
+        private readonly MessageShareResolver $shares,
         private readonly NotificationCreator $notificationCreator,
         private readonly ActivityDelivery $delivery,
     ) {}
 
+    /** @param array<string, string|null> $shareIds */
     public function send(
         Actor $sender,
         Actor $recipient,
         string $body,
         ?Conversation $conversation = null,
-        ?Post $quotedPost = null,
-        ?Actor $quotedActor = null,
-        ?Event $quotedEvent = null,
+        array $shareIds = [],
     ): Post {
         ContentCreationGuard::ensureAllowed($sender);
 
-        RemoteInteractionGuard::assertAllowed($sender, $recipient, $quotedPost?->actor, $quotedActor, $quotedEvent?->actor);
+        RemoteInteractionGuard::assertAllowed($sender, $recipient);
 
-        $body = trim($body);
-
-        if ($quotedPost !== null && $quotedPost->isDirectMessage()) {
-            $quotedPost = null;
-        }
-
-        if ($quotedActor !== null && (! $quotedActor->isPerson() || ! $quotedActor->isActive())) {
-            $quotedActor = null;
-        }
-
-        if ($quotedEvent !== null && ! Event::query()
-            ->whereKey($quotedEvent->id)
-            ->where('status', '!=', Event::STATUS_DELETED)
-            ->visibleTo($recipient)
-            ->exists()) {
-            throw ValidationException::withMessages([
-                'quoted_event_id' => [__('openbook.messages.errors.event_unavailable')],
+        if (! $this->policy->canSend($sender, $recipient)) {
+            throw MessageSendingDenied::withMessages([
+                'body' => [__('openbook.messages.errors.cannot_message')],
             ]);
         }
 
-        if ($body === '' && $quotedPost === null && $quotedActor === null && $quotedEvent === null) {
+        if ($conversation !== null) {
+            abort_unless($conversation->involves($sender) && $conversation->involves($recipient), 403);
+        }
+
+        $share = $this->shares->resolve($sender, $recipient, $shareIds);
+        $body = Str::trim($body);
+        if ($body === '' && $share === []) {
             throw ValidationException::withMessages([
                 'body' => [__('openbook.messages.errors.empty_body')],
             ]);
         }
 
-        if (! $this->policy->canSend($sender, $recipient)) {
-            throw ValidationException::withMessages([
-                'body' => [__('openbook.messages.errors.cannot_message')],
-            ]);
-        }
-
         $conversation ??= $this->conversations->findOrCreate($sender, $recipient);
 
-        abort_unless($conversation->involves($sender) && $conversation->involves($recipient), 403);
-
-        $post = DB::transaction(function () use ($sender, $recipient, $body, $conversation, $quotedPost, $quotedActor, $quotedEvent) {
+        $post = DB::transaction(function () use ($sender, $recipient, $body, $conversation, $share) {
             $post = Post::query()->create([
                 'actor_id' => $sender->id,
                 'body' => $body,
@@ -83,9 +68,7 @@ final class MessageComposer
                 'status' => Post::STATUS_PUBLISHED,
                 'published_at' => now(),
                 'conversation_id' => $conversation->id,
-                'quoted_post_id' => $quotedPost?->id,
-                'quoted_actor_id' => $quotedActor?->id,
-                'quoted_event_id' => $quotedEvent?->id,
+                ...$share,
             ]);
 
             Mention::query()->firstOrCreate([
@@ -95,22 +78,13 @@ final class MessageComposer
             ]);
 
             $this->conversations->touch($conversation, $post->created_at);
-            $this->readTracker->markRead($conversation, $sender, $post);
 
-            if ($recipient->isLocal() && $recipient->isPerson()) {
-                $this->notificationCreator->notify(
-                    $recipient,
-                    Notification::TYPE_DIRECT_MESSAGE,
-                    $sender,
-                    $post,
-                );
-            }
+            $this->notificationCreator->notifyMessage($recipient, $sender, $post);
 
             return $post;
         });
 
         if ($sender->isLocal()) {
-            $post->load(['mentions.actor', 'quotedPost', 'quotedActor', 'quotedEvent']);
             $this->delivery->deliverContent($post, ActivitySerializer::create($post));
         }
 

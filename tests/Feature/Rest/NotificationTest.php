@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Rest;
 
+use App\Application\Services\MessageComposer;
 use App\Application\Services\NotificationCreator;
 use App\Domain\Accounts\User;
 use App\Domain\Comments\Comment;
+use App\Domain\Events\Event;
 use App\Domain\Notifications\Notification;
 use App\Domain\Notifications\PushNotification;
+use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
@@ -102,6 +105,102 @@ class NotificationTest extends TestCase
         $updated = $this->getJson(self::URL, ['If-None-Match' => $response->headers->get('ETag')])->assertOk();
         $this->assertArrayNotHasKey('notificationTarget', collect($updated->json())->keyBy('notificationId')[$reply->id]);
         Http::assertNothingSent();
+    }
+
+    public function test_private_notifications_separate_the_message_sender_and_visible_share(): void
+    {
+        $post = $this->postBySender();
+        $person = $this->createFullAccount('carol')->actor;
+        $event = Event::create(['actor_id' => $this->sender->actor->id, 'uri' => 'https://openbook.test/events/1',
+            'name' => 'Exhibition', 'status' => 'scheduled', 'visibility' => 'public', 'start_at' => now()->addDay()]);
+        $tag = Hashtag::create(['name' => 'photography']);
+        $composer = app(MessageComposer::class);
+        $sender = $this->sender->actor;
+        $recipient = $this->recipient->actor;
+        $text = $composer->send($sender, $recipient, 'Private text');
+        $shares = [];
+        foreach ([
+            'quoted_post_id' => [$post->id, ['shareType' => 'post', 'postId' => $post->id]],
+            'quoted_actor_id' => [$person->id, ['shareType' => 'person', 'personId' => $person->id]],
+            'quoted_event_id' => [$event->id, ['shareType' => 'event', 'eventId' => $event->id]],
+            'quoted_hashtag_id' => [$tag->id, ['shareType' => 'hashtag', 'hashtagName' => $tag->name]],
+        ] as $field => [$id, $share]) {
+            $message = $composer->send($sender, $recipient, '', shareIds: [$field => $id]);
+            $shares[$message->id] = $share;
+        }
+
+        $page = $this->getJson(self::URL)->assertOk()->assertJsonCount(5)->assertDontSee('Private text');
+        $items = collect($page->json())->keyBy('notificationTarget.messageId');
+        $this->assertSame('directMessage', $items[$text->id]['notificationType']);
+        $this->assertSame(['conversationId' => $text->conversation_id, 'messageId' => $text->id], $items[$text->id]['notificationTarget']);
+        $this->assertArrayNotHasKey('notificationShare', $items[$text->id]);
+        foreach ($shares as $messageId => $share) {
+            $item = $items[$messageId];
+            $this->assertSame('contentShared', $item['notificationType']);
+            $this->assertSame($sender->id, $item['notificationActor']['personId']);
+            $this->assertSame(['conversationId' => $text->conversation_id, 'messageId' => $messageId], $item['notificationTarget']);
+            $this->assertSame($share, $item['notificationShare']);
+        }
+
+        $post->update(['visibility' => Post::VISIBILITY_FOLLOWERS]);
+        $person->update(['status' => Actor::STATUS_DELETED]);
+        $event->update(['visibility' => Event::VISIBILITY_DIRECT]);
+        $tag->delete();
+        $updated = $this->getJson(self::URL, ['If-None-Match' => $page->headers->get('ETag')])->assertOk()
+            ->assertJsonCount(5)->assertDontSee('notificationShare')->assertDontSee($post->id)
+            ->assertDontSee($person->id)->assertDontSee($event->id)->assertDontSee('photography');
+        foreach ($updated->json() as $item) {
+            $this->assertSame($text->conversation_id, $item['notificationTarget']['conversationId']);
+        }
+        $this->patchJson(self::URL.'/'.$items[array_key_first($shares)]['notificationId'], ['notificationRead' => true])->assertNoContent();
+        $this->assertDatabaseCount('conversation_reads', 0);
+        $this->getJson(self::URL.'/unread-count')->assertJsonPath('notificationUnreadCount', 4);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_page_of_shares_loads_messages_and_hashtags_in_batches(): void
+    {
+        foreach (['first', 'second', 'third'] as $name) {
+            $tag = Hashtag::create(['name' => $name]);
+            app(MessageComposer::class)->send($this->sender->actor, $this->recipient->actor, '', shareIds: ['quoted_hashtag_id' => $tag->id]);
+        }
+
+        DB::enableQueryLog();
+        try {
+            $page = $this->getJson(self::URL)->assertOk()->assertJsonCount(3);
+            $sql = array_column(DB::getQueryLog(), 'query');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertEqualsCanonicalizing(['first', 'second', 'third'], $page->json('*.notificationShare.hashtagName'));
+        foreach (['posts', 'hashtags'] as $table) {
+            $this->assertCount(1, array_filter($sql, fn ($query) => str_contains($query, 'from '.DB::getQueryGrammar()->wrapTable($table))));
+        }
+    }
+
+    public function test_a_deleted_message_loses_both_targets_even_with_a_cached_page(): void
+    {
+        $message = app(MessageComposer::class)->send($this->sender->actor, $this->recipient->actor, '',
+            shareIds: ['quoted_post_id' => $this->postBySender()->id]);
+        $etag = $this->getJson(self::URL)->assertOk()->assertJsonPath('0.notificationShare.shareType', 'post')
+            ->headers->get('ETag');
+
+        $message->update(['status' => Post::STATUS_DELETED]);
+        $this->getJson(self::URL, ['If-None-Match' => $etag])->assertOk()->assertJsonCount(1)
+            ->assertJsonMissingPath('0.notificationTarget')->assertJsonMissingPath('0.notificationShare');
+    }
+
+    public function test_a_notification_cannot_grant_access_to_another_conversation(): void
+    {
+        $other = $this->createFullAccount('other')->actor;
+        $message = app(MessageComposer::class)->send($this->sender->actor, $other, 'Private', shareIds: ['quoted_post_id' => $this->postBySender()->id]);
+        $this->notify($message, Notification::TYPE_CONTENT_SHARED);
+        $this->notify($message, Notification::TYPE_LIKE);
+        $this->getJson(self::URL)->assertOk()->assertJsonCount(2)
+            ->assertDontSee('notificationTarget')->assertDontSee('notificationShare')
+            ->assertDontSee($message->id)->assertDontSee($message->conversation_id);
     }
 
     public function test_community_notifications_load_their_groups_together(): void

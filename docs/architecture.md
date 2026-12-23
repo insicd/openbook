@@ -28,6 +28,15 @@ Write in the composer. Icons in the lower toolbar open advanced controls such
 as title, content warning, attachments, visibility and polls. Opening another
 panel preserves the values you have already entered.
 
+For each new post submitted through the website, the server records OpenBook
+as the application, Web as the platform and the version at submission time.
+Video processing and later edits preserve these values. Deleting the post
+also removes this information.
+
+The post detail page shows the application name reported by the client and,
+when available, the platform to the right of the hashtags above the post actions. If the name is missing,
+the label is omitted. The page never displays the application version.
+
 Text supports Markdown, links, hashtags and mentions. You can attach images and
 audio; local video uploads are available when enabled by the administrator.
 Videos require processing and publish when it finishes. Content warnings let
@@ -137,7 +146,10 @@ chosen at publication. For polls from other servers, see
 ## Home, hashtags and search
 
 Home shows your posts, posts from followed accounts and their shares in reverse
-chronological order. Following a hashtag also brings relevant public posts
+chronological order. While a follow request is pending, Home includes that
+account’s posts and shares you already have permission to see. Followers-only
+posts require an accepted follow request.
+Following a hashtag also brings relevant public posts
 already known to the instance into Home. Followed hashtags are private account
 preferences.
 
@@ -163,6 +175,18 @@ remote address first.
 Trending shows hashtags recently used in local public or unlisted content.
 Home and World require JavaScript to load their feeds. Profiles, communities
 and hashtag pages also provide pagination links with JavaScript disabled.
+
+## Publishing applications
+
+Only administrators can access the Applications report. It uses the public
+post filters from `StatsQuery` and counts posts with generator metadata by
+publication date over the last 7, 30 (default) or 90 days. Group by application,
+platform or the full application/platform/version combination. Missing values
+remain visible. Version breakdowns stay outside the general stats datasets.
+
+Counts are split by author origin. Remote counts cover only posts known to
+this instance. Applications self-report these values and a post count cannot
+be used to infer installations.
 
 ## Stats
 
@@ -337,11 +361,24 @@ The bell opens recent notifications; the Notifications page contains the full
 list. Badges update while the tab is visible. Push notifications are available
 when enabled and permitted in the browser.
 
-**Messages** contains private conversations. New messages in the same
-conversation update its notification. Opening the conversation marks it read;
-reading general notifications keeps message read status separate. Threads use
-arrival order on the instance, while each message’s displayed date remains its
-original publication date.
+**Messages** contains private conversations. Text messages update a single
+notification per conversation. Each recognised share gets its own notification,
+even when it includes text or someone shares the same item again.
+The notification opens the conversation.
+
+The chat marks notifications as read through the latest incoming message
+shown in the visible tab. Later notifications stay unread. Sending or fetching
+messages and reading general notifications leave the read position unchanged.
+Threads use local arrival order and display the original publication date.
+
+During upgrade, read positions pointing to an outgoing message move to the
+last available incoming message before it, or reset to null if there is none.
+Valid positions and those whose message was physically removed remain unchanged.
+
+A message can reference one post, profile, event or hashtag. Threads and
+previews check access for the current viewer. A shared hashtag is stored
+separately from tags used for indexing posts. Opening it does not follow
+the tag, and the message stays private.
 
 ## World, communities and events
 

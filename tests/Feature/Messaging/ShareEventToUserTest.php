@@ -5,6 +5,7 @@ namespace Tests\Feature\Messaging;
 use App\Application\Services\ConversationResolver;
 use App\Domain\Events\Event;
 use App\Domain\Posts\Post;
+use App\Federation\Inbox\RemoteEventIngester;
 use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -49,8 +50,33 @@ class ShareEventToUserTest extends TestCase
         $message = Post::query()->where('conversation_id', $conversation->id)->sole();
         $this->assertSame($event->id, $message->quoted_event_id);
         Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Create'
+            && $job->activity['object']['attachment'][0]['type'] === 'Link'
+            && $job->activity['object']['attachment'][0]['href'] === $event->uri
             && str_contains((string) ($job->activity['object']['content'] ?? ''), route('events.show', $event))
         );
+    }
+
+    public function test_an_event_card_disappears_when_a_remote_update_restricts_access(): void
+    {
+        Queue::fake();
+        $alice = $this->createFullAccount('alice');
+        $bob = $this->createFullAccount('bob');
+        $event = $this->event();
+        $thread = app(ConversationResolver::class)->findOrCreate($alice->actor, $bob->actor);
+        $this->actingAs($alice)->postJson(route('messages.store', $thread), [
+            'body' => 'Ciao Bob', 'quoted_event_id' => $event->id,
+        ])->assertCreated();
+        $this->actingAs($bob)->get(route('messages.show', $thread))->assertOk()->assertSee($event->name);
+
+        app(RemoteEventIngester::class)->ingest([
+            'type' => 'Event', 'id' => $event->uri, 'attributedTo' => $event->actor->uri,
+            'name' => $event->name, 'startTime' => $event->start_at->toAtomString(),
+            'to' => [$alice->actor->uri], 'updated' => now()->toAtomString(),
+        ], $event->actor, 'Update');
+
+        $this->get(route('events.show', $event))->assertNotFound();
+        $this->get(route('messages.show', $thread))->assertOk()->assertSee('Ciao Bob')->assertDontSee($event->name);
+        $this->getJson(route('messages.feed', $thread))->assertOk()->assertJsonPath('messages.0.quote_html', '');
     }
 
     public function test_sharing_does_not_grant_access_to_a_restricted_event(): void
@@ -67,6 +93,10 @@ class ShareEventToUserTest extends TestCase
         $this->actingAs($alice)->postJson(route('messages.store', $conversation), [
             'body' => '',
             'quoted_event_id' => $event->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('quoted_event_id');
+
+        $this->actingAs($bob)->postJson(route('messages.store', $conversation), [
+            'body' => 'Anche con testo', 'quoted_event_id' => $event->id,
         ])->assertUnprocessable()->assertJsonValidationErrors('quoted_event_id');
 
         $this->assertDatabaseMissing('posts', ['quoted_event_id' => $event->id]);
