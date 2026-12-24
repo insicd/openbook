@@ -4,7 +4,7 @@
 
 ActivityPub usa sempre il file principale come URL primario. Per i nuovi upload HDR compatibili con libvips, Web e REST preferiscono una seconda codifica a piena risoluzione in AVIF.
 
-Mastodon Uno 5.0.4 non visualizza l’allegato AVIF e ImagoBook su iPhone può mostrare la base SDR del JPEG Ultra HDR. Generare AVIF 90 a 10 bit e JPEG Ultra HDR 90 dalla sorgente, prima della scrittura. Registrare l’AVIF come variante `hdr` in media_variants anche sotto 640 px. Usare URL distinti e stabili anche dopo la disattivazione di libvips. Nessuna negoziazione HTTP. In assenza della variante servire la principale anche sul Web e via REST. Verificare MIME e URL per ciascun canale, rotazione, rollback e cancellazione di tutte le varianti.
+Mastodon Uno 5.0.4 non visualizza l’allegato AVIF e ImagoBook su iPhone può mostrare la base SDR del JPEG Ultra HDR. Generare AVIF 90 a 10 bit e JPEG Ultra HDR 90 dalla sorgente, prima della scrittura. Registrare l’AVIF come variante `hdr` in media_variants anche sotto 900 px. Usare URL distinti e stabili anche dopo la disattivazione di libvips. Nessuna negoziazione HTTP. In assenza della variante servire la principale anche sul Web e via REST. Verificare MIME e URL per ciascun canale, rotazione, rollback e cancellazione di tutte le varianti.
 
 | File caricato | Principale con libvips | Principale con GD | Miniatura |
 | --- | --- | --- | --- |
@@ -21,13 +21,13 @@ Mastodon Uno 5.0.4 non visualizza l’allegato AVIF e ImagoBook su iPhone può m
 - **Trasparenza.** In presenza di alfa privilegiare WebP rispetto al JPEG anche a costo di perdere l’HDR. I PNG restano separati.
 - **GD.** Applicare l’orientamento EXIF dei JPEG. Se manca WebP o la scrittura fallisce, usare JPEG 88 per JPEG e PNG per WebP o AVIF decodificabili, per conservare l’alfa. Accettare AVIF se è possibile decodificarlo. Non salvare i byte grezzi dopo una conversione fallita.
 - **PNG.** Mantenere la ricodifica PNG lossless dell'immagine principale e preservare la trasparenza. La miniatura può usare compressione con perdita.
-- Applicare la politica dell'immagine principale anche alle foto con lato massimo di 640 px, che non richiedono una miniatura. Produrre tutte le versioni con lo stesso orientamento e qualità fisse.
+- Applicare la politica dell'immagine principale anche alle foto con lato massimo di 900 px, che non richiedono una miniatura. Produrre tutte le versioni con lo stesso orientamento e qualità fisse.
 - Calcolare percorso, estensione, MIME, peso e dimensioni dal risultato effettivo della codifica. Conservare il nome di upload in `original_name`. Ad esempio, un JPEG convertito avrà percorso `.webp`, MIME `image/webp` e, in caso di rotazione di 90°, larghezza e altezza scambiate. Limitare la conversione a MediaUploader, evitando di cambiare il comportamento JPEG del trait per gli altri uploader.
 
 ## Perimetro
 
 - Includere gli allegati locali di post e commenti, le copertine degli eventi e i commenti agli eventi. Usano tutti [MediaUploader](../app/Infrastructure/Media/MediaUploader.php). Includere creazione, modifica e pubblicazione differita dove previste.
-- Generare una sola miniatura sulle nuove immagini con lato maggiore di 640 px. Mantenere proporzioni e arrotondamento attuali, senza ingrandimenti. Lasciare inalterati GIF, poster JPEG dei video e allegati remoti.
+- Generare una sola miniatura sulle nuove immagini con lato maggiore di 900 px. Mantenere proporzioni e arrotondamento attuali, senza ingrandimenti. Lasciare inalterati GIF, poster JPEG dei video e allegati remoti.
 - Nessuna rigenerazione dello storico, dipendenza obbligatoria o negoziazione per client. Il fallback dipende dal server. Per le foto HDR con variante, anche mediaUrl richiede un lettore AVIF.
 - Avatar, copertine di profili e comunità, icone di istanza e sfondi usano flussi distinti. Restano fuori da questo intervento. Per estenderli vanno rivisti anche i validatori, i campi HTML, gli uploader dedicati e la mappa in [AssetStorage](../app/Infrastructure/Media/AssetStorage.php). La regola Laravel `image` attualmente installata esclude AVIF.
 
@@ -69,7 +69,7 @@ Verificare separatamente il disco pubblico, gli URL diretti di object storage/CD
 
 1. **Ingresso AVIF.** Test con file reali per upload web e REST, modifica, commenti, eventi, staging con video, MIME errato, contenuto corrotto, codec assente, pubblicazione delle capacità e metadati ActivityPub. Simulare le capacità mancanti senza disabilitare le estensioni della macchina.
 2. **Immagini principali.** Verificare JPEG con tutte le orientazioni EXIF, assenza di GPS, conversione WebP 91, fallback JPEG 88 o PNG, PNG lossless e JPEG Ultra HDR 90. Controllare che MIME e dimensioni corrispondano al file pubblicato anche via REST e ActivityPub. Coprire anche le immagini piccole senza variante.
-3. **Miniature e consegna.** Testare la selezione degli encoder e gli errori a runtime, verificare byte decodificabili, dimensioni, alfa, estensione e MIME. Coprire lato 640 e 641, foto verticali, GIF, poster JPEG, anteprime storiche, URL REST, proxy, storage diretto e rollback. Estendere [MediaUploaderTest](../tests/Feature/Media/MediaUploaderTest.php) e [ObjectStorageImagesTest](../tests/Feature/Media/ObjectStorageImagesTest.php).
+3. **Miniature e consegna.** Testare la selezione degli encoder e gli errori a runtime, verificare byte decodificabili, dimensioni, alfa, estensione e MIME. Coprire lato 900 e 901, foto verticali, GIF, poster JPEG, anteprime storiche, URL REST, proxy, storage diretto e rollback. Estendere [MediaUploaderTest](../tests/Feature/Media/MediaUploaderTest.php) e [ObjectStorageImagesTest](../tests/Feature/Media/ObjectStorageImagesTest.php).
 4. **Verifica finale.** Provare sul server di destinazione un post con quattro foto, controllare tempi e memoria, quindi eseguire la suite completa. Il benchmark locale misura solo la codifica. AVIF 80 ha richiesto circa 20–52 ms per miniatura contro 13–20 ms per WebP 88. Sulle tre foto AVIF 80 resta sotto il peso di JPEG 88. In una prova separata a piena risoluzione su due JPEG, la mediana di tre codifiche AVIF 90 è stata di 603 ms per il lago e 888 ms per Einstein, contro 29 e 53 ms per JPEG 88. Sul ritratto il file AVIF 90 è risultato più pesante del JPEG caricato. Questi tempi escludono decodifica, ridimensionamento e storage.
 
 ## Limite noto

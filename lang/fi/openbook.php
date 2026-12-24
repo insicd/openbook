@@ -9,6 +9,9 @@ return [
         'tagline' => 'Openbook-palvelin – yksinkertainen ja vapaa federoitu sosiaalinen verkosto.',
     ],
     'lightbox' => [
+        'unavailable' => 'Kuva ei ole saatavilla',
+        'retry' => 'Yritä uudelleen',
+        'position' => 'Kuva :number/:total',
         'label' => 'Suurennettu kuva',
         'close' => 'Sulje',
         'previous' => 'Edellinen kuva',

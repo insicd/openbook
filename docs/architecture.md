@@ -64,10 +64,13 @@ Web and REST clients receive a 10-bit HDR AVIF. ActivityPub keeps
 the Ultra HDR JPEG as the primary file and advertises the AVIF alternative.
 Standard JPEG readers display the SDR image. Transparency takes priority
 over HDR. PNG stays lossless and GIF files are preserved. For static images
-larger than 640 pixels on their longest side, previews use AVIF at quality
+larger than 900 pixels on their longest side, previews use AVIF at quality
 80 or WebP at quality 88. If GD cannot encode WebP, it falls back to JPEG
 at quality 88 for JPEG inputs and PNG otherwise. GD does not preserve HDR.
 Existing images are unchanged.
+
+Photo posts in the feed and post detail show one image at a time. Swipe, use the arrows or select a dot to browse. Very tall or wide previews may be cropped. Open the image to see the entire photo at full resolution.
+If the image fails to load, you can read its alt text when available and select **Try again**.
 
 Icons below a post let you like, comment and share it. The three-dot menu offers
 available content actions, including editing and deleting your own posts.

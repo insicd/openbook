@@ -39,9 +39,10 @@
         currentIndex = index;
 
         var img = currentGroup[currentIndex];
-        image.src = fullSrcOf(img);
         var thumbnail = img.matches('img') ? img : img.querySelector('img');
         image.alt = thumbnail ? thumbnail.alt : '';
+        image.src = fullSrcOf(img);
+        image.parentElement.updateStatus?.();
 
         var hasMultiple = currentGroup.length > 1;
         prevButton.hidden = !hasMultiple;
@@ -59,7 +60,7 @@
 
     function close() {
         overlay.hidden = true;
-        image.src = '';
+        image.removeAttribute('src');
         document.body.style.overflow = '';
         currentGroup = [];
         currentIndex = -1;

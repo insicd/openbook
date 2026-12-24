@@ -323,7 +323,7 @@ SH;
         $this->assertSame([1536, 1152], [$image->width, $image->height]);
         $this->artisan('openbook:process-videos', ['--once' => true])->assertSuccessful();
         $media = Media::where('mime_type', function_exists('imagewebp') ? 'image/webp' : 'image/png')->sole();
-        $this->assertSame([640, 480], [$media->thumbnail->width, $media->thumbnail->height]);
+        $this->assertSame([900, 675], [$media->thumbnail->width, $media->thumbnail->height]);
     }
 
     public function test_video_and_mixed_attachments_are_staged_then_published_and_remain_readable(): void

@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- Nella timeline e nel dettaglio dei post le foto si sfogliano con gesti,
+  frecce o tastiera. Le nuove anteprime arrivano a 900 px sul lato lungo.
+  Se una foto non si carica, si può leggere il testo alternativo e riprovare
+  anche nel visualizzatore a piena risoluzione.
 - La pagina pubblica Crediti raccoglie fonti e licenze dei componenti e dei
   dati usati da Openbook. Si apre dal menu laterale o dal fondo della pagina.
 - Post, commenti e risposte sul web hanno un editor visuale per grassetto,

@@ -36,6 +36,8 @@ class Media extends Model
 {
     use HasUuids;
 
+    public const PREVIEW_SIZE = 900;
+
     /**
      * @var list<string>
      */

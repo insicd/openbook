@@ -65,10 +65,13 @@ qualità 90. Web e REST ricevono un AVIF HDR a 10 bit. ActivityPub mantiene
 il JPEG Ultra HDR come principale e segnala l’AVIF come alternativa.
 I lettori JPEG tradizionali visualizzano la versione SDR. La trasparenza
 ha priorità sull’HDR. I PNG restano senza perdita e le GIF invariate.
-Oltre 640 pixel sul lato maggiore, le miniature delle immagini statiche
+Oltre 900 pixel sul lato maggiore, le miniature delle immagini statiche
 usano AVIF 80 o, in alternativa, WebP 88. Se GD non può generare WebP,
 usa JPEG 88 per JPEG e PNG negli altri casi. GD non conserva l’HDR.
 Le immagini pubblicate in precedenza restano invariate.
+
+Nella timeline e nel dettaglio dei post fotografici si vede una foto alla volta. Scorri in orizzontale, usa le frecce o scegli un pallino per sfogliare le foto. Le anteprime molto alte o larghe possono essere ritagliate. Apri la foto per vederla intera a piena risoluzione.
+Se il caricamento fallisce, puoi leggere il testo alternativo, se presente, e scegliere **Riprova**.
 
 Le icone sotto il post permettono di mettere Mi piace, commentare e condividere.
 Il menu a tre puntini contiene le azioni disponibili sul contenuto, fra cui

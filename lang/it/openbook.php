@@ -12,6 +12,9 @@ return [
     ],
 
     'lightbox' => [
+        'unavailable' => 'Immagine non disponibile',
+        'retry' => 'Riprova',
+        'position' => 'Foto :number di :total',
         'label' => 'Immagine ingrandita',
         'close' => 'Chiudi',
         'previous' => 'Immagine precedente',

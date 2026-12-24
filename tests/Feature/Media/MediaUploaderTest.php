@@ -45,7 +45,7 @@ class MediaUploaderTest extends TestCase
 
         $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $media->mime_type);
         $this->assertSame([1536, 1152], [$media->width, $media->height]);
-        $this->assertSame([640, 480], [$media->thumbnail->width, $media->thumbnail->height]);
+        $this->assertSame([900, 675], [$media->thumbnail->width, $media->thumbnail->height]);
     }
 
     public function test_it_rejects_an_undecodable_avif(): void
@@ -85,11 +85,11 @@ class MediaUploaderTest extends TestCase
         Storage::fake('public');
         config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => '/missing/vips']);
         $author = $this->createFullAccount('vipsfallback');
-        $file = UploadedFile::fake()->image('photo.jpg', 800, 600);
+        $file = UploadedFile::fake()->image('photo.jpg', 1200, 600);
         $media = app(MediaUploader::class)->store($file, $author->actor);
 
         $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $media->mime_type);
-        $this->assertSame(640, $media->thumbnail->width);
+        $this->assertSame(900, $media->thumbnail->width);
         Storage::disk('public')->assertExists([$media->path, $media->thumbnail->path]);
     }
 
@@ -134,12 +134,12 @@ class MediaUploaderTest extends TestCase
         chmod($binary, 0700);
         config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
         $author = $this->createFullAccount('vipspreview');
-        $file = UploadedFile::fake()->image('photo.png', 800, 600);
+        $file = UploadedFile::fake()->image('photo.png', 1200, 600);
         $media = app(MediaUploader::class)->store($file, $author->actor);
 
         $this->assertSame('.avif[Q=80,keep=icc,bitdepth=10]', file_get_contents($binary.'.preview'));
         $this->assertStringNotContainsString('discard-this-output', Storage::disk('public')->get($media->path));
-        $this->assertSame(640, $media->thumbnail->width);
+        $this->assertSame(900, $media->thumbnail->width);
     }
 
     public function test_it_generates_a_thumbnail_for_large_images(): void
@@ -164,7 +164,7 @@ class MediaUploaderTest extends TestCase
 
         Storage::fake('public');
         $author = $this->createFullAccount('imageformat');
-        $source = imagecreatetruecolor(642, 320);
+        $source = imagecreatetruecolor(902, 320);
         imagealphablending($source, false);
         imagesavealpha($source, true);
         imagefilledrectangle($source, 0, 0, 320, 319, imagecolorallocatealpha($source, 32, 63, 180, 90));
@@ -177,7 +177,7 @@ class MediaUploaderTest extends TestCase
         $preview = $avif ? 'avif' : (function_exists('imagewebp') ? 'webp' : 'png');
         $this->assertSame('image/'.$primary, $media->mime_type);
         $this->assertSame('source.'.$extension, $media->original_name);
-        $this->assertSame(640, $media->thumbnail->width);
+        $this->assertSame(900, $media->thumbnail->width);
         foreach ([[$media, $primary], [$media->thumbnail, $preview]] as [$variant, $format]) {
             $bytes = Storage::disk('public')->get($variant->path);
             $this->assertStringEndsWith('.'.$format, $variant->path);
@@ -205,7 +205,7 @@ class MediaUploaderTest extends TestCase
 
         $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/jpeg', $media->mime_type);
         $portrait = $orientation >= 5 && $orientation <= 8;
-        $dimensions = $portrait ? [[400, 800], [320, 640]] : [[800, 400], [640, 320]];
+        $dimensions = $portrait ? [[500, 1000], [450, 900]] : [[1000, 500], [900, 450]];
         foreach ([$media, $media->thumbnail] as $index => $variant) {
             $this->assertNotNull($variant);
             [$width, $height] = $dimensions[$index];
@@ -246,11 +246,11 @@ class MediaUploaderTest extends TestCase
 
     private function orientedJpeg(int $orientation): string
     {
-        $image = imagecreatetruecolor(800, 400);
+        $image = imagecreatetruecolor(1000, 500);
         foreach (self::CORNER_COLORS as $i => $color) {
-            $x = $i % 2 * 400;
-            $y = intdiv($i, 2) * 200;
-            imagefilledrectangle($image, $x, $y, $x + 399, $y + 199, $color);
+            $x = $i % 2 * 500;
+            $y = intdiv($i, 2) * 250;
+            imagefilledrectangle($image, $x, $y, $x + 499, $y + 249, $color);
         }
         ob_start();
         imagejpeg($image);
@@ -272,7 +272,7 @@ class MediaUploaderTest extends TestCase
         Storage::fake('public');
         $author = $this->createFullAccount('uploader5');
 
-        $file = UploadedFile::fake()->image('piccola.jpg', 100, 100);
+        $file = UploadedFile::fake()->image('piccola.jpg', 900, 600);
 
         $media = app(MediaUploader::class)->store($file, $author->actor);
 

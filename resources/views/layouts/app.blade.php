@@ -184,15 +184,9 @@
         @include('partials.footer-links', ['showLicense' => true])
     </footer>
 
-    <div class="ob-lightbox" id="ob-lightbox" role="dialog" aria-modal="true" aria-label="{{ __('openbook.lightbox.label') }}" hidden>
-        <button type="button" class="ob-lightbox__close" id="ob-lightbox-close" aria-label="{{ __('openbook.lightbox.close') }}">
-            <x-icon name="close" />
-        </button>
-        <button type="button" class="ob-lightbox__nav ob-lightbox__nav--prev" id="ob-lightbox-prev" aria-label="{{ __('openbook.lightbox.previous') }}" hidden>&lsaquo;</button>
-        <img class="ob-lightbox__img" id="ob-lightbox-img" src="" alt="">
-        <button type="button" class="ob-lightbox__nav ob-lightbox__nav--next" id="ob-lightbox-next" aria-label="{{ __('openbook.lightbox.next') }}" hidden>&rsaquo;</button>
-    </div>
+    @include('media._lightbox')
     <script src="{{ \App\Support\Assets::url('assets/js/lightbox.js') }}" defer></script>
+    <script src="{{ \App\Support\Assets::url('assets/js/photo-gallery.js') }}" defer></script>
     <script src="{{ \App\Support\Assets::url('assets/js/infinite-scroll.js') }}" defer></script>
     <script src="{{ \App\Support\Assets::url('assets/js/link-preview.js') }}" defer></script>
     <script src="{{ \App\Support\Assets::url('assets/js/peertube-player.js') }}" defer></script>

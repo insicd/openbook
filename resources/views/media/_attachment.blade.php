@@ -20,11 +20,14 @@
         @if ($media->alt_text) aria-label="{{ $media->alt_text }}" @endif
     ></audio>
 @else
-    <img
-        src="{{ $media->displayUrl() }}"
-        data-full-src="{{ $media->clientUrl() }}"
-        alt="{{ $media->alt_text ?: ($altFallback ?? '') }}"
-        loading="lazy"
-        data-lightbox-trigger
-    >
+    <ob-photo>
+        <img
+            src="{{ $media->displayUrl() }}"
+            data-full-src="{{ $media->clientUrl() }}"
+            alt="{{ $media->alt_text ?: ($altFallback ?? '') }}"
+            loading="lazy"
+            tabindex="-1"
+            data-lightbox-trigger
+        >
+    </ob-photo>
 @endif
