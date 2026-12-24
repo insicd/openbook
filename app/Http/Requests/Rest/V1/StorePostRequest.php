@@ -7,6 +7,7 @@ use App\Domain\Posts\Post;
 use App\Domain\Posts\PostGenerator;
 use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Requests\Posts\AttachmentRules;
+use App\Infrastructure\Media\PhotoExif;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -95,7 +96,13 @@ final class StorePostRequest extends FormRequest
                 'postAttachments.*' => ['required', 'array'],
                 'postAttachments.*.filePart' => ['required', 'string', 'regex:/^[A-Za-z][A-Za-z0-9]{0,63}$/D', 'not_in:post', 'distinct:strict'],
                 'postAttachments.*.mediaAltText' => ['nullable', 'string', 'max:1000'],
+                'postAttachments.*.mediaExif' => ['sometimes', 'array'],
             ];
+            foreach (array_keys(PhotoExif::TAGS) as $field) {
+                $rules['postAttachments.*.mediaExif.'.$field] = [
+                    'bail', 'sometimes', 'required', 'string', 'max:'.PhotoExif::MAX_LENGTH, 'not_regex:'.PhotoExif::UNSAFE_TEXT,
+                ];
+            }
         }
 
         return $rules;
@@ -132,6 +139,9 @@ final class StorePostRequest extends FormRequest
 
                     continue;
                 }
+                if (isset($attachment->mediaExif) && ! $attachment->mediaExif instanceof \stdClass) {
+                    $validator->errors()->add($field.'.mediaExif', 'Camera details must be a JSON object.');
+                }
                 $name = $attachment->filePart ?? null;
                 if (! is_string($name) || ! preg_match('/^[A-Za-z][A-Za-z0-9]{0,63}$/D', $name) || $name === 'post') {
                     continue;
@@ -157,15 +167,17 @@ final class StorePostRequest extends FormRequest
         }
         $files = [];
         $altTexts = [];
+        $exif = [];
         foreach ($values['postAttachments'] ?? [] as $attachment) {
             $files[] = $this->allFiles()[$attachment['filePart']];
+            $exif[] = $attachment['mediaExif'] ?? [];
             $altTexts[] = ($attachment['mediaAltText'] ?? '') === '' ? null : $attachment['mediaAltText'];
         }
 
         return ['body' => $values['postContent'], 'visibility' => $values['postVisibility'],
             'quoted_post_id' => $values['postQuotedPostId'] ?? null,
             'generator' => $values['postGenerator'] ?? null,
-            'images' => $files, 'alt_texts' => $altTexts, 'location_id' => $city?->geoname_id];
+            'images' => $files, 'alt_texts' => $altTexts, 'exif_overrides' => $exif, 'location_id' => $city?->geoname_id];
     }
 
     protected function failedValidation(ValidatorContract $validator): void

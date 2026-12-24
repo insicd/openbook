@@ -16,6 +16,9 @@ accesso SSH continuo, senza Docker e senza processi permanenti:
   immagini compatibili. Per allegati e copertine degli eventi è disponibile
   anche [libvips opzionale](configuration.it.md#elaborazione-delle-immagini).
   Senza entrambi, le immagini accettate restano invariate.
+- Estensione PHP `exif` facoltativa per leggere i dati di scatto dei JPEG.
+  Per PNG, WebP e AVIF occorre anche configurare libvips con `vipsheader`.
+  I client possono fornire i dati anche senza l’estensione.
 - MySQL 8 o MariaDB equivalente;
 - Composer (solo in fase di installazione/aggiornamento, non in produzione);
 - Apache con `mod_rewrite`, oppure Nginx;

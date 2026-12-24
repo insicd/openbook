@@ -28,7 +28,7 @@ final class AccountPreferencesUpdater
     }
 
     /**
-     * @param  array{locale: string, timezone?: string|null, default_post_visibility: string, manually_approves_followers?: bool|null, discoverable?: bool|null, indexable?: bool|null, direct_message_policy: string}  $data
+     * @param  array{locale: string, timezone?: string|null, default_post_visibility: string, manually_approves_followers?: bool|null, discoverable?: bool|null, indexable?: bool|null, share_photo_exif?: bool, direct_message_policy?: string|null}  $data
      */
     public function update(User $user, array $data): void
     {
@@ -44,6 +44,7 @@ final class AccountPreferencesUpdater
             'manually_approves_followers' => $manuallyApprovesFollowers,
             'discoverable' => $discoverable,
             'indexable' => $indexable,
+            'share_photo_exif' => $data['share_photo_exif'] ?? $user->settings->share_photo_exif ?? false,
             'direct_message_policy' => $data['direct_message_policy']
                 ?? $user->settings->direct_message_policy
                 ?? UserSetting::DM_POLICY_EVERYONE,

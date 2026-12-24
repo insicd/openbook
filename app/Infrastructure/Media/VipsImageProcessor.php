@@ -57,6 +57,32 @@ final class VipsImageProcessor
         }
     }
 
+    /** Extract a TIFF block from other image containers without decoding the pixels. */
+    public function readExif(string $path): ?string
+    {
+        try {
+            $encoded = $this->run(config('openbook.media.vips_path').'header', ['-f', 'exif-data', $path], 5);
+        } catch (Throwable) {
+            return null;
+        }
+
+        if (strlen($encoded) > 1024 * 1024) {
+            return null;
+        }
+        $bytes = base64_decode($encoded, true);
+
+        if ($bytes === false) {
+            return null;
+        }
+
+        // PNG eXIf contains bare TIFF data. Other containers can prefix it with Exif.
+        if (str_starts_with($bytes, "Exif\0\0")) {
+            $bytes = substr($bytes, 6);
+        }
+
+        return str_starts_with($bytes, "II*\0") || str_starts_with($bytes, "MM\0*") ? $bytes : null;
+    }
+
     /** @return array{int, int}|null */
     public function readDimensions(string $path): ?array
     {

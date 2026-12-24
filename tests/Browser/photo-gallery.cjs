@@ -42,6 +42,11 @@ const html = execFileSync('php', [path.join(__dirname, 'fixtures/photo-gallery.p
         await page.keyboard.press('Enter');
         await first.locator('img').waitFor();
         assert.ok(await first.locator('[data-lightbox-trigger]').evaluate(el => el === document.activeElement));
+        const info = first.locator('.ob-photo-exif summary');
+        await info.click();
+        await first.getByText('Test Camera').waitFor();
+        await info.click();
+        await first.locator('[data-lightbox-trigger]').focus();
         assert.ok(Math.abs(await height() - fullHeight) < 1);
         await album.locator('.ob-gallery__next').click();
         const secondRetry = album.locator('ob-photo:last-child:not([inert])').getByRole('button', {name: 'Riprova'});
@@ -67,6 +72,11 @@ const html = execFileSync('php', [path.join(__dirname, 'fixtures/photo-gallery.p
         await overlay.getByRole('button', {name: 'Riprova'}).focus();
         await page.keyboard.press('Enter');
         await overlay.locator('img').waitFor();
+        assert.ok(await overlay.locator('#ob-lightbox-close').evaluate(el => el === document.activeElement));
+        await overlay.locator('summary').click();
+        await overlay.getByText('Test Camera').waitFor();
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await overlay.locator('summary').count(), 0);
         assert.ok(await overlay.locator('#ob-lightbox-close').evaluate(el => el === document.activeElement));
         await page.keyboard.press('Escape');
         assert.equal(await overlay.isVisible(), false);

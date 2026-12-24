@@ -207,13 +207,22 @@ class ObjectStorageImagesTest extends TestCase
         ], $attachment['schema:encoding']);
         $this->assertSame([$attachment], ActivitySerializer::create($post)['object']['attachment']);
 
+        $post->attachments()->sole()->update(['exif' => ['iso' => '400']]);
+        $post->unsetRelation('media');
+        $withExif = ActivitySerializer::create($post)['object']['attachment'][0];
+        $this->assertSame($attachment['schema:encoding'], $withExif['schema:encoding']);
+        $this->assertSame('schema:exifData', $withExif['@context']['exifData']);
+        $this->assertSame('400', $withExif['exifData'][0]['value']);
+
         SystemSetting::putBool('object_storage_direct', true);
         SystemSetting::put('object_storage_public_url', 'https://media.example/');
         $this->assertSame('https://media.example/photo_hdr.avif', $media->clientUrl());
         $this->assertSame('https://media.example/photo.jpg', $media->url());
         $note = ActivitySerializer::update($post)['object'];
         $this->assertSame($media->url(), $note['attachment'][0]['url']);
-        $this->assertSame([['url' => $media->clientUrl(), 'mime' => 'image/avif', 'alt' => null]], RemotePostObject::imageAttachments($note));
+        $this->assertSame([[
+            'url' => $media->clientUrl(), 'mime' => 'image/avif', 'alt' => null, 'exif' => ['iso' => '400'],
+        ]], RemotePostObject::imageAttachments($note));
     }
 
     public function test_new_endpoint_never_serves_remote_local_media_or_arbitrary_paths(): void

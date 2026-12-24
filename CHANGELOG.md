@@ -19,6 +19,8 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- In Account e privacy si può attivare la condivisione dei dati di scatto delle nuove foto, anche via ActivityPub (FEP-ee3a). I client REST possono specificare i valori per foto in `postAttachments[].mediaExif`. La condivisione è disattivata per impostazione predefinita.
+- Le foto dei post remoti possono mostrare i dati di scatto ricevuti via FEP-ee3a nella galleria e a schermo intero. Le API REST li espongono per singolo allegato in `mediaExif`.
 - Nella timeline e nel dettaglio dei post le foto si sfogliano con gesti,
   frecce o tastiera. Le nuove anteprime arrivano a 900 px sul lato lungo.
   Se una foto non si carica, si può leggere il testo alternativo e riprovare
@@ -133,6 +135,7 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- La scheda Account e privacy raggruppa le preferenze in due sezioni e chiarisce chi può vedere i post, inviare messaggi e seguire il profilo.
 - Nel compositore web la visibilità del post è in alto a destra sopra il testo.
   Le emoji sono accanto alla formattazione. Ogni allegato ha un campo per il
   testo alternativo e si può rimuovere singolarmente. I controlli di sondaggio

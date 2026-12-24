@@ -19,6 +19,7 @@ class MediaResource extends JsonResource
             'mediaWidth' => $this->resource->width,
             'mediaHeight' => $this->resource->height,
             'mediaAltText' => $this->resource->alt_text,
+            'mediaExif' => $this->whenNotNull($this->resource->photoExif()),
         ];
     }
 }

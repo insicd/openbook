@@ -6,13 +6,13 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ffmpeg gosu libavif-dev libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev \
     && docker-php-ext-configure gd --with-avif --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" gd pdo_mysql pcntl \
+    && docker-php-ext-install -j"$(nproc)" gd exif pdo_mysql pcntl \
     && apt-mark manual libavif16 libfreetype6 libjpeg62-turbo libpng16-16t64 libwebp7 \
     && apt-get purge -y --auto-remove \
         libavif-dev libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev \
     && rm -rf /var/lib/apt/lists/* \
     && php -r 'if (!function_exists("imageavif") || !function_exists("imagecreatefromavif")) { exit(1); }' \
-    && php -r 'foreach (["curl", "openssl", "sodium", "json", "pdo", "pdo_mysql", "mbstring", "fileinfo", "simplexml", "gd", "pcntl"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing extension: $extension\n"); exit(1); } }'
+    && php -r 'foreach (["curl", "openssl", "sodium", "json", "pdo", "pdo_mysql", "mbstring", "fileinfo", "simplexml", "gd", "exif", "pcntl"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing extension: $extension\n"); exit(1); } }'
 WORKDIR /var/www/html
 
 # Build production dependencies; these tools never enter the final image.

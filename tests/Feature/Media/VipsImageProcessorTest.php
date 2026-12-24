@@ -6,6 +6,7 @@ use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Media\MediaUploader;
 use App\Infrastructure\Media\MediaVariant;
+use App\Infrastructure\Media\UploadedPhotoExif;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -13,11 +14,12 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesExifPhoto;
 use Tests\TestCase;
 
 class VipsImageProcessorTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase;
+    use CreatesAccounts, CreatesExifPhoto, RefreshDatabase;
 
     private Actor $actor;
 
@@ -38,6 +40,21 @@ class VipsImageProcessorTest extends TestCase
         $this->fixtureUploader = new MediaUploader(previewSize: 640);
         config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
         AttachmentImageFormats::refreshUploadTypes();
+    }
+
+    public function test_camera_details_can_be_read_from_other_image_containers_before_conversion(): void
+    {
+        if (! function_exists('exif_read_data')) {
+            $this->markTestSkipped('Reading camera details requires ext-exif.');
+        }
+        $this->actor->user->settings()->update(['share_photo_exif' => true]);
+        $jpeg = $this->exifPhoto();
+        foreach (['webp', 'png', 'avif'] as $extension) {
+            $convert = new Process([config('openbook.media.vips_path'), 'copy', $jpeg->getPathname(), '.'.$extension]);
+            $file = UploadedFile::fake()->createWithContent('camera.'.$extension, $convert->mustRun()->getOutput());
+            $fields = UploadedPhotoExif::collect($this->actor, [$file]);
+            $this->assertSame('X10', $fields[0]['model'] ?? null, $extension);
+        }
     }
 
     public function test_pq_and_hlg_become_ultra_hdr_jpegs_and_survive_reupload(): void

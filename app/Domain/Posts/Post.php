@@ -242,7 +242,7 @@ class Post extends Model
     public function media(): BelongsToMany
     {
         return $this->belongsToMany(Media::class, 'post_attachments')
-            ->withPivot('position')
+            ->withPivot('position', 'exif')
             ->orderBy('post_attachments.position');
     }
 

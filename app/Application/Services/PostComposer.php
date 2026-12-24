@@ -17,6 +17,7 @@ use App\Federation\Delivery\ActivityDelivery;
 use App\Federation\Serialization\ActivitySerializer;
 use App\Infrastructure\Media\MediaUploader;
 use App\Infrastructure\Media\PreparedMedia;
+use App\Infrastructure\Media\UploadedPhotoExif;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -53,7 +54,7 @@ final class PostComposer
     ) {}
 
     /**
-     * @param  array{title?: ?string, content_warning?: ?string, body: string, generator?: array{name?: ?string, platform?: ?string, version?: ?string}, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images?: array<int, UploadedFile>, prepared_media?: array<int, PreparedMedia>, alt_texts?: array<int, ?string>}  $data
+     * @param  array{title?: ?string, content_warning?: ?string, body: string, generator?: array{name?: ?string, platform?: ?string, version?: ?string}, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images?: array<int, UploadedFile>, prepared_media?: array<int, PreparedMedia>, prepared_exif?: array<int, array<string, string>>, alt_texts?: array<int, ?string>, exif_overrides?: array<int, array<string, string>>}  $data
      */
     public function compose(Actor $author, array $data): Post
     {
@@ -101,18 +102,9 @@ final class PostComposer
                 $this->pollPublisher->create($post, $pollDefinition);
             }
 
-            $altTexts = $data['alt_texts'] ?? [];
-
-            foreach (array_values($images) as $position => $image) {
-                $media = $this->mediaUploader->store($image, $author, $altTexts[$position] ?? null);
-
-                PostAttachment::query()->create([
-                    'post_id' => $post->id,
-                    'media_id' => $media->id,
-                    'position' => $position,
-                ]);
-            }
-
+            $this->attachUploads($post, $author, $data);
+            $preparedExif = ! empty($data['prepared_exif']) && UploadedPhotoExif::enabled($author)
+                ? $data['prepared_exif'] : [];
             $positionOffset = count($images);
 
             foreach (array_values($preparedMedia) as $position => $prepared) {
@@ -126,6 +118,7 @@ final class PostComposer
                     'post_id' => $post->id,
                     'media_id' => $media->id,
                     'position' => $positionOffset + $position,
+                    'exif' => $preparedExif[$position] ?? null,
                 ]);
             }
 
@@ -209,7 +202,7 @@ final class PostComposer
             throw new InvalidArgumentException("Puoi allegare al massimo {$maxAttachments} file per post.");
         }
 
-        $post = DB::transaction(function () use ($author, $post, $data, $images, $existingCount) {
+        $post = DB::transaction(function () use ($author, $post, $data, $existingCount) {
             $post = Post::query()->lockForUpdate()->findOrFail($post->id);
             if ($post->actor_id !== $author->id || ! $post->isPublished()) {
                 throw new InvalidArgumentException('Questo post non puo\' essere modificato.');
@@ -226,18 +219,7 @@ final class PostComposer
                 'edited_at' => now(),
             ]);
 
-            $altTexts = $data['alt_texts'] ?? [];
-            $nextPosition = $existingCount;
-
-            foreach (array_values($images) as $offset => $image) {
-                $media = $this->mediaUploader->store($image, $author, $altTexts[$offset] ?? null);
-
-                PostAttachment::query()->create([
-                    'post_id' => $post->id,
-                    'media_id' => $media->id,
-                    'position' => $nextPosition + $offset,
-                ]);
-            }
+            $this->attachUploads($post, $author, $data, $existingCount);
 
             $this->attachHashtags($post);
             $this->syncMentions($post, $author);
@@ -270,6 +252,21 @@ final class PostComposer
         }
 
         return $post;
+    }
+
+    private function attachUploads(Post $post, Actor $author, array $data, int $offset = 0): void
+    {
+        $images = array_values($data['images'] ?? []);
+        $exif = UploadedPhotoExif::collect($author, $images, $data['exif_overrides'] ?? []);
+        foreach ($images as $position => $file) {
+            $media = $this->mediaUploader->store($file, $author, $data['alt_texts'][$position] ?? null);
+            PostAttachment::query()->create([
+                'post_id' => $post->id,
+                'media_id' => $media->id,
+                'position' => $offset + $position,
+                'exif' => $exif[$position] ?? null,
+            ]);
+        }
     }
 
     private function syncLocation(Post $post, mixed $cityId): void

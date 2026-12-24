@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $default_post_visibility
  * @property bool $discoverable
  * @property bool $indexable
+ * @property bool $share_photo_exif
  * @property string $direct_message_policy
  */
 class UserSetting extends Model
@@ -48,6 +49,7 @@ class UserSetting extends Model
         'default_post_visibility',
         'discoverable',
         'indexable',
+        'share_photo_exif',
         'direct_message_policy',
     ];
 
@@ -60,6 +62,7 @@ class UserSetting extends Model
             'manually_approves_followers' => 'boolean',
             'discoverable' => 'boolean',
             'indexable' => 'boolean',
+            'share_photo_exif' => 'boolean',
         ];
     }
 

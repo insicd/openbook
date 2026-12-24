@@ -1536,6 +1536,62 @@ html.ob-compose-modal-open {
 
 /* Impostazioni */
 
+.ob-account {
+  container-type: inline-size;
+}
+
+.ob-account h2 {
+  margin: 0 0 .25rem;
+  font-size: 1.25rem;
+}
+
+.ob-account .ob-field,
+.ob-account__choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  align-items: center;
+  column-gap: 1.25rem;
+  margin: 0;
+  padding-block: 1rem;
+}
+
+.ob-account .ob-field + .ob-field,
+.ob-account__choice {
+  border-top: 1px solid var(--ob-color-border);
+}
+
+.ob-account .ob-card > :last-child { padding-bottom: 0; }
+.ob-account label { margin: 0; font-weight: 600; }
+.ob-account .ob-field__help { margin: .2rem 0 0; line-height: 1.4; }
+.ob-account .ob-field__error { grid-column: 1 / -1; }
+.ob-account .ob-field select {
+  min-width: 0;
+  min-height: 2.5rem;
+  background-color: var(--ob-color-surface);
+}
+
+.ob-account__choice {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ob-account__choice label { cursor: pointer; }
+.ob-account__choice input[type="checkbox"] {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--ob-color-primary);
+  cursor: pointer;
+}
+
+@container (max-width: 36rem) {
+  .ob-account .ob-field {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: .55rem;
+  }
+}
+
 .ob-settings-section + .ob-settings-section {
   margin-top: 2rem;
 }
@@ -4274,6 +4330,53 @@ ob-photo[data-state] > [data-lightbox-trigger],
 .ob-gallery__track:not(:has(> :not([data-state="error"]))) {
   height: 14rem;
 }
+
+.ob-photo-exif {
+  position: absolute;
+  bottom: .65rem;
+  right: .65rem;
+  z-index: 2;
+  color: white;
+}
+
+.ob-photo-exif summary {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 65%);
+  cursor: pointer;
+}
+
+.ob-photo-exif summary::-webkit-details-marker { display: none; }
+.ob-photo-exif summary:focus-visible { outline: 2px solid white; }
+.ob-photo-exif dl {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .3rem .8rem;
+  width: min(18rem, 80vw);
+  max-height: 60svh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0 0 .4rem;
+  padding: .8rem;
+  border-radius: var(--ob-radius);
+  background: rgb(15 15 18 / 92%);
+  font-size: .85rem;
+  text-align: left;
+}
+
+.ob-gallery__slide .ob-photo-exif dl {
+  width: min(18rem, 90cqw);
+  max-height: calc(100cqh - 4rem);
+}
+
+.ob-photo-exif dt { color: #ccc; }
+.ob-photo-exif dd { margin: 0; text-align: right; }
 
 .ob-photo-status {
   position: absolute;

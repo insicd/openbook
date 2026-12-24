@@ -70,6 +70,21 @@ usano AVIF 80 o, in alternativa, WebP 88. Se GD non può generare WebP,
 usa JPEG 88 per JPEG e PNG negli altri casi. GD non conserva l’HDR.
 Le immagini pubblicate in precedenza restano invariate.
 
+Quando un post remoto include `exifData` (FEP-ee3a), il pulsante informazioni mostra i dati di scatto della singola foto. Le REST espongono gli stessi valori facoltativi in `postAttachments[].mediaExif`. Openbook ignora i campi relativi a posizione, data e numeri di serie e non scarica i file per estrarre metadati.
+
+In **Account e privacy** puoi scegliere di condividere i dati di scatto delle nuove foto.
+La casella è disattivata per impostazione predefinita. Vale anche per le foto
+aggiunte modificando un post. Le foto già pubblicate restano invariate.
+Per i post in coda con un video, la scelta deve essere attiva anche al momento della pubblicazione.
+
+Se attivi la condivisione, Openbook legge i dati disponibili prima della conversione.
+Un client REST può inviare `postAttachments[].mediaExif` nella richiesta multipart.
+Ogni valore fornito prevale sul campo corrispondente letto dal file.
+Chi vede il post può leggere i dati anche sui server compatibili tramite FEP-ee3a.
+Sono esclusi i campi GPS, le date, il proprietario e i numeri di serie.
+La scelta non cambia l’elaborazione dei file. Le GIF e le immagini conservate
+senza conversione possono mantenere i metadati originali.
+
 Nella timeline e nel dettaglio dei post fotografici si vede una foto alla volta. Scorri in orizzontale, usa le frecce o scegli un pallino per sfogliare le foto. Le anteprime molto alte o larghe possono essere ritagliate. Apri la foto per vederla intera a piena risoluzione.
 Se il caricamento fallisce, puoi leggere il testo alternativo, se presente, e scegliere **Riprova**.
 

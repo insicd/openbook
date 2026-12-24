@@ -104,6 +104,66 @@ class PostTest extends TestCase
         $this->assertEqualsCanonicalizing([['name' => 'First'], ['name' => 'Second']], $response->json('*.postGenerator'));
     }
 
+    public function test_remote_exif_is_specific_to_a_post_even_when_the_media_is_reused(): void
+    {
+        $post = $this->cachePost();
+        $other = $this->cachePost(['actor_id' => $post->actor_id, 'uri' => $post->uri.'-other']);
+        $image = ['type' => 'Document', 'mediaType' => 'image/jpeg', 'url' => 'https://remote.example/photo.jpg'];
+        $settings = [
+            ['@type' => 'PropertyValue', 'name' => 'Model', 'value' => 'Camera & Lens'],
+            ['type' => 'PropertyValue', 'name' => 'ISOSpeedRatings', 'value' => 400],
+            ['type' => 'PropertyValue', 'name' => 'GPSLatitude', 'value' => '12'],
+            ['type' => 'PropertyValue', 'name' => 'BodySerialNumber', 'value' => '123'],
+            ['type' => 'PropertyValue', 'name' => 'Make', 'value' => '<b>HTML</b>'],
+            ['type' => 'PropertyValue', 'name' => 'LensMake', 'value' => ['bad']],
+            ['type' => 'PropertyValue', 'name' => 'Flash', 'value' => str_repeat('x', 129)],
+            ['type' => 'Other', 'name' => 'FNumber', 'value' => '4'],
+        ];
+        $ingester = app(RemoteAttachmentIngester::class);
+        $ingester->sync($post, $post->actor, ['attachment' => [$image + ['exifData' => $settings]]]);
+        $ingester->sync($other, $other->actor, ['attachment' => [$image]]);
+        $this->assertSame($post->media()->sole()->id, $other->media()->sole()->id);
+        $this->assertNull($other->media()->sole()->photoExif());
+        $this->assertStringContainsString('Camera &amp; Lens', view('posts._gallery', ['photos' => $post->media])->render());
+        $this->assertStringNotContainsString('ob-photo-exif', view('posts._gallery', ['photos' => $other->media])->render());
+
+        $posts = collect($this->getJson('/rest/v1/posts')->assertOk()->json())->keyBy('postId');
+        $this->assertEquals(['model' => 'Camera & Lens', 'iso' => '400'], $posts[$post->id]['postAttachments'][0]['mediaExif']);
+        $this->assertArrayNotHasKey('mediaExif', $posts[$other->id]['postAttachments'][0]);
+
+        $anotherAuthor = $this->cachePost();
+        $ingester->sync($anotherAuthor, $anotherAuthor->actor, ['attachment' => [$image]]);
+        $this->assertNotSame($post->media()->sole()->id, $anotherAuthor->media()->sole()->id);
+
+        $ingester->sync($post, $post->actor, ['attachment' => [$image]]);
+        $this->assertNull($post->media()->sole()->photoExif());
+        Http::assertNothingSent();
+    }
+
+    public function test_remote_album_preserves_each_exposure_and_formats_units_only_in_the_gallery(): void
+    {
+        $post = $this->cachePost();
+        $photos = [];
+        foreach (['1/2500', '1/1250 s'] as $index => $time) {
+            $photos[] = [
+                'type' => 'Image', 'url' => "https://remote.example/photo-{$index}.jpg",
+                'exifData' => [
+                    ['@type' => 'PropertyValue', 'name' => 'ExposureTime', 'value' => $time],
+                    ['@type' => 'PropertyValue', 'name' => 'Flash', 'value' => 16 + $index],
+                    ['@type' => 'PropertyValue', 'name' => 'FocalLength', 'value' => '33'],
+                ],
+            ];
+        }
+        app(RemoteAttachmentIngester::class)->sync($post, $post->actor, ['attachment' => $photos]);
+        $this->getJson('/rest/v1/posts')->assertOk()
+            ->assertJsonPath('0.postAttachments.0.mediaExif.exposureTime', '1/2500')
+            ->assertJsonPath('0.postAttachments.1.mediaExif.exposureTime', '1/1250 s');
+        $this->view('posts._gallery', ['photos' => $post->media])
+            ->assertSeeInOrder(['33 mm', '1/2500 s', __('openbook.lightbox.flash_not_fired'),
+                '33 mm', '1/1250 s', __('openbook.lightbox.flash_fired')])
+            ->assertDontSee('1/1250 s s');
+    }
+
     public function test_remote_hdr_import_stores_only_the_selected_url_and_falls_back_on_update(): void
     {
         $post = $this->cachePost();
@@ -112,12 +172,14 @@ class PostTest extends TestCase
         $attachment = [
             'type' => 'Image', 'name' => 'Sunset', 'url' => $jpeg, 'mediaType' => 'image/jpeg',
             'preview' => ['type' => 'Image', 'url' => 'https://remote.example/thumb.jpg'],
+            'exifData' => [['type' => 'PropertyValue', 'name' => 'FNumber', 'value' => 'f/2.8']],
             'schema:encoding' => ['type' => 'schema:ImageObject', 'schema:encodingFormat' => 'image/avif', 'schema:contentUrl' => $avif],
         ];
         $ingester = app(RemoteAttachmentIngester::class);
         $ingester->sync($post, $post->actor, ['attachment' => [$attachment]]);
         $this->assertSame($avif, $post->media()->sole()->remote_url);
         $this->getJson('/rest/v1/posts')->assertOk()->assertJsonCount(1, '0.postAttachments')
+            ->assertJsonPath('0.postAttachments.0.mediaExif.fNumber', 'f/2.8')
             ->assertJsonPath('0.postAttachments.0.mediaUrl', $avif)
             ->assertJsonPath('0.postAttachments.0.mediaPreviewUrl', $avif)
             ->assertJsonPath('0.postAttachments.0.mediaMimeType', 'image/avif')

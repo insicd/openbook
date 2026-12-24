@@ -63,6 +63,14 @@ class Media extends Model
         ];
     }
 
+    /** @return array<string, string>|null Data belongs to this post, even when a remote URL is reused. */
+    public function photoExif(): ?array
+    {
+        $json = $this->pivot->exif ?? null;
+
+        return $json === null ? null : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    }
+
     public function actor(): BelongsTo
     {
         return $this->belongsTo(Actor::class);

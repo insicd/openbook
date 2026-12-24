@@ -16,6 +16,9 @@ continuous SSH access, without Docker, and without long-running processes:
   supported images. Attachments and event covers can also use
   [optional libvips](configuration.md#image-processing). Without either
   processor, accepted images are stored unchanged.
+- Optional PHP `exif` extension for reading camera settings from JPEG uploads.
+  PNG, WebP and AVIF also require a configured libvips with `vipsheader`.
+  Clients can supply these settings even without the extension.
 - MySQL 8 or equivalent MariaDB;
 - Composer (only during install/update, not in production);
 - Apache with `mod_rewrite`, or Nginx;

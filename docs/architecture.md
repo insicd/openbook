@@ -69,6 +69,21 @@ larger than 900 pixels on their longest side, previews use AVIF at quality
 at quality 88 for JPEG inputs and PNG otherwise. GD does not preserve HDR.
 Existing images are unchanged.
 
+When a remote post includes FEP-ee3a `exifData`, the info button shows camera and exposure settings for each photo. REST exposes the same optional values in `postAttachments[].mediaExif`. Openbook ignores location, timestamps and serial number tags and does not fetch files to extract metadata.
+
+In **Account and privacy**, you can choose to share camera details for new photos.
+This is off by default. It applies to photos you add to new or existing posts.
+It does not change previously published photos. For posts queued with a video,
+sharing must also be enabled when the post is published.
+
+When enabled, Openbook reads available camera settings before conversion.
+A REST client can supply `postAttachments[].mediaExif` in a multipart request.
+Each supplied value overrides the corresponding file value. People who can
+see the post can read these details, including on compatible servers through
+FEP-ee3a. The shared fields exclude GPS, dates, owner and serial number tags.
+The preference does not change how files are processed. GIFs and images
+stored without a processor may retain their original metadata.
+
 Photo posts in the feed and post detail show one image at a time. Swipe, use the arrows or select a dot to browse. Very tall or wide previews may be cropped. Open the image to see the entire photo at full resolution.
 If the image fails to load, you can read its alt text when available and select **Try again**.
 

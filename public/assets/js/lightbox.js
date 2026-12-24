@@ -44,6 +44,18 @@
         image.src = fullSrcOf(img);
         image.parentElement.updateStatus?.();
 
+        var previous = overlay.querySelector('.ob-photo-exif');
+        if (previous?.contains(document.activeElement)) {
+            closeButton.focus();
+        }
+        previous?.remove();
+        var settings = img.closest('ob-photo')?.querySelector('.ob-photo-exif');
+        if (settings) {
+            var copy = settings.cloneNode(true);
+            copy.open = false;
+            overlay.append(copy);
+        }
+
         var hasMultiple = currentGroup.length > 1;
         prevButton.hidden = !hasMultiple;
         nextButton.hidden = !hasMultiple;
