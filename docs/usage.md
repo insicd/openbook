@@ -229,11 +229,15 @@ can update your name, biography, avatar, cover and up to eight fields shared
 between Links and Additional information. Images are previewed before saving.
 Profile changes are communicated to remote followers.
 
-Preferences let you choose interface language, time zone and initial visibility
-for new posts. Use **Manually approve new followers** to review follow requests. You can choose
-whether to appear in suggestions and whether to allow indexing of your public
-posts. Opting out of suggestions keeps your profile reachable by its exact
-address.
+In **Account and privacy**, choose your language, time zone and default
+audience for new posts. You can change the audience before publishing each post.
+
+- **Manually approve new followers** lets you decide who can start following you.
+- **Show my profile in search results, suggestions and collections** also
+  allows automatic approval of requests to include your profile in collections.
+  If you turn it off, people can still find your profile by its exact address.
+- **Show my public posts in search results** lets others find your public
+  posts by searching for words in the text.
 
 In **Settings → Account and privacy → Time zone**, **Automatic — from your device** follows
 your browser's time zone, including when travelling or changing devices. Choose

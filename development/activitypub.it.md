@@ -86,7 +86,7 @@ diretti e i post delle community private.
 
 Quando Mastodon invia una `QuoteRequest`, OpenBook verifica la richiesta e
 risponde tramite le normali code di federazione. La conferma può richiedere
-più cicli del cron. L'autorizzazione [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/)
+più cicli del cron. L'autorizzazione [FEP-044f](https://fep.swf.pub/fep/044f/fep-044f.html)
 è verificabile su `GET /quote-authorizations/{id}` e riguarda una sola
 citazione. Se il post viene eliminato o reso non pubblico, OpenBook ritira
 l'autorizzazione e invia un `Delete` al server che ha richiesto la citazione.
@@ -122,7 +122,7 @@ Il server destinatario può scegliere il JPEG Ultra HDR e perdere l’HDR se
 lo ricodifica.
 
 In ingresso OpenBook preferisce la codifica AVIF valida del JPEG. Per gli
-array di Link della [bozza FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions)
+array di Link della [bozza FEP-1311](https://fep.swf.pub/fep/1311/fep-1311.html#multiple-media-versions)
 seleziona la risoluzione maggiore e, a parità di area, preferisce AVIF
 per le foto. Se mancano tutte le dimensioni, preferisce comunque AVIF.
 Il formato da solo non garantisce l’HDR. OpenBook salva solo l’URL e il
@@ -173,7 +173,7 @@ Il link a un feed può mostrare la scheda su un’istanza che già lo conosce.
 Per gli hashtag il link punta alla pagina del tag sul server del mittente.
 
 In ricezione, Openbook riconosce post, profili ed eventi condivisi tramite
-`attachment` o [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.
+`attachment` o [FEP-e232](https://fep.swf.pub/fep/e232/fep-e232.html) in `tag`.
 Un allegato esplicito di tipo `Hashtag`
 apre la pagina locale del tag. Openbook usa il nome senza interrogare il
 link remoto né seguire il tag. Un hashtag nel testo o nel solo campo `tag`
@@ -215,7 +215,6 @@ cache, così aprire la raccolta la rilegge subito.
 La rilettura alla scadenza della cache recupera anche gli aggiornamenti
 persi durante la consegna.
 
-Per gli account Openbook, **Includi il mio account nei suggerimenti e nelle
-ricerche** controlla anche l’approvazione automatica delle richieste di
+Per gli account Openbook, **Mostra il mio profilo nelle ricerche, nei suggerimenti e nelle collezioni** controlla anche l’approvazione automatica delle richieste di
 inclusione. L’account riceve una notifica in entrambi i casi. Disattivare
 l’impostazione revoca le autorizzazioni già rilasciate.

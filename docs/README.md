@@ -22,6 +22,7 @@ Choose a task below. If a running site has a problem, start with
 | Change environment settings or enable post locations | [Server configuration](configuration.md) |
 | Configure limits, HDR images, video or an S3 bucket | [Media](media.md) |
 | Understand incoming content, manage relays and handle reports | [Federation](federation.md) |
+| Check which Fediverse proposals are supported | [FEP coverage](standards.md) |
 | Schedule cron, free space or refresh statistics | [Maintenance](maintenance.md) |
 | Check access, email and connected applications | [Security](security.md) |
 | Make a copy or recover service | [Backup and recovery](backup.md) |

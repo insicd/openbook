@@ -6,6 +6,8 @@
 instances can show different results. When investigating missing content,
 start with a specific post and its audience.
 
+To compare features with another server, see the [FEP coverage table](standards.md).
+
 ## What reaches your instance
 
 Follows, communities, mentions, replies and relays bring in content.

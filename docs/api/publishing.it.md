@@ -136,15 +136,17 @@ vengono pubblicati insieme dopo l'elaborazione. Nessuno dei codici conferma la
 consegna remota completata; 202 non conferma ancora la pubblicazione. Ripetere
 POST può duplicare l'invio, anche dopo una risposta persa.
 
-GET /postPublication/{postPublicationId} restituisce solo `postPublicationId`,
-`postPublicationStatus` (`pending`, `processing`, `failed`, `published`) e `postId`
-nullable. Interrogare Location durante pending/processing; con published leggere
-il risultato tramite GET /posts/{postId}. Tentativi interni del backend possono
-riportare processing a pending senza nuovi invii del client. Non ci sono
-percentuali o scadenze di completamento. I record terminali restano consultabili
-fino alla pulizia secondo la retention dell'istanza: default sette giorni
-dall'ultimo aggiornamento. Dopo, GET dà 404 senza eliminare il post pubblicato.
-Un post finale eliminato viene rappresentato con postId null.
+`GET /postPublication/{postPublicationId}` restituisce `postPublicationId`,
+`postPublicationStatus` e `postId`. Finché lo stato è `pending` o `processing`,
+continua a interrogare l’URL indicato in `Location`. Un nuovo tentativo del
+server può riportare lo stato da `processing` a `pending`. Non ripetere l’invio.
+
+Se lo stato è `published` e `postId` è valorizzato, recupera il post con
+`GET /posts/{postId}`. Negli altri casi `postId` è `null`, anche se il post
+è stato eliminato dopo la pubblicazione. Con `failed` interrompi i controlli.
+Il servizio non indica una percentuale di avanzamento né un tempo massimo. Dopo la pulizia
+dei record conclusi (di norma sette giorni dall’ultimo aggiornamento),
+l’URL di stato restituisce `404`. La pulizia conserva il post pubblicato.
 
 DELETE /postPublication/{postPublicationId} annulla lavori pending/failed e pulisce
 i temporanei, restituendo 204. Processing dà 409; pubblicazioni published, assenti

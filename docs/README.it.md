@@ -22,6 +22,7 @@ e qualcosa non va, parti dalla [diagnosi per sintomo](troubleshooting.it.md).
 | Cambiare le variabili d’ambiente o abilitare la posizione nei post | [Configurazione del server](configuration.it.md) |
 | Impostare limiti, immagini HDR, video o un bucket S3 | [Media](media.it.md) |
 | Capire cosa arriva da altri server, gestire relay e segnalazioni | [Federazione](federation.it.md) |
+| Verificare quali proposte del Fediverso sono supportate | [Copertura delle FEP](standards.it.md) |
 | Programmare il cron, liberare spazio o aggiornare le statistiche | [Manutenzione](maintenance.it.md) |
 | Verificare accessi, email e applicazioni collegate | [Sicurezza](security.it.md) |
 | Preparare una copia o recuperare il servizio | [Backup e ripristino](backup.it.md) |

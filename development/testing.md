@@ -456,10 +456,10 @@ discover, profile photo roll). In particular:
   upload and replacement of the avatar (with removal of the previous file),
   rejection of a non-image file, change of interface language actually applied
   by the middleware, propagation of default visibility to the composer,
-  synchronization of "protected account" between `user_settings` and the Actor,
+  synchronization of "Manually approve new followers" between `user_settings` and the Actor,
   exclusion from suggestions when the account is no longer "discoverable",
   sending of a federated `Update` to remote followers when the public profile,
-  the "Protected account" option, or the `discoverable`/`indexable` flags
+  the "Manually approve new followers" option, or the `discoverable`/`indexable` flags
   change (and its absence when only purely local preferences change); the
   profile image upload service (`ProfileImageUploaderTest`): separate paths for
   avatar/cover, removal of the previous file, type and size validation,

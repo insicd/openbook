@@ -461,9 +461,9 @@ API blog Wafrn, Accept Lemmy, Mondo/scopri, rullino profilo). In particolare:
   sostituzione dell'avatar (con rimozione del file precedente), rifiuto di un file non
   immagine, cambio della lingua dell'interfaccia effettivamente applicato dal
   middleware, propagazione della visibilita' predefinita al composer, sincronizzazione
-  di "account protetto" fra `user_settings` e l'Actor, esclusione dai suggerimenti
+  di "Approva manualmente i nuovi follower" fra `user_settings` e l'Actor, esclusione dai suggerimenti
   quando l'account non e' piu' "discoverable", invio di un `Update` federato ai
-  follower remoti quando cambia il profilo pubblico, l'opzione "Account protetto"
+  follower remoti quando cambia il profilo pubblico, l'opzione "Approva manualmente i nuovi follower"
   o i flag `discoverable`/`indexable` (e la sua assenza quando cambiano solo
   preferenze puramente locali); il servizio di
   caricamento immagini di

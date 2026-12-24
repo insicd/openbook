@@ -6,6 +6,8 @@ La timeline **Mondo** mostra i post pubblici remoti che la tua istanza conosce.
 Due istanze possono mostrare risultati diversi anche se funzionano entrambe.
 Per capire se manca qualcosa, parti da un post specifico e dal suo pubblico.
 
+Per confrontare le funzionalità con quelle di un altro server, consulta la [tabella delle FEP](standards.it.md).
+
 ## Cosa arriva alla tua istanza
 
 I follow degli utenti, le community, le menzioni, le risposte e i relay

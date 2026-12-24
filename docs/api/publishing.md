@@ -130,14 +130,16 @@ published together after processing. Neither code confirms completed remote
 delivery; 202 does not yet confirm publication. Repeating POST can duplicate a
 submission, including after a lost response.
 
-GET /postPublication/{postPublicationId} returns only `postPublicationId`,
-`postPublicationStatus` (`pending`, `processing`, `failed`, `published`) and nullable
-`postId`. Poll the Location while pending/processing; when published, read the
-result with GET /posts/{postId}. Backend retries may return processing to pending
-without another client submission. There is no percentage or completion deadline.
-Terminal records remain readable until instance retention cleanup (seven days by
-default since their last workflow update); afterwards GET returns 404 without
-deleting the published post. A deleted final post is represented by null postId.
+`GET /postPublication/{postPublicationId}` returns `postPublicationId`,
+`postPublicationStatus` and `postId`. While the status is `pending` or
+`processing`, poll the URL in `Location`. A server retry can change the
+status from `processing` back to `pending`. Do not resubmit the post.
+
+If the status is `published` and `postId` is present and non-null, fetch the
+post with `GET /posts/{postId}`. Otherwise `postId` is `null`, including when
+the post was deleted after publication. Stop polling on `failed`. The service provides no progress percentage or completion deadline. Once the
+instance removes completed records (by default seven days after the last
+update), the status URL returns `404`. Cleanup preserves the published post.
 
 DELETE /postPublication/{postPublicationId} cancels pending/failed work and removes
 its temporary files, returning 204. Processing returns 409; published, missing or

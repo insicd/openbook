@@ -164,8 +164,7 @@ pulsante "Modifica profilo" sul proprio profilo) le rende modificabili:
   upload. Gli errori di pulizia vengono registrati senza esporre credenziali.
   Modificare il nome visualizzato aggiorna anche il campo `name` dell'Actor ActivityPub locale, che e'
   il valore effettivamente esposto ai server remoti (`ActorSerializer`). Ogni modifica
-  al profilo pubblico (nome, biografia, link, avatar, copertina) o all'opzione "Account
-  protetto" invia inoltre un `Update` ActivityPub a tutti i follower remoti
+  al profilo pubblico (nome, biografia, link, avatar, copertina) o all'opzione "Approva manualmente i nuovi follower" invia inoltre un `Update` ActivityPub a tutti i follower remoti
   (`ProfileUpdater`/`AccountPreferencesUpdater` + `ActivityDelivery::deliverToFollowers()`),
   con l'intero documento Actor aggiornato come oggetto incorporato: senza questo
   passaggio i server remoti avrebbero continuato a mostrare una copia obsoleta del
@@ -203,21 +202,17 @@ pulsante "Modifica profilo" sul proprio profilo) le rende modificabili:
   usa ora `user_settings.default_post_visibility` come valore iniziale (il pannello si
   apre automaticamente se il default non e' "pubblica"), restando comunque modificabile
   post per post.
-- **Account protetto**: la casella "Account protetto" aggiorna sia
-  `user_settings.manually_approves_followers` sia (la colonna effettivamente letta da
-  `FollowManager`) `actors.manually_approves_followers`, cosi' che le due restino
-  sempre coerenti fra loro.
-- **Presenza nei suggerimenti**: disattivando "Includi il mio account nei suggerimenti
-  e nelle ricerche" (`user_settings.discoverable` e `actors.discoverable`), l'account
-  smette di comparire nel riquadro "Persone da seguire" della sidebar e il documento
-  Actor federato dichiara `discoverable: false` (directory Mastodon e simili). Resta
-  raggiungibile in modo diretto, ad esempio tramite ricerca federata dell'indirizzo
-  esatto.
-- **Indicizzazione ricerca (FEP-5feb)**: la casella "Consenti l'indicizzazione dei
-  miei post pubblici" (`user_settings.indexable` / `actors.indexable`, disattivata
-  di default) e' il consenso `indexable` del profilo ActivityPub. I post e i commenti
-  pubblici altrui comparono nella ricerca locale solo se l'autore ha attivato
-  l'opzione; l'autore trova comunque i propri contenuti.
+- **Approva manualmente i nuovi follower** aggiorna `manually_approves_followers`
+  sia su `user_settings` sia su `actors`. `FollowManager` legge il valore dell’actor.
+- **Mostra il mio profilo nelle ricerche, nei suggerimenti e nelle collezioni**
+  aggiorna `discoverable` sul profilo federato e nelle preferenze locali.
+  Disattivando la voce, il profilo resta raggiungibile tramite indirizzo esatto.
+- **Mostra i miei post pubblici nei risultati di ricerca** aggiorna `indexable`
+  su `user_settings` e `actors` (FEP-5feb, predefinito `false`).
+  Nella ricerca per parole chiave, `LocalSearchQuery`
+  applica il consenso ai post e ai commenti locali degli altri utenti.
+  I post pubblici remoti già noti possono comparire anche senza consenso.
+  L’autore può cercare i propri contenuti.
 - **Riquadro "Questa istanza"**: non mostra piu' il numero di iscritti (un dato che
   espone inutilmente le dimensioni reali dell'istanza), ma i tag piu' usati di
   recente dalla community locale (`App\Application\Queries\PopularHashtagsQuery`):

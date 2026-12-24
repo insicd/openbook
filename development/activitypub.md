@@ -82,7 +82,7 @@ followers-only posts, direct messages and posts in private communities are exclu
 
 When Mastodon sends a `QuoteRequest`, OpenBook validates the request and
 replies through the regular federation queues. Confirmation may take several
-cron cycles. Each [FEP-044f](https://fediverse.codeberg.page/fep/fep/044f/)
+cron cycles. Each [FEP-044f](https://fep.swf.pub/fep/044f/fep-044f.html)
 authorization covers one quote and can be verified at
 `GET /quote-authorizations/{id}`. If the original post is deleted or made
 non-public, OpenBook withdraws the authorization and sends a `Delete` to
@@ -116,7 +116,7 @@ with the `schema` prefix defined on the attachment. The thumbnail stays local.
 A receiving server may select the Ultra HDR JPEG and lose HDR if it re-encodes it.
 
 On receipt, OpenBook prefers a valid AVIF encoding of the JPEG. For arrays
-of links described by [draft FEP-1311](https://fediverse.codeberg.page/fep/fep/1311/#multiple-media-versions),
+of links described by [draft FEP-1311](https://fep.swf.pub/fep/1311/fep-1311.html#multiple-media-versions),
 OpenBook selects the highest resolution and prefers AVIF for equally sized
 photos, including when all dimensions are missing. The format alone does
 not guarantee HDR. OpenBook stores only the chosen URL and MIME type without
@@ -162,7 +162,7 @@ show a profile card on a receiving instance that already knows the feed.
 For hashtags, the link points to the tag page on the sending server.
 
 On receipt, Openbook recognises posts, profiles and events shared through
-`attachment` or [FEP-e232](https://fediverse.codeberg.page/fep/fep/e232/) in `tag`.
+`attachment` or [FEP-e232](https://fep.swf.pub/fep/e232/fep-e232.html) in `tag`.
 An explicit `Hashtag` attachment opens
 the local tag page. Openbook uses the name without fetching the remote
 link or following the tag. A hashtag in the text or in `tag` alone does
@@ -202,6 +202,6 @@ Changes to public references, the saved post list or description can send an
 the collection fetches it again immediately. Periodic refresh after the cache
 expires also recovers changes missed during delivery.
 
-For Openbook accounts, **Include my account in suggestions and searches** also
+For Openbook accounts, **Show my profile in search results, suggestions and collections** also
 controls automatic approval of collection requests. The account receives a
 notification in either case. Turning off the setting revokes existing grants.

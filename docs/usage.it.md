@@ -234,11 +234,15 @@ Puoi aggiornare nome, biografia, avatar, copertina e fino a otto campi, condivis
 fra Link e Informazioni aggiuntive. Le immagini vengono mostrate in anteprima
 prima del salvataggio. Le modifiche del profilo sono comunicate ai follower remoti.
 
-Le preferenze permettono di scegliere lingua dell’interfaccia, fuso orario e
-visibilità iniziale dei nuovi post. Con «Approva manualmente i nuovi follower» scegli chi può iniziare a seguirti.
-Puoi scegliere se comparire nei suggerimenti e se consentire l’indicizzazione
-dei tuoi post pubblici. Disattivare i suggerimenti lascia raggiungibile il profilo
-tramite il suo indirizzo esatto.
+In **Account e privacy** scegli la lingua, il fuso orario e chi può vedere
+i nuovi post. Puoi cambiare il pubblico di ogni post prima di pubblicarlo.
+
+- **Approva manualmente i nuovi follower** ti permette di decidere chi può iniziare a seguirti.
+- **Mostra il mio profilo nelle ricerche, nei suggerimenti e nelle collezioni**
+  consente anche l’approvazione automatica delle richieste di inclusione nelle
+  collezioni. Se disattivi la voce, il profilo resta raggiungibile tramite il suo indirizzo.
+- **Mostra i miei post pubblici nei risultati di ricerca** permette agli altri
+  di trovare i tuoi post pubblici cercando parole nel testo.
 
 In **Impostazioni → Account e privacy → Fuso orario**, **Automatico — dal dispositivo**
 segue il fuso del browser, anche quando viaggi o cambi dispositivo. Puoi
