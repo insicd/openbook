@@ -367,7 +367,7 @@ without general retroactive moderation recalculation. The tag detail page uses
 the daily counters in a compact Chart.js trend within its header, without a data table.
 Trending reuses these daily buckets in seven-day SVG tickers, with one query
 for up to 100 tags and stable follow-button columns.
-See [configuration](configuration.md#persistent-hashtag-history) for automatic
+See [configuration](maintenance.md#persistent-hashtag-history) for automatic
 migration population, optional reset and Database-page cleanup.
 
 ## Profile and settings

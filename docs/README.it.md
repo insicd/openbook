@@ -12,7 +12,10 @@ Guide per usare Openbook e amministrare un’istanza, divise per argomento.
 | Installazione, requisiti, server web, aggiornamenti | [`install.it.md`](install.it.md) |
 | Amministrare utenti e contenuti | [Pannello](administration.it.md) |
 | Immagini, video e storage | [Media](media.it.md) |
-| Configurazione, posizioni nei post, cron, manutenzione database e cache Stats | [`configuration.it.md`](configuration.it.md) |
+| Cron, manutenzione e cache | [Manutenzione](maintenance.it.md) |
+| Backup e ripristino | [Backup](backup.it.md) |
+| Risolvere problemi | [Diagnosi](troubleshooting.it.md) |
+| Configurazione e posizioni | [`configuration.it.md`](configuration.it.md) |
 | Uso, profili, sondaggi, Mondo e Stats | [`architecture.it.md`](architecture.it.md) |
 | Federazione, community, eventi | [`federation.it.md`](federation.it.md) |
 | Sicurezza e privacy | [`security.it.md`](security.it.md) |

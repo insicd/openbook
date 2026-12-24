@@ -10,10 +10,10 @@ Do not install an archive from the panel on these deployments.
 
 - Read the [release notes](../CHANGELOG.md) and check the [requirements](install.md#requirements)
   for both the website and cron.
-- Save a consistent copy of the database, `.env` including `APP_KEY`, storage
+- Save a [consistent copy](backup.md) of the database, `.env` including `APP_KEY`, storage
   and external objects. Record the installed version.
 - Schedule downtime. Pause cron and separate workers, let current work finish
-  and suspend writes. On large instances the first [hashtag history](configuration.md#persistent-hashtag-history)
+  and suspend writes. On large instances the first [hashtag history](maintenance.md#persistent-hashtag-history)
   calculation may take time as it covers up to 24 months.
 
 ## From the panel on shared hosting

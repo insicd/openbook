@@ -10,11 +10,11 @@ la procedura dedicata, senza applicare archivi dal pannello.
 
 - Leggi il [changelog](../CHANGELOG.md) e controlla i [requisiti](install.it.md#requisiti)
   sia per il sito sia per il cron.
-- Conserva una copia coerente di database, `.env` con `APP_KEY`, storage
+- Conserva una [copia coerente](backup.it.md) di database, `.env` con `APP_KEY`, storage
   e oggetti esterni. Annota la versione installata.
 - Pianifica una finestra di manutenzione. Ferma cron e processi separati,
   attendi i lavori in corso e sospendi le scritture. Su istanze grandi,
-  il primo calcolo dello [storico hashtag](configuration.it.md#storico-persistente-degli-hashtag)
+  il primo calcolo dello [storico hashtag](maintenance.it.md#storico-persistente-degli-hashtag)
   può richiedere tempo perché copre fino a 24 mesi.
 
 ## Dal pannello su hosting condiviso

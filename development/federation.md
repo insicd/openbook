@@ -510,7 +510,7 @@ finally bidirectional.
   and `delivery` queues respectively with `--stop-when-empty`, so they exit on
   their own instead of listening indefinitely; `openbook:cron` invokes both in
   sequence, splitting a configurable maximum time budget, and is the command
-  meant to be scheduled (see [Cron and periodic tasks](../docs/configuration.md#cron-and-periodic-tasks)).
+  meant to be scheduled (see [Cron and periodic tasks](../docs/maintenance.md#cron-and-periodic-tasks)).
 - **Search**: the Search page (`/cerca?q=...`, GET form) has two paths.
   If the query is a federated address (`utente@dominio`, with or without a
   leading `@`, `acct:...`, or a profile URL), it is resolved locally if the

@@ -176,7 +176,7 @@ ordine di avvio: non arresta worker già attivi se il web smette di funzionare.
 Avvia un solo cron per istanza, senza duplicarlo con cron dell'host o web cron.
 Mantieni le impostazioni predefinite delle code fornite dall'immagine.
 Inbox/delivery vengono elaborate dai worker permanenti; anche il comando
-periodico esistente elabora quelle code. Vedi [attività periodiche](configuration.it.md#cron-e-attivita-periodiche)
+periodico esistente elabora quelle code. Vedi [attività periodiche](maintenance.it.md#cron-e-attivita-periodiche)
 per pianificazioni aggiuntive come la retention dei post remoti.
 
 L’immagine include GD con lettura e scrittura AVIF. Per attivare libvips

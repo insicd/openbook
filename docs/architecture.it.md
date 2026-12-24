@@ -380,7 +380,7 @@ approssimativi, usano la pubblicazione in UTC e l'ammissibilità al momento dell
 registrazione, senza ricalcoli retroattivi generali della moderazione. Il
 dettaglio del tag usa i giornalieri in un piccolo trend Chart.js nell'intestazione,
 senza tabella dati. Tendenze usa gli stessi bucket giornalieri per ticker SVG
-a sette giorni: una query per massimo 100 tag e colonne stabili con Segui. Vedere la [configurazione](configuration.it.md#storico-persistente-degli-hashtag)
+a sette giorni: una query per massimo 100 tag e colonne stabili con Segui. Vedere la [configurazione](maintenance.it.md#storico-persistente-degli-hashtag)
 per popolamento automatico nella migrazione, reset opzionale e pulizia Database.
 
 ## Profilo e impostazioni

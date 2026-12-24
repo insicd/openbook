@@ -69,7 +69,7 @@ JavaScript, with explicit fallback wording for the operations.
 Closed cases are retained for **12 months after closure**, configurable;
 open or only examined cases are preserved. Existing maintenance performs cleanup
 and retains a minimal receipt to prevent duplicates even after case removal.
-See [Report retention](configuration.md#report-retention).
+See [Report retention](maintenance.md#report-retention).
 
 ### Upgrade and rollback (#119)
 
@@ -476,21 +476,7 @@ The first command records closures and prepares deliveries; the second attempts
 sending. Instances using a separate queue backend must also consume the internal
 `local_delivery` queue, or use `openbook:deliver`.
 
-### Recovering ignored activities after an update
-
-When a version adds support for previously ignored content, an administrator
-can reprocess retained activities:
-
-```bash
-php artisan openbook:reprocess-inbox
-```
-
-The command queues `ignored` and `pending` entries, excluding `processed` and
-`failed` entries. With a database queue, then run
-`php artisan openbook:process-inbox`; with `QUEUE_CONNECTION=sync`, processing
-happens immediately. This command changes the queue and has no preview: use it
-for manual recovery. It can queue jobs already present; previously processed
-entries are recognized and skipped.
+For ignored activity recovery see [Maintenance](maintenance.md).
 
 ### Comment edits
 

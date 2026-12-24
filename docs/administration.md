@@ -55,7 +55,7 @@ On small screens, the information column opens with a right-pointing arrow.
 | Investigate delayed posts | Queues → Pending, Failed and federation inbox |
 | Review recent administrative actions | Audit log |
 | Choose image settings, video support or storage | [Images, video and object storage](media.md) |
-| Free space and check retention | [Database](configuration.md) |
+| Free space and check retention | [Database](maintenance.md) |
 | Manage delivery between servers | [Federation and relays](federation.md) |
 | Deploy a new release | [Updates](updates.md) |
 

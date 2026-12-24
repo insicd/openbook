@@ -176,7 +176,7 @@ ordering rule: it does not stop already running workers if the web later fails.
 Run one cron service per instance; do not duplicate it with host cron or web cron.
 Keep the queue defaults supplied by the image. Inbox/delivery are processed by
 permanent workers; the existing periodic command also processes those queues.
-See [periodic tasks](configuration.md#cron-and-periodic-tasks) for additional
+See [periodic tasks](maintenance.md#cron-and-periodic-tasks) for additional
 schedules such as remote-post retention.
 
 The image includes GD with AVIF decoding and encoding. To enable libvips

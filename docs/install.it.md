@@ -54,7 +54,7 @@ Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
    e, se serve, il `.htaccess` di root per layout `public_html` piatto.
 4. Al termine vieni reindirizzato a `/install` per database, nome istanza e
    account amministratore (installer Laravel gia' esistente).
-5. Configura il cron (vedi [Cron e attivita periodiche](configuration.it.md#cron-e-attivita-periodiche)).
+5. Configura il cron (vedi [Cron e attivita periodiche](maintenance.it.md#cron-e-attivita-periodiche)).
 6. Facoltativamente importa il catalogo delle citta' GeoNames per abilitare le
    posizioni nei post (vedi [Posizioni nei post](configuration.it.md#posizione-dei-post)). Questo
    passaggio richiede accesso CLI e non serve alle altre funzioni di Openbook.
@@ -114,7 +114,7 @@ Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
    **L'installer non mostra mai password o segreti dopo il completamento** e, una
    volta bloccato, ogni richiesta a `/install/*` viene reindirizzata alla home.
 
-5. Configura il cron (vedi [Cron e attivita periodiche](configuration.it.md#cron-e-attivita-periodiche)).
+5. Configura il cron (vedi [Cron e attivita periodiche](maintenance.it.md#cron-e-attivita-periodiche)).
 6. Facoltativamente abilita le posizioni nei post importando il catalogo delle
    citta' GeoNames:
 
@@ -148,7 +148,7 @@ php artisan openbook:make-admin
 
 Dopo aver creato l’amministratore, imposta `OPENBOOK_INSTALLED=true` in
 `.env` per applicare le preferenze del pannello. Completa l’installazione
-e [programma il cron](configuration.it.md#cron-e-attivita-periodiche).
+e [programma il cron](maintenance.it.md#cron-e-attivita-periodiche).
 
 ```sh
 php artisan tinker --execute='App\Infrastructure\Installation\InstallationLock::lock((string) config("openbook.version"));'

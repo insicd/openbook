@@ -39,7 +39,7 @@ release zip su [about.openb.app](https://about.openb.app).
    e caricalo nella cartella in cui vuoi installare Openbook.
 2. Aprilo nel browser (`https://tuo-dominio.example.org/setup-openbook.php`).
 3. Completa `/install` (database, nome istanza, amministratore).
-4. Configura il cron: vedi [Configurazione](docs/configuration.it.md#cron-e-attivita-periodiche).
+4. Configura il cron: vedi [Manutenzione](docs/maintenance.it.md#cron-e-attivita-periodiche).
 
 PHP deve avere l’estensione Sodium abilitata. Requisiti completi, installazione
 git/Composer, server web e aggiornamenti:
@@ -65,7 +65,7 @@ provato su un cluster Kubernetes reale.
 ## Documentazione
 
 - [Installazione](docs/install.it.md) · [Aggiornamenti](docs/updates.it.md)
-- [Configurazione, cron e manutenzione database](docs/configuration.it.md)
+- [Configurazione](docs/configuration.it.md) · [Manutenzione](docs/maintenance.it.md)
 - [Uso, profili e sondaggi](docs/architecture.it.md)
 - [Statistiche dell’istanza](docs/architecture.it.md#stats)
 - [Federazione](docs/federation.it.md)

@@ -59,7 +59,7 @@ con le informazioni.
 | Capire perché un post tarda ad arrivare | Code e processi → In attesa, Falliti e Inbox federazione |
 | Individuare le operazioni amministrative recenti | Registro azioni |
 | Scegliere formati, video o destinazione dei file | [Immagini, Video e Object storage](media.it.md) |
-| Liberare spazio e controllare la conservazione | [Database](configuration.it.md) |
+| Liberare spazio e controllare la conservazione | [Database](maintenance.it.md) |
 | Gestire la distribuzione tra server | [Federazione e relay](federation.it.md) |
 | Installare una nuova versione | [Aggiornamenti](updates.it.md) |
 

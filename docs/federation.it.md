@@ -69,7 +69,7 @@ restano disponibili form e selezioni, con un’etichetta esplicita sulle operazi
 I casi chiusi sono conservati per **12 mesi dalla chiusura**, configurabili;
 quelli aperti o soltanto esaminati restano conservati. La pulizia avviene tramite
 la manutenzione esistente e mantiene una ricevuta minima per evitare duplicati
-anche dopo la rimozione del caso. Vedi [Conservazione delle segnalazioni](configuration.it.md#conservazione-delle-segnalazioni).
+anche dopo la rimozione del caso. Vedi [Conservazione delle segnalazioni](maintenance.it.md#conservazione-delle-segnalazioni).
 
 ### Aggiornamento e rollback (#119)
 
@@ -501,21 +501,7 @@ Il primo comando registra le chiusure e prepara le consegne; il secondo tenta
 gli invii. Anche le istanze con un backend di coda separato devono consumare
 la coda interna `local_delivery`, oppure usare `openbook:deliver`.
 
-### Recuperare attività ignorate dopo un aggiornamento
-
-Se una versione introduce il supporto a contenuti precedentemente ignorati,
-un amministratore può riprocessare le attività ancora conservate:
-
-```bash
-php artisan openbook:reprocess-inbox
-```
-
-Il comando accoda gli elementi `ignored` e `pending`, senza includere quelli
-`processed` o `failed`. Con la coda database, esegui poi
-`php artisan openbook:process-inbox`; con `QUEUE_CONNECTION=sync` l’elaborazione
-avviene subito. Il comando modifica la coda e non offre un’anteprima: usarlo
-come recupero manuale. Può accodare job già presenti; quelli già elaborati
-vengono riconosciuti e saltati.
+Per recuperare attività ignorate vedi [Manutenzione](maintenance.it.md).
 
 ### Modifiche dei commenti
 

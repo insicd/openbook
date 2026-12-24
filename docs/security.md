@@ -1,34 +1,30 @@
-> Documentation: [English](README.md) · [Italiano](README.it.md)
+> [OpenBook](README.md) · [Italiano](security.it.md)
 
-## Security and privacy
+# Security and privacy
 
-- Passwords protected with bcrypt hashing.
-- Authentication with rate limiting on login attempts and on resending
-  verification emails.
-- Actor private keys encrypted at rest, never exposed by APIs/logs/errors.
-- Session cookies `HttpOnly` and `secure` in production, CSRF protection on
-  all forms.
-- No third-party analytics, trackers, advertising pixels, CDNs, or mandatory
-  remote fonts: the interface uses only CSS and assets served locally.
-- The installer never shows secrets (passwords, tokens) after the procedure
-  completes and locks itself permanently at the end.
+## Before going live
 
-To report vulnerabilities see [`SECURITY.md`](../SECURITY.md).
+- Use HTTPS with `APP_ENV=production`, `APP_DEBUG=false`, the correct
+  `APP_URL` and `SESSION_SECURE_COOKIE=true`. Behind a proxy check that
+  sign-in and redirects stay on HTTPS.
+- Serve only `public/`. Check that the server denies access to `.env`,
+  logs, backups and private files. See [server examples](install.md#web-server-configuration).
+- Protect `APP_KEY`. It also protects federated account keys and OAuth keys.
+  Recovery requires the [backup](backup.md) with the original key.
+  Do not regenerate it during upgrades.
+- Limit administrator access. Use moderators for user and report management.
+  Review the audit log periodically.
+- Treat the [web cron](maintenance.md) URL as a secret. When [serving files
+  directly from a bucket](media.md), check provider access even after
+  visibility changes.
 
-## Experimental REST API
+## App access
 
-The first REST/OAuth sprint is available in production as well. Resources
-require a valid Bearer, scope api and active user/actor; website credentials
-do not authorize API calls. OAuth uses Authorization Code with PKCE S256 and
-CSRF-protected consent. Settings can revoke accesses together with refresh
-tokens. The API preserves visibility, ownership and private-community boundaries
-and exposes no administration or moderation operations. Caches are private and
-304 is evaluated after access checks. Names, content and URLs remain untrusted
-data for client rendering. OAuth signing keys are generated automatically and
-stored encrypted in the database with APP_KEY. Preserve both in backups and
-across deployments; unreadable existing keys fail without automatic replacement.
-Limits and deployment guidance are documented in the
-[API guide](api/README.md).
+Users can revoke linked access in settings. For suspicious access revoke
+the authorization and review other linked apps. The lifetime of new tokens
+is [configurable](configuration.md). Administrative operations stay on the web.
+
+Follow [SECURITY.md](../SECURITY.md) to report vulnerabilities.
 
 ## Email verification and publishing
 

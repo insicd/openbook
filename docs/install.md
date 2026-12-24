@@ -55,7 +55,7 @@ The simplest path needs neither Composer nor SSH: it uses the
    and, if needed, the root `.htaccess` for a flat `public_html` layout.
 4. When it finishes you are redirected to `/install` for the database, instance
    name, and administrator account (the existing Laravel installer).
-5. Configure cron (see [Cron and periodic tasks](configuration.md#cron-and-periodic-tasks)).
+5. Configure cron (see [Cron and periodic tasks](maintenance.md#cron-and-periodic-tasks)).
 6. Optionally import the GeoNames city catalog to enable post locations (see
    [Post locations](configuration.md#post-locations)). This step requires CLI access and is not
    needed for the rest of Openbook.
@@ -115,7 +115,7 @@ The simplest path needs neither Composer nor SSH: it uses the
    **The installer never shows passwords or secrets after completion** and,
    once locked, every request to `/install/*` is redirected to the home page.
 
-5. Configure cron (see [Cron and periodic tasks](configuration.md#cron-and-periodic-tasks)).
+5. Configure cron (see [Cron and periodic tasks](maintenance.md#cron-and-periodic-tasks)).
 6. Optionally enable post locations by importing the GeoNames city catalog:
 
    ```bash
@@ -147,7 +147,7 @@ php artisan openbook:make-admin
 
 After creating the administrator set `OPENBOOK_INSTALLED=true` in `.env`
 to apply settings saved in the panel. Finish installation and
-[schedule cron](configuration.md#cron-and-periodic-tasks).
+[schedule cron](maintenance.md#cron-and-periodic-tasks).
 
 ```sh
 php artisan tinker --execute='App\Infrastructure\Installation\InstallationLock::lock((string) config("openbook.version"));'

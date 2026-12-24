@@ -1,34 +1,31 @@
-> Documentazione: [Italiano](README.it.md) · [English](README.md)
+> [OpenBook](README.it.md) · [English](security.md)
 
-## Sicurezza e privacy
+# Sicurezza e privacy
 
-- Password protette con hashing bcrypt.
-- Autenticazione con rate limiting sui tentativi di login e sul reinvio delle email
-  di verifica.
-- Chiavi private degli Actor cifrate a riposo, mai esposte da API/log/errori.
-- Cookie di sessione `HttpOnly` e `secure` in produzione, protezione CSRF su tutte le
-  form.
-- Nessun analytics di terze parti, tracker, pixel pubblicitari, CDN o font remoti
-  obbligatori: l'interfaccia usa solo CSS e asset serviti localmente.
-- L'installer non mostra mai segreti (password, token) dopo il completamento della
-  procedura e si blocca permanentemente al termine.
+## Controlli prima della messa online
 
-Per segnalare vulnerabilita' vedi [`SECURITY.md`](../SECURITY.md).
+- Servi il sito in HTTPS con `APP_ENV=production`, `APP_DEBUG=false`,
+  `APP_URL` corretto e `SESSION_SECURE_COOKIE=true`. Se usi un proxy,
+  controlla che accesso e reindirizzamenti restino su HTTPS.
+- Esponi solo `public/`. Verifica che il server neghi l’accesso a `.env`,
+  log, backup e file privati. Consulta gli [esempi per server web](install.it.md#configurazione-del-server-web).
+- Conserva `APP_KEY` in modo sicuro. Protegge anche le chiavi degli account
+  federati e le chiavi OAuth. Per ripristinarle serve il [backup](backup.it.md)
+  con la chiave originale. Non rigenerarla durante gli aggiornamenti.
+- Limita gli amministratori. Assegna il ruolo di moderatore a chi deve
+  gestire utenti e segnalazioni. Rivedi periodicamente il registro azioni.
+- Se usi il [cron web](maintenance.it.md), tratta il suo URL come un segreto.
+  Se distribuisci [file direttamente dal bucket](media.it.md), controllane
+  l’accesso presso il provider anche dopo cambi di visibilità.
 
-## API REST sperimentale
+## Accessi dalle app
 
-Il primo sprint REST/OAuth è disponibile anche in produzione. Le risorse
-richiedono Bearer valido, scope api e account/attore attivi; le credenziali Web
-non autorizzano l’API. OAuth usa Authorization Code con PKCE S256 e consenso
-con CSRF. Gli accessi sono revocabili dalle impostazioni insieme ai refresh
-token. L’API rispetta visibilità, ownership e confini delle community private;
-non espone amministrazione o moderazione. Le cache sono private e il 304 viene
-valutato dopo i controlli di accesso. Nomi, contenuti e URL ricevuti restano dati
-non fidati per il rendering del client. Le chiavi di firma OAuth sono generate
-automaticamente e conservate nel database cifrate con APP_KEY. Mantenere entrambi
-nei backup e nei deploy; chiavi esistenti non leggibili producono un errore senza
-sostituzione automatica. Limiti e istruzioni operative sono descritti nella
-[guida API](api/README.it.md).
+Ogni utente può revocare gli accessi collegati dalle impostazioni. Per un
+accesso sospetto revoca l’autorizzazione e controlla le altre app collegate.
+La durata dei nuovi token è [configurabile](configuration.it.md).
+Le operazioni amministrative restano sul web.
+
+Per segnalare una vulnerabilità segui [SECURITY.md](../SECURITY.md).
 
 ## Verifica email e pubblicazione
 
