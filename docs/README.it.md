@@ -1,28 +1,36 @@
-# Documentazione Openbook
+> [OpenBook](../README.it.md) · [English](README.md)
 
-> English: [`README.md`](README.md) · Repository: [`README.it.md`](../README.it.md)
+# Gestire un’istanza OpenBook
 
-Guide per usare Openbook e amministrare un’istanza, divise per argomento.
+Scegli il percorso in base all’operazione. Se il sito è già in funzione
+e qualcosa non va, parti dalla [diagnosi per sintomo](troubleshooting.it.md).
 
-| Argomento | File |
+## Installare e aggiornare
+
+- [Hosting condiviso o server proprio](install.it.md) — requisiti, installazione
+  guidata o da terminale, server web e posta.
+- [Docker Compose](docker.it.md) — immagine pronta, volumi e servizi.
+- [Kubernetes con Helm](kubernetes.it.md) — installazione a replica singola,
+  verificata solo localmente, senza prova su cluster.
+- [Aggiornare l’istanza](updates.it.md) — controlli prima e dopo il cambio di versione.
+
+## Gestire il servizio
+
+| Devo… | Guida |
 |---|---|
-| Aggiornare un’istanza | [Aggiornamenti](updates.it.md) |
-| Installazione Docker Hub, configurazione, servizi e aggiornamenti | [`docker.it.md`](docker.it.md) |
-| Kubernetes con Helm (rendering verificato, non provato su cluster) | [`kubernetes.it.md`](kubernetes.it.md) |
-| Installazione, requisiti, server web, aggiornamenti | [`install.it.md`](install.it.md) |
-| Amministrare utenti e contenuti | [Pannello](administration.it.md) |
-| Immagini, video e storage | [Media](media.it.md) |
-| Cron, manutenzione e cache | [Manutenzione](maintenance.it.md) |
-| Backup e ripristino | [Backup](backup.it.md) |
-| Risolvere problemi | [Diagnosi](troubleshooting.it.md) |
-| Configurazione e posizioni | [`configuration.it.md`](configuration.it.md) |
-| Uso, profili, sondaggi, Mondo e Stats | [`usage.it.md`](usage.it.md) |
-| Federazione, community, eventi | [`federation.it.md`](federation.it.md) |
-| Sicurezza e privacy | [`security.it.md`](security.it.md) |
-| API REST sperimentale, OAuth | [`api/README.it.md`](api/README.it.md) |
-| Limiti del servizio | [`roadmap.it.md`](roadmap.it.md) |
+| Aprire le registrazioni, scegliere cosa vedono gli ospiti o delegare la moderazione | [Pannello di amministrazione](administration.it.md) |
+| Cambiare le variabili d’ambiente o abilitare la posizione nei post | [Configurazione del server](configuration.it.md) |
+| Impostare limiti, immagini HDR, video o un bucket S3 | [Media](media.it.md) |
+| Capire cosa arriva da altri server, gestire relay e segnalazioni | [Federazione](federation.it.md) |
+| Programmare il cron, liberare spazio o aggiornare le statistiche | [Manutenzione](maintenance.it.md) |
+| Verificare accessi, email e applicazioni collegate | [Sicurezza](security.it.md) |
+| Preparare una copia o recuperare il servizio | [Backup e ripristino](backup.it.md) |
 
-Lo storico delle versioni resta in [`CHANGELOG.md`](../CHANGELOG.md).
-Segnalazione vulnerabilita': [`SECURITY.md`](../SECURITY.md).
-Come contribuire: [`CONTRIBUTING.md`](../CONTRIBUTING.md).
-Riferimenti per chi sviluppa: [development/](../development/README.it.md).
+## Altre risorse
+
+- Per chi usa il sito — [Guida all’uso](usage.it.md) e [limitazioni](roadmap.it.md).
+- Per chi integra un’app — [API REST e OAuth](api/README.it.md).
+- Per chi contribuisce al progetto — [Sviluppo](../development/README.it.md)
+  e [contributi](../CONTRIBUTING.md).
+- [Novità per versione](../CHANGELOG.md) · [Segnalare una vulnerabilità](../SECURITY.md)
+  · [Progetto](../README.it.md)

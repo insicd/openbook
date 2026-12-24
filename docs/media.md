@@ -2,6 +2,8 @@
 
 # Images, video and storage
 
+[Images](#image-processing) · [S3 storage](#object-storage--media-and-images) · [Video](#video)
+
 In the instance content settings choose the file count per post or comment
 and the individual size limit. The initial local limit is 4. Incoming posts
 can carry up to 20 attachments independently of local limits.
@@ -32,6 +34,12 @@ logs a warning and retries with GD, which may lose HDR.
 If no decoder is available, the upload fails. With libvips disabled and
 GD absent, supported uploads are stored without re-encoding, metadata
 removal or thumbnails.
+
+With processing enabled, standard JPEG, WebP and AVIF photos normally
+publish as WebP. PNG stays lossless and GIF remains unchanged. For static
+images over 900 px on the long side OpenBook creates an AVIF preview or
+uses WebP as a fallback when available. Check with a new upload. Existing
+photos are not converted again.
 
 ### Camera details and privacy
 

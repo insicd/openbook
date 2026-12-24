@@ -2,6 +2,8 @@
 
 # Maintain the instance
 
+[Cron](#cron-and-periodic-tasks) · [Remote posts](#remote-post-retention) · [Statistics](#instance-statistics-and-cache) · [Activity recovery](#recovering-ignored-activities-after-an-update)
+
 ## Cron and periodic tasks
 
 Schedule **one cron per minute**. Docker and Kubernetes already provide it.

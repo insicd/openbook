@@ -511,7 +511,7 @@ finalmente bidirezionale.
   `inbox` e `delivery` con `--stop-when-empty`, cosi' da terminare da soli invece di
   restare in ascolto indefinitamente; `openbook:cron` li invoca entrambi in sequenza
   dividendo un budget di tempo massimo configurabile, ed e' il comando pensato per
-  essere schedulato (vedi [Cron e attivita periodiche](../docs/maintenance.it.md#cron-e-attivita-periodiche)).
+  essere schedulato (vedi [Cron e attività periodiche](../docs/maintenance.it.md#cron-e-attività-periodiche)).
 - **Ricerca**: la pagina "Cerca" (`/cerca?q=...`, form in GET) ha due percorsi.
   Se la query e' un indirizzo federato (`utente@dominio`, con o senza `@`
   iniziale, `acct:...`, o l'URL di un profilo), lo risolve localmente se il

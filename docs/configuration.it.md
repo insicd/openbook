@@ -15,7 +15,7 @@ i valori aggiornati. Verifica l’effetto con una nuova richiesta.
 
 | Variabile | Descrizione |
 |---|---|
-| `OPENBOOK_OAUTH_TOKEN_DURATION` | Durata in giorni dei nuovi token OAuth di accesso e rinnovo. Intero positivo; se assente, vuoto o non valido si usano 365 giorni. I token esistenti conservano la loro scadenza. Dopo la modifica eseguire `php artisan config:cache`.  Per il supporto REST/OAuth sperimentale, anche in produzione; vedere [guida API](api/README.it.md). |
+| `OPENBOOK_OAUTH_TOKEN_DURATION` | Durata in giorni dei nuovi token OAuth di accesso e rinnovo. Intero positivo; se assente, vuoto o non valido si usano 365 giorni. I token esistenti conservano la loro scadenza. Dopo la modifica eseguire `php artisan config:cache`. |
 | `OPENBOOK_DOMAIN` | Dominio pubblico dell'istanza, usato negli indirizzi `utente@dominio`. Deve coincidere con l'host di `APP_URL`. Se cambi dominio, aggiorna entrambi e poi `php artisan openbook:repair-federation-urls` (altrimenti Lemmy rifiuta i Follow se id e inbox sono su host diversi). Il comando aggiorna anche l'Actor tecnico `/relay` mantenendo i suoi percorsi dedicati; usa `--dry-run` per vedere prima le modifiche. |
 | `OPENBOOK_INSTALLED` | Il wizard imposta `true`. Per le installazioni manuali segui la guida di installazione. |
 | `OPENBOOK_WEB_CRON_ENABLED` / `OPENBOOK_WEB_CRON_TOKEN` | Abilitano l'esecuzione dei processi periodici via richiesta HTTP, per hosting privi di cron reale. |
@@ -23,7 +23,7 @@ i valori aggiornati. Verifica l’effetto con una nuova richiesta.
 | `OPENBOOK_MEDIA_MAX_SIZE_KB` / `OPENBOOK_MEDIA_MAX_ATTACHMENTS` | Dimensione massima per file (KB) e numero massimo di allegati per post o commento locale (4 di default). Il pannello permette di modificare entrambi i valori. Il limite per le importazioni remote è separato e fisso a 20 allegati. |
 | `OPENBOOK_POST_MAX_LENGTH` | Lunghezza massima (caratteri) del testo di un post. |
 | `OPENBOOK_COMMENT_MAX_DEPTH` | Livelli di annidamento dei commenti considerati "normali" in configurazione (la struttura reale non ha un limite rigido, vedi [Limitazioni](roadmap.it.md#limitazioni-note)). |
-| `OPENBOOK_SEARCH_MIN_LENGTH` / `OPENBOOK_SEARCH_PER_SECTION` | Lunghezza minima della query e risultati massimi per sezione nella pagina Cerca, incluse le persone locali e remote gia' note. |
+| `OPENBOOK_SEARCH_MIN_LENGTH` / `OPENBOOK_SEARCH_PER_SECTION` | Lunghezza minima della query e risultati massimi per sezione nella pagina Cerca, incluse le persone locali e remote già note. |
 | `DB_PERSISTENT` | Se `true`, riusa le connessioni PDO MySQL/MariaDB fra richieste. Consigliato su hosting con limite di nuove connessioni/secondo (es. Hostinger: errore `2002 Operation not permitted`). |
 | `OPENBOOK_FEED_PER_PAGE` | Numero di post per pagina nel feed personale, nel feed locale e nelle pagine profilo/hashtag. |
 | `OPENBOOK_CLOSED_REPORT_RETENTION_MONTHS` | Mesi di calendario per conservare le segnalazioni locali e federate dalla chiusura effettiva: default 12, minimo 1. I casi aperti, solo esaminati o senza data di chiusura sono conservati. |
@@ -31,9 +31,9 @@ i valori aggiornati. Verifica l’effetto con una nuova richiesta.
 | `OPENBOOK_SIGNATURE_MAX_SKEW` | Scarto massimo (secondi) tollerato tra l'header `Date` di una richiesta firmata in ingresso e l'orologio locale, prima di rifiutarla. |
 | `OPENBOOK_FETCH_MAX_REDIRECTS` / `OPENBOOK_FETCH_TIMEOUT` / `OPENBOOK_FETCH_CONNECT_TIMEOUT` / `OPENBOOK_FETCH_MAX_BYTES` | Limiti applicati dal client HTTP protetto da SSRF usato per recuperare Actor e risorse remote. |
 | `OPENBOOK_FETCH_ALLOW_INSECURE` | Consente richieste in uscita su HTTP semplice (solo per sviluppo locale; in produzione resta sempre richiesto HTTPS). |
-| `OPENBOOK_ACTOR_CACHE_TTL_HOURS` | Per quante ore un Actor remoto gia' risolto viene considerato "fresco" prima di essere ri-scaricato. |
-| `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Limiti di dimensione e profondita' JSON applicati alle attivita' in ingresso, prima ancora della verifica crittografica. |
-| `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Numero massimo di tentativi per la consegna di una singola attivita' in uscita, prima che finisca in `failed_jobs`. Gli intervalli di backoff tra un tentativo e l'altro (1, 5, 15, 60, 360, 1440 minuti) sono fissi. |
+| `OPENBOOK_ACTOR_CACHE_TTL_HOURS` | Per quante ore un Actor remoto già risolto viene considerato "fresco" prima di essere ri-scaricato. |
+| `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Limiti di dimensione e profondità JSON applicati alle attività in ingresso, prima ancora della verifica crittografica. |
+| `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Numero massimo di tentativi per la consegna di una singola attività in uscita, prima che compaia tra i lavori falliti. Gli intervalli di backoff tra un tentativo e l'altro (1, 5, 15, 60, 360, 1440 minuti) sono fissi. |
 | `OPENBOOK_EVENT_DEFAULT_DURATION_HOURS` | Durata visualizzata degli eventi remoti senza ora di fine (12 ore). Non modifica le date. |
 | `OPENBOOK_EVENT_CACHE_TTL_HOURS` | Intervallo minimo fra aggiornamenti dello stesso evento remoto (4 ore). |
 | `OPENBOOK_PUBLICATION_QUEUE_RETENTION_DAYS` | Giorni di conservazione dei lavori video conclusi o falliti e dei file temporanei residui (7). |

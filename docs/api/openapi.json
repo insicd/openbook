@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, conversations, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, conversations, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {

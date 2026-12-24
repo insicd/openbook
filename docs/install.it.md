@@ -7,7 +7,7 @@ Per installare e gestire l’immagine già pronta da Docker Hub, vedi
 
 ## Requisiti
 
-Openbook e' progettato per funzionare anche su un normale **shared hosting**, senza
+Openbook è progettato per funzionare anche su un normale **shared hosting**, senza
 accesso SSH continuo, senza Docker e senza processi permanenti:
 
 - PHP **8.4.1** o superiore, con estensioni: `curl`, `openssl`, `sodium`, `json`, `pdo`,
@@ -20,10 +20,10 @@ accesso SSH continuo, senza Docker e senza processi permanenti:
   Per PNG, WebP e AVIF occorre anche configurare libvips con `vipsheader`.
   I client possono fornire i dati anche senza l’estensione.
 - MySQL 8 o MariaDB equivalente;
-- Composer (solo in fase di installazione/aggiornamento, non in produzione);
+- Composer per installazione e aggiornamenti da sorgente;
 - Apache con `mod_rewrite`, oppure Nginx;
 - HTTPS (obbligatorio in produzione: la federazione richiede endpoint sicuri);
-- possibilita' di schedulare un cron job **oppure**, in alternativa, l'endpoint web
+- possibilità di schedulare un cron job **oppure**, in alternativa, l'endpoint web
   di cron protetto da token (utile quando l'hosting non consente cron reali);
 - filesystem locale scrivibile per allegati, cache e log.
 
@@ -42,7 +42,7 @@ l’estensione prima di eseguire `composer install`. Non aggirare il requisito c
 
 ## Installazione guidata (consigliata su shared hosting)
 
-Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
+Il percorso più semplice non richiede Composer né SSH: usa il bootstrap
 `setup-openbook.php` e le release zip pubblicate su
 [about.openb.app](https://about.openb.app).
 
@@ -53,9 +53,9 @@ Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
    (archivio con `vendor/` incluso, verificato via SHA-256), prepara `.env`
    e, se serve, il `.htaccess` di root per layout `public_html` piatto.
 4. Al termine vieni reindirizzato a `/install` per database, nome istanza e
-   account amministratore (installer Laravel gia' esistente).
-5. Configura il cron (vedi [Cron e attivita periodiche](maintenance.it.md#cron-e-attivita-periodiche)).
-6. Facoltativamente importa il catalogo delle citta' GeoNames per abilitare le
+   account amministratore (installer Laravel già esistente).
+5. Configura il cron (vedi [Cron e attività periodiche](maintenance.it.md#cron-e-attività-periodiche)).
+6. Facoltativamente importa il catalogo delle città GeoNames per abilitare le
    posizioni nei post (vedi [Posizioni nei post](configuration.it.md#posizione-dei-post)). Questo
    passaggio richiede accesso CLI e non serve alle altre funzioni di Openbook.
 
@@ -85,38 +85,17 @@ Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
    bootstrap/cache/
    ```
 
-   > Le nuove sottocartelle create sotto `storage/app/public/` al primo upload di ogni
-   > tipo (es. `avatars/`, `covers/`, `media/`) vengono comunque rese esplicitamente
-   > leggibili/attraversabili (`chmod` 0755/0644) subito dopo la scrittura, invece di
-   > affidarsi al solo `mkdir()`: su alcuni hosting con una `umask` del processo PHP
-   > restrittiva (es. `0077`), `mkdir($path, 0755)` puo' altrimenti produrre in pratica
-   > una cartella `0700`, illeggibile per l'utente con cui il web server serve i file
-   > statici quando e' diverso da quello con cui gira PHP (comune con suPHP/LSAPI). Se
-   > un'immagine caricata restituisse comunque un 403 "Permission denied" nel log di
-   > Apache, verifica anche i permessi della cartella `storage/app/public/` stessa.
+   Se Apache restituisce 403 per le immagini, verifica che l’utente che
+   serve i file statici possa leggere i file in `storage/app/public/`
+   e attraversare le directory superiori.
 
-4. Apri `https://tuo-dominio.example.org/install` nel browser. L'installer guidato
-   effettua, in ordine:
-
-   1. verifica della versione PHP e delle estensioni richieste;
-   2. verifica dei permessi di scrittura sulle cartelle necessarie;
-   3. raccolta dei parametri di connessione MySQL/MariaDB e test della connessione;
-   4. esecuzione delle migration del database;
-   5. generazione della chiave applicativa (`APP_KEY`), se assente;
-   6. configurazione del nome e del dominio dell'istanza;
-   7. creazione dell'account amministratore (con generazione automatica della
-      coppia di chiavi RSA per il suo Actor ActivityPub);
-   8. generazione di un token segreto per il cron via web (opzionale, mostrato una
-      sola volta);
-   9. scrittura della configurazione nel file `.env` e blocco definitivo
-      dell'installer (`storage/installed.lock`).
-
-   **L'installer non mostra mai password o segreti dopo il completamento** e, una
-   volta bloccato, ogni richiesta a `/install/*` viene reindirizzata alla home.
-
-5. Configura il cron (vedi [Cron e attivita periodiche](maintenance.it.md#cron-e-attivita-periodiche)).
+4. Apri `https://tuo-dominio.example.org/install`. Verifica i requisiti,
+   configura il database e il dominio e crea l’amministratore. Conserva
+   subito il token del cron web se necessario. Al termine verifica che
+   `/install` rimandi alla home.
+5. Configura il cron (vedi [Cron e attività periodiche](maintenance.it.md#cron-e-attività-periodiche)).
 6. Facoltativamente abilita le posizioni nei post importando il catalogo delle
-   citta' GeoNames:
+   città GeoNames:
 
    ```bash
    php artisan openbook:update-cities
@@ -148,7 +127,7 @@ php artisan openbook:make-admin
 
 Dopo aver creato l’amministratore, imposta `OPENBOOK_INSTALLED=true` in
 `.env` per applicare le preferenze del pannello. Completa l’installazione
-e [programma il cron](maintenance.it.md#cron-e-attivita-periodiche).
+e [programma il cron](maintenance.it.md#cron-e-attività-periodiche).
 
 ```sh
 php artisan tinker --execute='App\Infrastructure\Installation\InstallationLock::lock((string) config("openbook.version"));'
@@ -171,7 +150,7 @@ Per le installazioni esistenti segui la [guida agli aggiornamenti](updates.it.md
 
 ## Configurazione del server web
 
-Openbook e' un'applicazione Laravel: il **document root del web server deve puntare
+Openbook è un'applicazione Laravel: il **document root del web server deve puntare
 alla cartella `public/`**, mai alla radice del progetto (che contiene codice
 applicativo e configurazione sensibile).
 
@@ -189,7 +168,7 @@ applicativo e configurazione sensibile).
 </VirtualHost>
 ```
 
-Il file `public/.htaccess` incluso nel progetto (fornito da Laravel) gestisce gia' il
+Il file `public/.htaccess` incluso nel progetto (fornito da Laravel) gestisce già il
 routing tramite `mod_rewrite`.
 
 ### Nginx
@@ -221,13 +200,13 @@ server {
 ### Hosting con document root non configurabile (progetto dentro `public_html`)
 
 Molti pannelli di hosting condiviso (cPanel, Plesk) impongono che il dominio serva
-direttamente `public_html/` senza possibilita' di puntare a una sottocartella.
+direttamente `public_html/` senza possibilità di puntare a una sottocartella.
 Soluzione consigliata:
 
 1. Carica l'intero progetto **fuori** da `public_html`, ad esempio in
    `~/openbook/` (una cartella sopra la webroot);
 2. Copia il **contenuto** di `~/openbook/public/` dentro `public_html/`;
-3. Modifica `public_html/index.php` affinche' punti alla cartella reale del
+3. Modifica `public_html/index.php` affinché punti alla cartella reale del
    progetto:
 
    ```php
@@ -245,7 +224,7 @@ sensibili del progetto.
 
 Quando il pannello di hosting impone che *l'intero progetto* stia dentro la cartella
 pubblica del dominio (niente cartelle "sopra" `public_html/` accessibili), l'unica
-strada e' un `.htaccess` nella **radice del progetto** che instrada ogni richiesta
+strada è un `.htaccess` nella **radice del progetto** che instrada ogni richiesta
 verso `public/` tramite `mod_rewrite`, negando esplicitamente l'accesso diretto a
 tutto cio' che non deve mai essere raggiungibile:
 
@@ -254,7 +233,7 @@ tutto cio' che non deve mai essere raggiungibile:
 RewriteEngine On
 
 # Nega l'accesso diretto al codice e ai file sensibili del progetto, ma NON
-# tocca in alcun modo le richieste dirette a /public/. "storage" e'
+# tocca in alcun modo le richieste dirette a /public/. "storage" è
 # volutamente ESCLUSO da questo elenco: il symlink public/storage espone
 # solo storage/app/public/ (avatar, copertine, allegati dei post), mai le
 # sottocartelle davvero sensibili (storage/framework, storage/logs,
@@ -270,7 +249,7 @@ RewriteCond %{REQUEST_URI} !^/public/
 RewriteRule ^(.*)$ public/$1 [L]
 ```
 
-Questo approccio e' piu' fragile delle due opzioni precedenti (dipende da
+Questo approccio è più fragile delle due opzioni precedenti (dipende da
 `mod_rewrite` e da un elenco di percorsi mantenuto a mano) e va preferito solo
 quando le altre due non sono percorribili. Se in futuro aggiungi nuove cartelle al
 progetto, ricorda di aggiungerle a questo elenco **senza mai includere `storage`**.

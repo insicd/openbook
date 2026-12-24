@@ -15,7 +15,7 @@ values. Check the result with a fresh request.
 
 | Variable | Description |
 |---|---|
-| `OPENBOOK_OAUTH_TOKEN_DURATION` | Lifetime in days for newly issued OAuth access and refresh tokens. Positive integer; omitted, empty or invalid values use 365 days. Existing tokens keep their expiry. Run `php artisan config:cache` after changing it.  For the experimental REST/OAuth support, including production; see the [API guide](api/README.md). |
+| `OPENBOOK_OAUTH_TOKEN_DURATION` | Lifetime in days for newly issued OAuth access and refresh tokens. Positive integer; omitted, empty or invalid values use 365 days. Existing tokens keep their expiry. Run `php artisan config:cache` after changing it. |
 | `OPENBOOK_DOMAIN` | Public domain of the instance, used in `user@domain` addresses. Must match the host of `APP_URL`. If you change domain, update both and then run `php artisan openbook:repair-federation-urls` (otherwise Lemmy rejects Follows when id and inbox are on different hosts). The command also updates the technical `/relay` Actor while keeping its dedicated paths; use `--dry-run` to review changes first. |
 | `OPENBOOK_INSTALLED` | The wizard sets `true`. For manual setups follow the installation guide. |
 | `OPENBOOK_WEB_CRON_ENABLED` / `OPENBOOK_WEB_CRON_TOKEN` | Enable running periodic jobs via HTTP request, for hosts without a real cron. |
@@ -23,7 +23,7 @@ values. Check the result with a fresh request.
 | `OPENBOOK_MEDIA_MAX_SIZE_KB` / `OPENBOOK_MEDIA_MAX_ATTACHMENTS` | Maximum file size (KB) and local attachment count per post or comment (default 4). The admin panel can override these settings. Remote imports have a separate limit of 20 attachments. |
 | `OPENBOOK_POST_MAX_LENGTH` | Maximum length (characters) of a post's text. |
 | `OPENBOOK_COMMENT_MAX_DEPTH` | Comment nesting levels treated as "normal" in configuration (the actual structure has no hard limit, see [Known limitations](roadmap.md#known-limitations)). |
-| `OPENBOOK_EVENT_DEFAULT_DURATION_HOURS` | Visual duration assumed when a remote event has no `endTime` (default 12 hours; stored and federated dates are not changed). |
+| `OPENBOOK_EVENT_DEFAULT_DURATION_HOURS` | Visual duration assumed when a remote event has no end time (default 12 hours; stored and federated dates are not changed). |
 | `OPENBOOK_EVENT_CACHE_TTL_HOURS` | Minimum interval between opportunistic refreshes of the same remote event from its origin (default 4 hours). |
 | `OPENBOOK_SEARCH_MIN_LENGTH` / `OPENBOOK_SEARCH_PER_SECTION` | Minimum query length and maximum results per section on the Search page, including known local and remote people. |
 | `DB_PERSISTENT` | If `true`, reuse PDO MySQL/MariaDB connections across requests. Recommended on hosting with a limit on new connections per second (e.g. Hostinger: error `2002 Operation not permitted`). |
@@ -36,7 +36,7 @@ values. Check the result with a fresh request.
 | `OPENBOOK_FETCH_ALLOW_INSECURE` | Allows outgoing requests over plain HTTP (local development only; production always requires HTTPS). |
 | `OPENBOOK_ACTOR_CACHE_TTL_HOURS` | How many hours an already-resolved remote Actor is considered "fresh" before being fetched again. |
 | `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Size and JSON depth limits applied to incoming activities, even before cryptographic verification. |
-| `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Maximum number of attempts to deliver a single outgoing activity before it ends up in `failed_jobs`. Backoff intervals between attempts (1, 5, 15, 60, 360, 1440 minutes) are fixed. |
+| `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Maximum number of attempts to deliver a single outgoing activity before it appears among failed jobs. Backoff intervals between attempts (1, 5, 15, 60, 360, 1440 minutes) are fixed. |
 
 ## Personal time zones
 

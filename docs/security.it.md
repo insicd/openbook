@@ -40,3 +40,17 @@ Confermando il link firmato si abilita la pubblicazione senza un nuovo login;
 i token esistenti restano utilizzabili. Modifica e cancellazione di contenuti
 esistenti conservano i permessi attuali. La verifica non sostituisce i controlli
 di visibilità, proprietà e moderazione.
+
+## Attivazione delle API per le app
+
+Completa l’installazione e applica gli [aggiornamenti](updates.it.md).
+Le chiavi OAuth si creano al primo utilizzo. Se risultano illeggibili,
+controlla la coppia database e `APP_KEY` prima di intervenire. Per configurare
+un client pubblico con registrazione manuale puoi eseguire il comando
+seguente, sostituendo nome e URL con quelli concordati con il fornitore.
+Il reindirizzamento deve coincidere esattamente. Le app che usano la
+[registrazione dinamica](api/clients.it.md) non richiedono questo passaggio.
+
+```sh
+php artisan passport:client --public --name="Example application" --redirect_uri="https://client.example/callback" --no-interaction
+```

@@ -2,6 +2,8 @@
 
 # Immagini, video e archiviazione
 
+[Immagini](#elaborazione-delle-immagini) · [Storage S3](#object-storage--media-e-immagini) · [Video](#video)
+
 In **Questa istanza → Contenuti** scegli quanti file accettare per post o
 commento e la dimensione di ciascuno. Il limite locale iniziale è 4.
 Da altri server si importano fino a 20 allegati per contenuto.
@@ -32,6 +34,12 @@ o della miniatura, OpenBook registra un avviso e riprova con GD, con
 possibile perdita dell’HDR. Senza un decoder disponibile rifiuta il file.
 Con libvips disattivato e GD assente, i formati accettati vengono salvati
 senza ricodifica, rimozione dei metadati o miniature.
+
+Con la conversione attiva, le foto standard JPEG, WebP e AVIF vengono
+normalmente pubblicate in WebP. I PNG restano senza perdita e le GIF
+invariate. Per le immagini statiche oltre 900 px sul lato lungo OpenBook
+genera una miniatura in AVIF o, se disponibile in alternativa, WebP.
+Verifica la resa con una nuova foto. Le precedenti non vengono riconvertite.
 
 ### Dati di scatto e privacy
 
@@ -108,7 +116,7 @@ mancante e 503 un problema di accesso o configurazione.
 Per Docker e Kubernetes segui le istruzioni per attivare il servizio video
 nella guida della tua installazione. Su server tradizionale procedi come segue.
 
-### Worker video (solo quando il supporto video e' abilitato)
+### Worker video (solo quando il supporto video è abilitato)
 
 Gli upload video locali sono **disabilitati per default**. Un amministratore
 deve abilitarli dalle impostazioni dell'istanza dopo aver configurato binari
@@ -116,7 +124,7 @@ deve abilitarli dalle impostazioni dell'istanza dopo aver configurato binari
 non richiedono i due strumenti e continuano ad accettare immagini e audio come
 prima.
 
-La transcodifica video e' volutamente esclusa da `openbook:cron` e
+La transcodifica video è volutamente esclusa da `openbook:cron` e
 dall'endpoint cron web. La configurazione consigliata usa un processo CLI
 permanente:
 
@@ -126,19 +134,19 @@ php /percorso/openbook/artisan openbook:process-videos
 
 Il worker interroga la coda ogni cinque secondi, gestisce SIGTERM/SIGINT in
 modo graceful e verifica FFmpeg/ffprobe prima di acquisire un lavoro. `--once`
-elabora al massimo un post ed e' utile per la diagnostica. Piu' worker possono
+elabora al massimo un post ed è utile per la diagnostica. Più worker possono
 convivere: ogni lavoro viene assegnato in modo esclusivo per evitare
 pubblicazioni duplicate.
 
-Come alternativa piu' semplice, ma con maggiore latenza, un cron di sistema
-puo' elaborare un post in coda per ogni esecuzione:
+Come alternativa più semplice, ma con maggiore latenza, un cron di sistema
+può elaborare un post in coda per ogni esecuzione:
 
 ```cron
 * * * * * php /percorso/openbook/artisan openbook:process-videos --once >/dev/null 2>&1
 ```
 
-Il comando e' esclusivamente CLI e non va esposto tramite endpoint web. Poiche'
-ogni esecuzione gestisce al massimo un post, il worker permanente e' preferibile
+Il comando è esclusivamente CLI e non va esposto tramite endpoint web. Poiché
+ogni esecuzione gestisce al massimo un post, il worker permanente è preferibile
 nelle istanze dove gli upload video possono accumularsi.
 
 Esempio di `ExecStart` systemd:
@@ -162,4 +170,4 @@ numprocs=1
 
 Va usato un percorso assoluto e lo stesso utente di sistema proprietario delle
 directory storage di Openbook. Aumentare `numprocs` solo se CPU, memoria e I/O
-sono sufficienti a sostenere piu' processi FFmpeg contemporanei.
+sono sufficienti a sostenere più processi FFmpeg contemporanei.

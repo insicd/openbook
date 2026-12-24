@@ -2,7 +2,9 @@
 
 # Manutenzione dell’istanza
 
-## Cron e attivita periodiche
+[Cron](#cron-e-attività-periodiche) · [Post remoti](#retention-dei-post-remoti) · [Statistiche](#statistiche-dellistanza-e-cache) · [Recupero attività](#recuperare-attività-ignorate-dopo-un-aggiornamento)
+
+## Cron e attività periodiche
 
 Configura **un solo cron ogni minuto**. In Docker e Kubernetes è già previsto.
 Gestisce messaggi e consegne federate, sondaggi, notifiche push, richieste

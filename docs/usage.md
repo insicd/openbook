@@ -6,6 +6,10 @@ OpenBook lets you publish, follow people, hold conversations and participate in
 communities and events. Your account can interact with people on the same
 instance and with accounts on other compatible Fediverse services.
 
+[Write a post](#publishing-and-reading-posts) · [Visibility](#visibility) ·
+[Polls](#polls) · [Profile](#profile-and-settings) ·
+[Messages](#notifications-and-messages) · [Move account](#moving-from-openbook-to-another-server)
+
 ## Registration and interface language
 
 During registration you can enter uppercase letters in your username:

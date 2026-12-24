@@ -6,6 +6,10 @@ OpenBook permette di pubblicare, seguire persone, conversare e partecipare a
 community ed eventi. Un account può interagire sia con persone della stessa
 istanza sia con account di altri servizi compatibili del Fediverso.
 
+[Scrivere un post](#pubblicare-e-leggere-i-post) · [Visibilità](#visibilità) ·
+[Sondaggi](#sondaggi) · [Profilo](#profilo-e-impostazioni) ·
+[Messaggi](#notifiche-e-messaggi) · [Trasferimento](#trasferirsi-da-openbook-a-un-altro-server)
+
 ## Registrazione e lingua dell’interfaccia
 
 Durante la registrazione puoi scrivere lo username anche con lettere maiuscole:

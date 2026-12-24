@@ -38,3 +38,16 @@ Open the verification page from the notice to request another email. Confirming
 the signed link enables publishing without another login. Existing tokens continue
 to work. Editing or deleting existing content keeps its current permissions.
 Email verification does not replace visibility, ownership or moderation checks.
+
+## Enable application access
+
+Complete installation and apply [updates](updates.md). OAuth keys are
+generated on first use. If unreadable, check that the database and `APP_KEY`
+match before proceeding. To register a public client manually use the
+command below with the name and URL agreed with the provider. The redirect
+must match exactly. Apps using [dynamic registration](api/clients.md)
+do not need this step.
+
+```sh
+php artisan passport:client --public --name="Example application" --redirect_uri="https://client.example/callback" --no-interaction
+```

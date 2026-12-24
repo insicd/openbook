@@ -19,6 +19,12 @@ aggiorna [`CHANGELOG.md`](CHANGELOG.md) nella stessa sessione di lavoro.
     `YY.settimana.rcN`, e `$codename` sulle stable)
   - la riga della versione corrente nel README (inglese) e in README.it.md
   - `CHANGELOG.md`
+- Raggruppa per funzionalità, anche quando il lavoro attraversa più sprint.
+  Inizia con un titolo in grassetto e spiega in poche righe cosa cambia per
+  utenti, amministratori o applicazioni. Aggiorna una voce già presente prima
+  di aggiungerne un'altra sullo stesso tema.
+- Evidenzia le incompatibilità e indica quale azione richiedono. Per le
+  procedure complete rimanda alla guida pertinente.
 - Mantieni lo stile esistente del changelog (italiano, elenchi puntati,
   riferimenti a route/config quando utili).
 - Non annotare refactor interni, formattazione, o ritocchi puramente

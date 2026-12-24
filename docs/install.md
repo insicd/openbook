@@ -20,7 +20,7 @@ continuous SSH access, without Docker, and without long-running processes:
   PNG, WebP and AVIF also require a configured libvips with `vipsheader`.
   Clients can supply these settings even without the extension.
 - MySQL 8 or equivalent MariaDB;
-- Composer (only during install/update, not in production);
+- Composer for installation and updates from source;
 - Apache with `mod_rewrite`, or Nginx;
 - HTTPS (required in production: federation needs secure endpoints);
 - the ability to schedule a cron job **or**, alternatively, the token-protected
@@ -86,35 +86,13 @@ The simplest path needs neither Composer nor SSH: it uses the
    bootstrap/cache/
    ```
 
-   > New subdirectories created under `storage/app/public/` on the first upload
-   > of each type (e.g. `avatars/`, `covers/`, `media/`) are still made
-   > explicitly readable/traversable (`chmod` 0755/0644) right after writing,
-   > instead of relying on `mkdir()` alone: on some hosts with a restrictive
-   > PHP-process `umask` (e.g. `0077`), `mkdir($path, 0755)` can otherwise
-   > produce a `0700` directory in practice, unreadable for the user that serves
-   > static files when it differs from the one PHP runs as (common with
-   > suPHP/LSAPI). If an uploaded image still returns a 403 "Permission denied"
-   > in the Apache log, also check the permissions of `storage/app/public/`
-   > itself.
+   If images return 403, check that the user serving static files can
+   read the files in `storage/app/public/` and traverse parent directories.
 
-4. Open `https://your-domain.example.org/install` in the browser. The guided
-   installer performs, in order:
-
-   1. check of the PHP version and required extensions;
-   2. check of write permissions on the needed directories;
-   3. collection of MySQL/MariaDB connection parameters and a connection test;
-   4. running of the database migrations;
-   5. generation of the application key (`APP_KEY`), if missing;
-   6. configuration of the instance name and domain;
-   7. creation of the administrator account (with automatic generation of the
-      RSA key pair for its ActivityPub Actor);
-   8. generation of a secret token for web cron (optional, shown only once);
-   9. writing of the configuration to `.env` and permanent lock of the
-      installer (`storage/installed.lock`).
-
-   **The installer never shows passwords or secrets after completion** and,
-   once locked, every request to `/install/*` is redirected to the home page.
-
+4. Open `https://your-domain.example.org/install`. Check requirements,
+   configure the database and domain and create the administrator.
+   Save the web cron token immediately if needed. When complete, verify
+   that `/install` redirects to the home page.
 5. Configure cron (see [Cron and periodic tasks](maintenance.md#cron-and-periodic-tasks)).
 6. Optionally enable post locations by importing the GeoNames city catalog:
 

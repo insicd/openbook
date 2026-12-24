@@ -23,7 +23,7 @@ un’operazione controlla se ha già avuto effetto.
 | Non arrivano post | Controlla se arrivano attività in Inbox, poi verifica blocchi del dominio, [cron](maintenance.it.md) e arretrato. |
 | I post non raggiungono altri server | Verifica visibilità e destinatari, poi le consegne fallite e il dominio interessato. Controlla HTTPS e orologio del server. |
 | Una richiesta di follow resta in attesa | Il destinatario può richiedere l’approvazione. Verifica la consegna e attendi i controlli periodici prima di ripetere la richiesta. |
-| Il cron web restituisce un errore | Controlla [abilitazione, token e intervallo](maintenance.it.md#cron-e-attivita-periodiche). |
+| Il cron web restituisce un errore | Controlla [abilitazione, token e intervallo](maintenance.it.md#cron-e-attività-periodiche). |
 | Le email non arrivano | Se `MAIL_MAILER=log`, configura [SMTP](install.it.md#prima-di-aprire-le-registrazioni). Controlla mittente, porta, credenziali e spam. |
 | Una foto locale non si carica | Prova un file piccolo. Verifica limiti del proxy e di PHP, spazio e permessi. Per S3 controlla separatamente connessione e URL pubblico. |
 | Manca una foto remota | Riprova e verifica se il server originale offre ancora il file. |
