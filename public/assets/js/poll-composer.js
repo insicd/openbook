@@ -20,12 +20,22 @@
             var label = row.querySelector('label');
             label.htmlFor = field.id;
             label.textContent = panel.dataset.optionLabel + ' ' + (index + 1);
+            field.placeholder = label.textContent;
             var remove = row.querySelector('[data-poll-option-remove]');
             remove.disabled = rows.length <= 2;
             remove.value = 'remove:' + index;
             remove.setAttribute('aria-label', panel.dataset.optionRemove + ' ' + (index + 1));
         });
         panel.querySelector('[data-poll-option-add]').disabled = rows.length >= Number(panel.dataset.optionLimit);
+    }
+    function clearPoll(panel) {
+        var list = panel.querySelector('[data-poll-option-list]');
+        while (list.children.length > 2) list.lastElementChild.remove();
+        list.querySelectorAll('input').forEach(function (field) { field.value = ''; });
+        panel.querySelector('input[type="checkbox"]').checked = false;
+        const duration = panel.querySelector('select');
+        duration.value = duration.dataset.defaultDuration;
+        panel.querySelectorAll('.ob-field__error').forEach(function (error) { error.remove(); });
     }
     document.addEventListener('click', function (event) {
         var button = event.target.closest('[data-poll-option-add], [data-poll-option-remove], [data-poll-composer-clear]');
@@ -35,11 +45,7 @@
         event.preventDefault();
         var list = panel.querySelector('[data-poll-option-list]');
         if (button.hasAttribute('data-poll-composer-clear')) {
-            while (list.children.length > 2) list.lastElementChild.remove();
-            list.querySelectorAll('input').forEach(function (field) { field.value = ''; });
-            panel.querySelector('input[type="checkbox"]').checked = false;
-            panel.querySelector('select').value = '86400';
-            panel.querySelectorAll('.ob-field__error').forEach(function (error) { error.remove(); });
+            clearPoll(panel);
             var toggle = toggleFor(panel);
             if (!panel.hidden && toggle) toggle.click();
             if (toggle) toggle.focus();
@@ -50,7 +56,6 @@
             row.querySelector('input').defaultValue = '';
             row.querySelectorAll('.ob-field__error').forEach(function (error) { error.remove(); });
             list.appendChild(row);
-            sync(panel);
             row.querySelector('input').focus();
         } else if (list.children.length > 2) {
             var removed = button.closest('[data-poll-option-row]');
@@ -64,9 +69,7 @@
         var panel = event.target.querySelector('[data-poll-composer]');
         if (!panel) return;
         window.setTimeout(function () {
-            var list = panel.querySelector('[data-poll-option-list]');
-            while (list.children.length > 2) list.lastElementChild.remove();
-            list.querySelectorAll('input').forEach(function (field) { field.value = ''; });
+            clearPoll(panel);
             var toggle = toggleFor(panel);
             if (!panel.hidden && toggle) toggle.click();
             sync(panel);

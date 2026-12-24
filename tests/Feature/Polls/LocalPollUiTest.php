@@ -205,7 +205,8 @@ class LocalPollUiTest extends TestCase
         view()->share('errors', new ViewErrorBag);
         $editor = view('posts._composer', ['editingPost' => $poll->post, 'method' => 'PUT'])->render();
         $this->assertStringNotContainsString('name="poll[options][]"', $editor);
-        $this->assertStringNotContainsString('name="visibility" data-composer-fill', $editor);
+        $this->assertStringNotContainsString('ob-composer__visibility', $editor);
+        $this->assertStringContainsString('type="hidden" name="visibility" value="public"', $editor);
         $this->put(route('posts.update', $poll->post), ['body' => 'Domanda corretta', 'visibility' => 'public'])
             ->assertRedirect();
         $this->assertSame('Domanda corretta', $poll->post->fresh()->body);

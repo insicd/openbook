@@ -67,7 +67,8 @@
             return null;
         }
 
-        var before = field.value.slice(0, pos);
+        var before = field.obEditor ? field.obEditor.beforeCursor() : field.value.slice(0, pos);
+        pos = before.length;
         var match = before.match(/(^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]{1,32}(?:@[a-zA-Z0-9.\-]*)?)$/);
 
         if (!match) {
@@ -88,7 +89,7 @@
 
     function positionPanel(field) {
         ensurePanel();
-        var rect = field.getBoundingClientRect();
+        var rect = (field.obEditor?.dom || field).getBoundingClientRect();
         var maxWidth = Math.min(360, Math.max(220, rect.width));
         panel.style.width = maxWidth + 'px';
         panel.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - maxWidth - 8)) + 'px';
@@ -172,6 +173,14 @@
         var item = suggestions[index];
         var value = activeField.value || '';
         var insert = item.insert || ('@' + item.handle + ' ');
+        if (activeField.obEditor) {
+            var token = getMentionToken(activeField);
+            if (token && token.query === activeToken.query) {
+                activeField.obEditor.insert(insert, token.end - token.start);
+            }
+            hidePanel();
+            return;
+        }
         var max = activeField.maxLength > 0 ? activeField.maxLength : null;
         var nextLength = value.length - (activeToken.end - activeToken.start) + insert.length;
 
@@ -291,17 +300,21 @@
         field.addEventListener('input', function () {
             onFieldInput(field);
         });
-        field.addEventListener('keydown', function (event) {
+        var target = field.closest('.ob-composer__body-field') || field;
+        target.addEventListener('keydown', function (event) {
+            if (event.target !== field && event.target !== field.obEditor?.dom) return;
             onFieldKeydown(event, field);
-        });
-        field.addEventListener('blur', function () {
+            if (event.defaultPrevented) event.stopPropagation();
+        }, true);
+        target.addEventListener('focusout', function () {
             window.setTimeout(function () {
                 if (activeField === field) {
                     hidePanel();
                 }
             }, 150);
         });
-        field.addEventListener('click', function () {
+        target.addEventListener('click', function (event) {
+            if (event.target !== field && !field.obEditor?.dom.contains(event.target)) return;
             onFieldInput(field);
         });
     }

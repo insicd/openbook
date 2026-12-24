@@ -123,7 +123,6 @@
             '<div class="ob-emoji-picker__tabs" role="tablist"></div>' +
             '<div class="ob-emoji-picker__grid" role="listbox"></div>';
 
-        document.body.appendChild(panel);
 
         searchInput = panel.querySelector('.ob-emoji-picker__search');
         grid = panel.querySelector('.ob-emoji-picker__grid');
@@ -257,6 +256,11 @@
         }
 
         var field = activeTarget;
+        if (field.obEditor) {
+            field.obEditor.insert(emoji);
+            saveRecent(emoji);
+            return;
+        }
         var start = typeof field.selectionStart === 'number' ? field.selectionStart : field.value.length;
         var end = typeof field.selectionEnd === 'number' ? field.selectionEnd : field.value.length;
         var value = field.value || '';
@@ -309,6 +313,8 @@
             buildPanel();
         }
 
+        // Keep the picker inside its modal's stacking and accessibility context.
+        (trigger.closest('[role="dialog"]') || document.body).appendChild(panel);
         activeTrigger = trigger;
         activeTarget = target;
         activeCategory = loadRecent().length > 0 ? 'recent' : data[0].id;
@@ -321,7 +327,7 @@
         searchInput.focus();
     }
 
-    function close() {
+    function close(restoreFocus = true) {
         if (!panel || panel.hidden) {
             return;
         }
@@ -329,7 +335,7 @@
         panel.hidden = true;
         if (activeTrigger) {
             activeTrigger.setAttribute('aria-expanded', 'false');
-            activeTrigger.focus();
+            if (restoreFocus) activeTrigger.focus();
         }
         activeTrigger = null;
         activeTarget = null;
@@ -352,15 +358,17 @@
         }
 
         if (panel && !panel.hidden && !panel.contains(event.target)) {
-            close();
+            close(false);
         }
     });
 
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && panel && !panel.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
             close();
         }
-    });
+    }, true);
 
     window.addEventListener('resize', function () {
         if (panel && !panel.hidden && activeTrigger) {

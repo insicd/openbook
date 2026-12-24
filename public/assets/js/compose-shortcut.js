@@ -71,7 +71,7 @@
         window.setTimeout(function () {
             var field = pageComposer.querySelector('#composer-body, textarea[name="body"]');
             if (field) {
-                field.focus({ preventScroll: true });
+                (field.obEditor || field).focus({ preventScroll: true });
             }
         }, 320);
 
@@ -106,48 +106,27 @@
         existing.value = method;
     }
 
-    function setPanelBySuffix(composer, suffix, open) {
-        var panel = composer.querySelector('[data-composer-panel][id$="panel-' + suffix + '"]');
-        if (!panel) {
-            return;
+    function setCreateControls(composer, enabled) {
+        for (const key of ['community', 'poll']) {
+            const toggle = composer.querySelector('[data-composer-toggle$="panel-' + key + '"]');
+            if (!toggle) continue;
+            composer.obSetPanel(key, false);
+            toggle.hidden = !enabled;
         }
-
-        var toggle = composer.querySelector('[data-composer-toggle="' + panel.id + '"]');
-        panel.hidden = !open;
-
-        if (toggle) {
-            toggle.classList.toggle('is-active', open);
-            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
-    }
-
-    function setCommunityControlsVisible(composer, visible) {
-        composer.querySelectorAll('[data-composer-toggle$="panel-community"]').forEach(function (toggle) {
-            toggle.hidden = !visible;
+        // Failed edits are redirected to the standalone edit form.
+        composer.querySelectorAll('[data-poll-composer-fields], [name="community_id"], [name="composer_ui"]').forEach(field => {
+            field.disabled = !enabled;
         });
-        composer.querySelectorAll('[data-composer-panel][id$="panel-community"]').forEach(function (panel) {
-            if (!visible) {
-                panel.hidden = true;
-            }
-        });
-    }
-
-    function setPollControlsVisible(composer, visible) {
-        var panel = composer.querySelector('[data-poll-composer]');
-        if (!panel) return;
-        setPanelBySuffix(composer, 'poll', false);
-        var toggle = composer.querySelector('[data-composer-toggle$="panel-poll"]');
-        if (toggle) toggle.hidden = !visible;
-        var fields = panel.querySelector('[data-poll-composer-fields]');
-        if (fields) fields.disabled = !visible;
     }
 
     function refreshComposerUi(composer) {
         composer.querySelectorAll('[data-composer-body]').forEach(function (textarea) {
+            textarea.dispatchEvent(new Event('composer:load'));
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
         composer.querySelectorAll('[data-composer-fill]').forEach(function (field) {
-            var eventName = field.tagName === 'SELECT' || field.type === 'file' ? 'change' : 'input';
+            if (field.type === 'file') return;
+            var eventName = field.tagName === 'SELECT' ? 'change' : 'input';
             field.dispatchEvent(new Event(eventName, { bubbles: true }));
         });
     }
@@ -182,21 +161,6 @@
         }
     }
 
-    function visibilityOriginalDefault(select) {
-        if (!select) {
-            return 'public';
-        }
-
-        if (!select.hasAttribute('data-composer-original-default')) {
-            select.setAttribute(
-                'data-composer-original-default',
-                select.getAttribute('data-composer-default') || 'public'
-            );
-        }
-
-        return select.getAttribute('data-composer-original-default');
-    }
-
     function resetComposerToCreate() {
         var form = modalForm();
         var composer = modalComposer();
@@ -214,23 +178,18 @@
         form.removeAttribute('data-composer-editing');
         ensureMethodField(form, 'POST');
         form.reset();
+        // Native reset restores the rejected draft when the server rendered it as the default.
+        form.querySelectorAll('[data-composer-body], [data-composer-fill]:not([type="file"]), [data-location-search]').forEach(field => {
+            field.value = '';
+        });
+        const visibility = form.querySelector('[data-default-visibility]');
+        if (visibility) visibility.value = visibility.dataset.defaultVisibility;
+        delete form.dataset.remainingFiles;
         restoreMediaHelp(form);
-        setCommunityControlsVisible(composer, true);
-        setPollControlsVisible(composer, true);
+        setCreateControls(composer, true);
         setModalChrome(false);
 
-        var visibility = form.querySelector('[data-composer-fill="visibility"]');
-        var defaultVisibility = visibilityOriginalDefault(visibility);
-        if (visibility) {
-            visibility.setAttribute('data-composer-default', defaultVisibility);
-        }
-
-        setPanelBySuffix(composer, 'title', false);
-        setPanelBySuffix(composer, 'cw', false);
-        setPanelBySuffix(composer, 'media', false);
-        setPanelBySuffix(composer, 'community', false);
-        setPanelBySuffix(composer, 'visibility', defaultVisibility !== 'public');
-        setPanelBySuffix(composer, 'location', false);
+        for (const key of ['title', 'cw', 'media', 'location']) composer.obSetPanel(key, false);
         refreshComposerUi(composer);
         editing = false;
     }
@@ -257,13 +216,13 @@
         var body = form.querySelector('[data-composer-body]');
         var title = form.querySelector('[data-composer-fill="title"]');
         var cw = form.querySelector('[data-composer-fill="cw"]');
-        var visibility = form.querySelector('[data-composer-fill="visibility"]');
+        var visibility = form.querySelector('select[name="visibility"]');
         var locationId = form.querySelector('[data-location-id]');
         var locationSearch = form.querySelector('[data-location-search]');
         var bodyValue = link.getAttribute('data-edit-body') || '';
         var titleValue = link.getAttribute('data-edit-title') || '';
         var cwValue = link.getAttribute('data-edit-cw') || '';
-        var visibilityValue = link.getAttribute('data-edit-visibility') || 'public';
+        var visibilityValue = link.getAttribute('data-edit-visibility');
         var locationIdValue = link.getAttribute('data-edit-location-id') || '';
         var locationLabelValue = link.getAttribute('data-edit-location-label') || '';
         var mediaHelpText = link.getAttribute('data-edit-media-help');
@@ -277,10 +236,8 @@
         if (cw) {
             cw.value = cwValue;
         }
-        if (visibility) {
-            visibilityOriginalDefault(visibility);
+        if (visibility && visibilityValue) {
             visibility.value = visibilityValue;
-            visibility.setAttribute('data-composer-default', visibilityValue);
         }
         if (locationId) {
             locationId.value = locationIdValue;
@@ -291,20 +248,19 @@
 
         var help = form.querySelector('#modal_composer-panel-media .ob-field__help');
         if (help && mediaHelpText) {
+            form.dataset.remainingFiles = link.dataset.editMediaRemaining;
             if (help.getAttribute('data-default-help') === null) {
                 help.setAttribute('data-default-help', help.textContent);
             }
             help.textContent = mediaHelpText;
         }
 
-        setCommunityControlsVisible(composer, false);
-        setPollControlsVisible(composer, false);
+        setCreateControls(composer, false);
         setModalChrome(true);
-        setPanelBySuffix(composer, 'title', titleValue.trim() !== '');
-        setPanelBySuffix(composer, 'cw', cwValue.trim() !== '');
-        setPanelBySuffix(composer, 'media', mediaHelpText !== null);
-        setPanelBySuffix(composer, 'visibility', visibilityValue !== 'public');
-        setPanelBySuffix(composer, 'location', locationIdValue !== '');
+        composer.obSetPanel('title', titleValue.trim() !== '');
+        composer.obSetPanel('cw', cwValue.trim() !== '');
+        composer.obSetPanel('media', mediaHelpText !== null);
+        composer.obSetPanel('location', locationIdValue !== '');
         refreshComposerUi(composer);
         editing = true;
 
@@ -319,7 +275,7 @@
         if (!modal.hidden) {
             var already = modal.querySelector('#modal-composer-body, textarea[name="body"]');
             if (already) {
-                already.focus();
+                (already.obEditor || already).focus();
             }
             return true;
         }
@@ -331,7 +287,7 @@
         window.setTimeout(function () {
             var field = modal.querySelector('#modal-composer-body, textarea[name="body"]');
             if (field) {
-                field.focus();
+                (field.obEditor || field).focus();
             }
         }, 30);
 
@@ -398,14 +354,6 @@
                 closeModal();
             });
         });
-
-        // Evita che i click nel dialog chiudano il modal (backdrop e' sibling).
-        var dialog = modal.querySelector('.ob-compose-modal__dialog');
-        if (dialog) {
-            dialog.addEventListener('click', function (event) {
-                event.stopPropagation();
-            });
-        }
     }
 
     document.addEventListener('keydown', function (event) {

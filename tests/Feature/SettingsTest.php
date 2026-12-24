@@ -287,7 +287,26 @@ class SettingsTest extends TestCase
         $this->assertSame('followers', $user->settings->fresh()->default_post_visibility);
 
         $response = $this->actingAs($user)->get(route('feed.index'));
-        $response->assertSee('name="visibility"', false);
+        $response->assertSeeInOrder([
+            'data-mark="strong"',
+            'data-mark="em"',
+            'data-mark="strike"',
+            'data-mark="code"',
+            'data-emoji-target="composer-body"',
+            'class="ob-composer__visibility"',
+            'name="visibility"',
+            '>Tutti</option>',
+            '>Tutti (fuori da Mondo)</option>',
+            'value="followers" selected',
+            '>Solo menzionati</option>',
+            'data-composer-body',
+            'data-composer-toggle="composer-panel-media"',
+            'data-composer-toggle="composer-panel-poll"',
+            'data-composer-toggle="composer-panel-title"',
+            'data-composer-toggle="composer-panel-cw"',
+        ], false)->assertDontSee('panel-visibility', false)
+            ->assertDontSee('ob-composer__tip', false);
+        $this->assertSame(1, substr_count($response->getContent(), 'vendor/composer/editor.min.js'));
     }
 
     public function test_enabling_the_protected_account_option_makes_new_follow_requests_pending(): void

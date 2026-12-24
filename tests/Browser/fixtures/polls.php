@@ -73,6 +73,7 @@ foreach ($options as $selected) {
     $votersHtml[$selected->id] = view('polls._voters', ['post' => $post, 'poll' => $poll, 'selected' => $selected,
         'voters' => $paginator, 'archivedCount' => 3])->render();
 }
+config(['openbook.locations.catalog_ready' => true]);
 $composer = view('composer.form', ['prefix' => 'browser', 'errors' => new ViewErrorBag])->render();
 $user->email_verified_at = null;
 $unverifiedComposer = view('composer.form', ['prefix' => 'browser', 'errors' => new ViewErrorBag])->render();

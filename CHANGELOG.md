@@ -19,6 +19,10 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
+- La pagina pubblica Crediti raccoglie fonti e licenze dei componenti e dei
+  dati usati da Openbook. Si apre dal menu laterale o dal fondo della pagina.
+- Post, commenti e risposte sul web hanno un editor visuale per grassetto,
+  corsivo, barrato e codice in linea. Il testo viene salvato in Markdown.
 - Le app possono scegliere con `Accept-Language` la lingua delle notifiche REST,
   degli avvisi automatici sui contenuti sensibili e della dicitura per gli utenti
   cancellati senza modificare la lingua dell’account.
@@ -125,6 +129,10 @@ la [roadmap](docs/roadmap.md).
   community già noti all’istanza secondo le regole di ricerca del sito.
 
 ### Changed
+- Nel compositore web la visibilità del post è in alto a destra sopra il testo.
+  Le emoji sono accanto alla formattazione. Ogni allegato ha un campo per il
+  testo alternativo e si può rimuovere singolarmente. I controlli di sondaggio
+  e posizione sono più compatti.
 - OpenBook importa fino a 20 allegati per contenuto federato, indipendentemente
   dal limite configurato nel pannello per le pubblicazioni locali.
 - Dal web e dalle REST si possono citare solo post pubblici o non elencati
@@ -154,6 +162,9 @@ la [roadmap](docs/roadmap.md).
   `OPENBOOK_IMAGE`.
 
 ### Fixed
+- Nel composer la posizione e la cronologia delle modifiche vengono azzerate
+  alla chiusura. Le emoji funzionano anche nella finestra di composizione e
+  il testo letterale con tag o entità HTML viene preservato.
 - Le conversazioni con account remoti cancellati mostrano «Utente cancellato»
   sul web e restano consultabili in sola lettura. Le REST espongono
   `personStatus` in `PersonReference` e distinguono `deleted` da `inactive`

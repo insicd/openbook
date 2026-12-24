@@ -64,7 +64,8 @@ const server = http.createServer((request, response) => {
                 await page.getByRole('link', {name: 'Annulla', exact: true}).click();
                 await page.locator('.ob-comment').waitFor();
                 await page.goto(`${origin}/edit`);
-                await text.fill('Testo corretto dal browser.');
+                const editor = javaScriptEnabled ? page.locator('[data-composer-mode="comment"] .ProseMirror') : text;
+                await editor.fill('Testo corretto dal browser.');
                 saved = undefined;
                 await Promise.all([page.waitForNavigation(), page.getByRole('button', {name: 'Salva', exact: true}).click()]);
                 assert(saved.includes('Testo corretto dal browser.'));

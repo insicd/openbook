@@ -7,14 +7,14 @@
 (function () {
     'use strict';
 
-    function setPanelOpen(composer, panel, button, open) {
+    function setPanelOpen(panel, button, open, focus = false) {
         panel.hidden = !open;
         if (button) {
             button.classList.toggle('is-active', open);
             button.setAttribute('aria-expanded', open ? 'true' : 'false');
         }
 
-        if (open) {
+        if (open && focus) {
             var focusable = panel.querySelector('input:not([type="hidden"]), textarea, select');
             if (focusable) {
                 focusable.focus();
@@ -29,22 +29,15 @@
             }
 
             var toggle = composer.querySelector('[data-composer-toggle="' + panel.id + '"]');
-            setPanelOpen(composer, panel, toggle, false);
+            setPanelOpen(panel, toggle, false);
         });
     }
 
     function syncFilledState(composer) {
         composer.querySelectorAll('[data-composer-fill]').forEach(function (field) {
-            var key = field.getAttribute('data-composer-fill');
-            var toggle = composer.querySelector('[data-composer-toggle$="panel-' + key + '"]');
-            if (!toggle) {
-                // id usa prefisso: cerca per suffisso pannello
-                var panel = field.closest('[data-composer-panel]');
-                if (panel) {
-                    toggle = composer.querySelector('[data-composer-toggle="' + panel.id + '"]');
-                }
-            }
-
+            var panel = field.closest('[data-composer-panel]');
+            if (!panel) return;
+            var toggle = composer.querySelector('[data-composer-toggle="' + panel.id + '"]');
             if (!toggle) {
                 return;
             }
@@ -53,9 +46,6 @@
 
             if (field.type === 'file') {
                 filled = field.files && field.files.length > 0;
-            } else if (field.tagName === 'SELECT') {
-                var defaultValue = field.getAttribute('data-composer-default') || '';
-                filled = field.value !== '' && field.value !== defaultValue;
             } else {
                 filled = String(field.value || '').trim() !== '';
             }
@@ -65,6 +55,7 @@
     }
 
     function autoGrow(textarea) {
+        if (textarea.hidden) return;
         textarea.style.height = 'auto';
         textarea.style.height = Math.min(textarea.scrollHeight, 320) + 'px';
     }
@@ -75,7 +66,7 @@
         return (Math.round(bytes / divisor * 10) / 10) + ' ' + unit;
     }
 
-    function validateFileSizes(field, report) {
+    function validateFileSizes(field) {
         field.setCustomValidity('');
 
         var mediaMax = Number(field.dataset.maxMediaBytes || 0);
@@ -98,11 +89,97 @@
             return true;
         });
 
-        if (report && !field.checkValidity()) {
-            field.reportValidity();
+        return field.checkValidity();
+    }
+
+    function bindAttachments(field, composer) {
+        const panel = field.closest('[data-composer-panel]');
+        const template = panel.querySelector('[data-attachment-row]');
+        const list = panel.querySelector('[data-attachment-list]');
+        const count = panel.querySelector('[data-file-count]');
+        const error = panel.querySelector('[data-file-error]');
+        const rows = new Map();
+        const canMerge = typeof DataTransfer === 'function';
+
+        function limit() {
+            return Number(field.form.dataset.remainingFiles ?? field.dataset.fileLimit);
         }
 
-        return field.checkValidity();
+        // Keep multipart file order identical to the order of the alt_texts[] fields.
+        function updateFiles() {
+            if (canMerge) {
+                const files = new DataTransfer();
+                for (const file of rows.values()) files.items.add(file);
+                field.files = files.files;
+            } else if (!rows.size) {
+                field.value = '';
+            }
+            count.textContent = rows.size + ' / ' + limit();
+            field.disabled = limit() === 0;
+            syncFilledState(composer);
+        }
+
+        function discard(row) {
+            const image = row.querySelector('img');
+            if (image) URL.revokeObjectURL(image.src);
+            rows.delete(row);
+            row.remove();
+        }
+
+        function append(file) {
+            const row = template.content.firstElementChild.cloneNode(true);
+            row.querySelector('.ob-attachment__name').textContent = file.name;
+            if (/^image\/(jpeg|png|gif|webp|avif)$/.test(file.type)) {
+                const image = new Image();
+                image.alt = '';
+                image.src = URL.createObjectURL(file);
+                row.querySelector('.ob-attachment__preview').replaceChildren(image);
+            } else {
+                row.querySelector('.ob-attachment__preview').textContent = file.type.split('/')[0] || '…';
+            }
+            rows.set(row, file);
+            list.append(row);
+            const remove = row.querySelector('button');
+            if (!canMerge) {
+                remove.remove();
+                return;
+            }
+            remove.setAttribute('aria-label', remove.getAttribute('aria-label') + ' ' + file.name);
+            remove.addEventListener('click', function () {
+                const next = row.nextElementSibling || row.previousElementSibling;
+                discard(row);
+                error.textContent = '';
+                updateFiles();
+                (next?.querySelector('button') || field).focus();
+            });
+        }
+
+        function clearRows() {
+            for (const row of rows.keys()) discard(row);
+        }
+
+        function reset() {
+            clearRows();
+            error.textContent = '';
+            updateFiles();
+        }
+
+        field.form.addEventListener('reset', () => queueMicrotask(reset));
+        field.addEventListener('change', function () {
+            if (!canMerge) clearRows();
+            if (rows.size + field.files.length > limit()) {
+                error.textContent = field.dataset.limitError.replace(':count', limit());
+            } else if (!validateFileSizes(field)) {
+                error.textContent = field.validationMessage;
+                field.setCustomValidity('');
+            } else {
+                error.textContent = '';
+                Array.from(field.files).forEach(append);
+            }
+            updateFiles();
+        });
+        Array.from(field.files).forEach(append);
+        updateFiles();
     }
 
     function resetComposerUpload(form) {
@@ -206,6 +283,11 @@
             return;
         }
         composer.dataset.composerBound = '1';
+        composer.obSetPanel = function (suffix, open) {
+            var panel = composer.querySelector('[data-composer-panel][id$="panel-' + suffix + '"]');
+            if (!panel) return;
+            setPanelOpen(panel, composer.querySelector('[data-composer-toggle="' + panel.id + '"]'), open);
+        };
 
         composer.querySelectorAll('[data-composer-toggle]').forEach(function (button) {
             button.addEventListener('click', function () {
@@ -219,7 +301,7 @@
                 if (willOpen) {
                     closeOtherPanels(composer, panel);
                 }
-                setPanelOpen(composer, panel, button, willOpen);
+                setPanelOpen(panel, button, willOpen, true);
             });
         });
 
@@ -231,14 +313,12 @@
         });
 
         composer.querySelectorAll('[data-composer-fill]').forEach(function (field) {
-            var eventName = field.type === 'file' ? 'change' : 'input';
-            if (field.tagName === 'SELECT') {
-                eventName = 'change';
+            if (field.type === 'file') {
+                bindAttachments(field, composer);
+                return;
             }
+            var eventName = field.tagName === 'SELECT' ? 'change' : 'input';
             field.addEventListener(eventName, function () {
-                if (field.type === 'file') {
-                    validateFileSizes(field, true);
-                }
                 syncFilledState(composer);
             });
         });
@@ -253,7 +333,7 @@
 
                 var valid = true;
                 form.querySelectorAll('input[type="file"][data-max-media-bytes]').forEach(function (field) {
-                    valid = validateFileSizes(field, false) && valid;
+                    valid = validateFileSizes(field) && valid;
                 });
                 if (!valid) {
                     event.preventDefault();
@@ -273,20 +353,6 @@
         }
 
         syncFilledState(composer);
-
-        // Tip Markdown: un solo details aperto per composer; click fuori chiude.
-        composer.querySelectorAll('.ob-composer__tip').forEach(function (tip) {
-            tip.addEventListener('toggle', function () {
-                if (!tip.open) {
-                    return;
-                }
-                composer.querySelectorAll('.ob-composer__tip').forEach(function (other) {
-                    if (other !== tip) {
-                        other.open = false;
-                    }
-                });
-            });
-        });
     }
 
     function init() {
@@ -316,15 +382,5 @@
         window.setTimeout(function () {
             document.querySelectorAll('[data-composer]').forEach(bindComposer);
         }, 0);
-    });
-
-    // Evita che il click sul summary tip faccia submit o scroll strani.
-    document.addEventListener('click', function (event) {
-        var summary = event.target.closest('.ob-composer__tip-trigger');
-        if (!summary) {
-            return;
-        }
-        // Lascia il comportamento nativo di <details>.
-        event.stopPropagation();
     });
 })();

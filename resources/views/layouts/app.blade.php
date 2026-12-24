@@ -181,16 +181,7 @@
     </div>
 
     <footer class="ob-footer">
-        <p>
-            <a href="{{ route('home') }}">{{ config('app.name') }}</a> &middot;
-            <a href="{{ route('instance.rules') }}">{{ __('openbook.footer.rules') }}</a> &middot;
-            <a href="{{ route('instance.privacy') }}">{{ __('openbook.footer.privacy') }}</a> &middot;
-            @auth
-                <a href="{{ route('stats.index') }}">{{ __('stats.title') }}</a> &middot;
-            @endauth
-            <a href="{{ config('openbook.homepage') }}" target="_blank">Openbook</a> v{{ config('openbook.release_label') }} &middot;
-            {{ __('openbook.footer.license') }}
-        </p>
+        @include('partials.footer-links', ['showLicense' => true])
     </footer>
 
     <div class="ob-lightbox" id="ob-lightbox" role="dialog" aria-modal="true" aria-label="{{ __('openbook.lightbox.label') }}" hidden>

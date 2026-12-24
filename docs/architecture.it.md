@@ -22,11 +22,25 @@ aggiorna anche **Impostazioni → Account e privacy → Lingua**, e vale per gli
 dagli altri dispositivi. Il cambio ricarica la pagina corrente. Su mobile
 il selettore degli utenti autenticati si trova nel menu delle altre opzioni.
 
+La pagina pubblica **Crediti** (`/crediti`) raccoglie fonti e licenze dei
+componenti e dei dati usati da Openbook. Il link è accanto alla versione
+in fondo alla pagina e nel menu laterale.
+
 ## Pubblicare e leggere i post
 
-Scrivi nella casella di composizione. Le icone nella barra inferiore aprono i
-controlli avanzati, come titolo, avviso sul contenuto, allegati, visibilità e
-sondaggio. Aprire un altro pannello conserva i valori già inseriti.
+Per post, commenti e risposte puoi selezionare il testo oppure attivare
+grassetto, corsivo, barrato o codice in linea prima di scrivere. Il limite
+di lunghezza include i caratteri di formattazione Markdown. Se l’editor
+non riesce a riprodurre esattamente il Markdown esistente, puoi modificare
+direttamente il testo originale.
+
+Scegli la visibilità del post in alto a destra, sopra il testo. Con «Tutti
+(fuori da Mondo)» il post è pubblico e può apparire nella Home di chi ti
+segue, ma non viene elencato in Mondo. Le emoji sono accanto ai comandi di formattazione.
+Per ogni allegato selezionato puoi inserire un testo alternativo o rimuovere
+il singolo file. La barra inferiore raccoglie allegati, sondaggio e posizione, seguiti da titolo
+e avviso sul contenuto. Quando disponibile, Community si trova all’estrema
+destra. Aprire un altro pannello conserva i valori già inseriti.
 
 Per ogni nuovo post inviato dal sito, il server registra OpenBook come
 applicazione di origine, la piattaforma Web e la versione in uso all’invio.
@@ -118,6 +132,12 @@ pubblicato, anche se appartiene a un post remoto. I commenti modificati mostrano
 un'indicazione di modifica. I commenti agli eventi restano invariati.
 
 ## Visibilità
+
+Per post, commenti e risposte puoi selezionare il testo oppure attivare
+grassetto, corsivo, barrato o codice in linea prima di scrivere. Il limite
+di lunghezza include i caratteri di formattazione Markdown. Se l’editor
+non riesce a riprodurre esattamente il Markdown esistente, puoi modificare
+direttamente il testo originale.
 
 Scegli la visibilità prima della pubblicazione:
 

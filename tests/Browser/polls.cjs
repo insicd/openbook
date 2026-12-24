@@ -11,7 +11,17 @@ let votes = 0;
 const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname.startsWith('/assets/')) {
-        const file = {'/assets/app.css': 'css/app.css', '/assets/polls.js': 'js/polls.js', '/assets/composer.js': 'js/poll-composer.js', '/assets/shared-composer.js': 'js/composer.js', '/assets/shortcut.js': 'js/compose-shortcut.js'}[url.pathname];
+        const file = {
+            '/assets/location.js': 'js/location-picker.js',
+            '/assets/emoji.js': 'js/emoji-picker.js',
+            '/assets/emoji-data.js': 'js/emoji-data.js',
+            '/assets/vendor/composer/editor.min.js': 'vendor/composer/editor.min.js',
+            '/assets/app.css': 'css/app.css',
+            '/assets/polls.js': 'js/polls.js',
+            '/assets/composer.js': 'js/poll-composer.js',
+            '/assets/shared-composer.js': 'js/composer.js',
+            '/assets/shortcut.js': 'js/compose-shortcut.js',
+        }[url.pathname];
         if (!file) { response.writeHead(404).end(); return; }
         response.setHeader('Content-Type', file.endsWith('.css') ? 'text/css' : 'text/javascript');
         response.end(fs.readFileSync(path.join(root, 'public/assets', file)));
@@ -36,8 +46,8 @@ const server = http.createServer((request, response) => {
     }
     const poll = url.pathname === '/poll-voted' ? fixture.confirmed : (url.searchParams.has('poll_results') ? fixture.results : fixture.poll);
     const modal = url.pathname === '/modal' ? `<a href="/home" data-compose-trigger data-compose-home="0">New post</a>
-        <a href="/posts/plain/modifica" data-edit-post data-edit-action="/posts/plain" data-edit-body="Plain text" data-edit-visibility="followers">Edit plain</a>
-        <div id="ob-compose-modal" hidden><div class="ob-compose-modal__dialog"><button data-compose-modal-close>Close</button>
+        <a href="/posts/plain/modifica" data-edit-post data-edit-action="/posts/plain" data-edit-body="Plain text" data-edit-visibility="followers" data-edit-location-id="1234" data-edit-location-label="Test City">Edit plain</a>
+        <div id="ob-compose-modal" class="ob-compose-modal" role="dialog" hidden><div class="ob-compose-modal__dialog"><button data-compose-modal-close>Close</button>
         ${fixture.composer.replaceAll('browser', 'modal_composer')}
         </div></div>` : '';
 
@@ -46,6 +56,8 @@ const server = http.createServer((request, response) => {
         <link rel="stylesheet" href="/assets/app.css"></head><body><main class="ob-shell"><article class="ob-card">
         <h1>Meet up</h1>${url.pathname.startsWith('/poll') ? '' : (url.pathname === '/unverified' ? fixture.unverifiedComposer : (modal || fixture.composer))}
         ${poll}<div class="ob-post__actions">♡ 0　♧ 0　♧ 0</div></article></main><script src="/assets/shared-composer.js" defer></script><script src="/assets/composer.js" defer></script><script src="/assets/polls.js" defer></script><script src="/assets/shortcut.js" defer></script>
+        <script src="/assets/location.js" defer></script>
+        <script src="/assets/emoji-data.js" defer></script><script src="/assets/emoji.js" defer></script>
         </body></html>`.replaceAll('http://openbook.test', origin));
 });
 (async () => {
@@ -64,6 +76,28 @@ const server = http.createServer((request, response) => {
             await page.goto(origin + '/unverified');
             assert.equal(await page.locator('[data-composer]').count(), 0);
             await page.goto(origin);
+            await page.locator('[data-composer-toggle="browser-panel-media"]').click();
+            const upload = page.locator('input[type=file]');
+            const descriptions = page.locator('textarea[name="alt_texts[]"]');
+            assert.equal(await descriptions.count(), 0);
+            const files = ['first', 'second', 'third'].map(name => ({
+                name: name + '.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
+            }));
+            await upload.setInputFiles(files.slice(0, 2));
+            await descriptions.nth(1).fill('Second');
+            await upload.setInputFiles(files.slice(2));
+            assert.equal(await page.locator('[data-attachment-list] img').count(), 3);
+            await descriptions.last().fill('Third');
+            const remove = page.locator('[data-attachment-list] button');
+            await remove.nth(1).click();
+            assert.deepEqual(await upload.evaluate(input => {
+                const data = new FormData(input.form);
+                return [data.getAll('images[]').map(file => file.name), data.getAll('alt_texts[]')];
+            }), [['first.png', 'third.png'], ['', 'Third']]);
+            await remove.first().click();
+            await remove.first().click();
+            assert.equal(await descriptions.count(), 0);
+
             const composer = page.locator('[data-poll-composer]');
             const togglePoll = page.locator('[data-composer-toggle="browser-panel-poll"]');
             assert.equal(await composer.isHidden(), true);
@@ -78,7 +112,7 @@ const server = http.createServer((request, response) => {
             assert.equal(await fields.first().inputValue(), 'Preserved');
             assert.equal(await togglePoll.evaluate(node => node.classList.contains('is-filled')), true);
             assert.equal(await fields.count(), 2);
-            await page.locator('[data-composer-body]').fill('When do we meet?');
+            await page.locator('.ProseMirror').fill('When do we meet?');
             await fields.first().fill('Saturday');
             await togglePoll.click();
             await page.locator('.ob-composer__submit').click();
@@ -149,8 +183,14 @@ const server = http.createServer((request, response) => {
         await page.waitForTimeout(1200);
         assert.equal(votes, passiveVotes);
         await page.goto(origin + '/modal');
-        await page.locator('[data-compose-trigger]').click();
         const modal = page.locator('#ob-compose-modal');
+        // A server-side validation error renders a draft as the form's native reset values.
+        await modal.locator('form').evaluate(form => {
+            form.elements.body.defaultValue = 'Rejected draft';
+            form.elements.visibility.dataset.defaultVisibility = 'followers';
+            form.elements.visibility.querySelector('[value="public"]').defaultSelected = true;
+        });
+        await page.locator('[data-compose-trigger]').click();
         await modal.locator('[data-composer-toggle$="panel-poll"]').click();
         await modal.locator('[data-poll-option-add]').click();
         assert.equal(await modal.locator('[data-poll-option-input]').count(), 3);
@@ -159,13 +199,62 @@ const server = http.createServer((request, response) => {
         assert.equal(await modal.locator('[data-poll-composer]').isHidden(), true);
         const editNames = await modal.locator('form').evaluate(form => Array.from(new FormData(form).keys()));
         assert.equal(editNames.some(name => name.startsWith('poll')), false);
-        assert.equal(await modal.locator('textarea').inputValue(), 'Plain text');
+        const body = modal.locator('[data-composer-body]');
+        const editor = modal.locator('.ProseMirror');
+        const locationId = () => body.evaluate(field => new FormData(field.form).get('location_id'));
+        assert.equal(await body.inputValue(), 'Plain text');
+        assert.equal(await locationId(), '1234');
+        await page.evaluate(() => {
+            navigator.geolocation.getCurrentPosition = success => { window.completeLocation = success; };
+        });
+        await modal.locator('[data-location-current]').click();
         await page.keyboard.press('Escape');
         await page.locator('[data-compose-trigger]').click();
         assert.equal(await modal.locator('[data-composer-toggle$="panel-poll"]').isVisible(), true);
         assert.equal(await modal.locator('[data-poll-composer]').isHidden(), true);
         assert.equal(await modal.locator('[data-poll-option-input]').count(), 2);
         assert.equal(await modal.locator('[data-poll-composer-fields]').isDisabled(), false);
+        const requested = await page.evaluate(() => {
+            const original = window.fetch;
+            let sent = false;
+            window.fetch = () => { sent = true; return Promise.resolve({ok: false}); };
+            window.completeLocation({coords: {latitude: 1, longitude: 2}});
+            window.fetch = original;
+            return sent;
+        });
+        assert.equal(requested, false);
+        assert.equal(await locationId(), '');
+        assert.equal(await body.inputValue(), '');
+        assert.equal(await modal.locator('[name="visibility"]').inputValue(), 'followers');
+        await editor.waitFor();
+        await modal.locator('[data-emoji-target]').click();
+        await page.locator('.ob-emoji-picker__emoji').first().click();
+        assert.notEqual(await body.inputValue(), '');
+        await page.keyboard.press('Escape');
+        assert.equal(await modal.isVisible(), true);
+        assert.equal(await page.locator('.ob-emoji-picker').isHidden(), true);
+        await page.keyboard.press('Escape');
+        await page.locator('[data-compose-trigger]').click();
+        await editor.scrollIntoViewIfNeeded();
+        await editor.evaluate(element => {
+            const transfer = new DataTransfer();
+            transfer.setData('text/plain', 'Text only');
+            transfer.setData('text/html', '<a href="https://example.test/">Other content</a>');
+            const box = element.getBoundingClientRect();
+            element.dispatchEvent(new DragEvent('drop', {
+                dataTransfer: transfer, clientX: box.left + 10, clientY: box.top + 10,
+                bubbles: true, cancelable: true,
+            }));
+        });
+        assert.equal(await body.inputValue(), 'Text only');
+        await editor.fill('Uso <esempio> e &copy;');
+        assert.equal(await body.inputValue(), 'Uso \\<esempio> e \\&copy;');
+        await editor.fill('');
+        await page.keyboard.press('Escape');
+        await page.locator('[data-compose-trigger]').click();
+        await editor.click();
+        await page.keyboard.press('ControlOrMeta+z');
+        assert.equal(await body.inputValue(), '');
         for (const width of [1280, 375]) {
             await page.setViewportSize({width, height: 900});
             await page.goto(origin + '/poll');
@@ -205,7 +294,9 @@ const server = http.createServer((request, response) => {
             const tabs = plain.locator('.ob-poll-voters__tabs a');
             assert.equal(await tabs.count(), 2);
             await tabs.nth(1).focus();
+            const destination = await tabs.nth(1).evaluate(link => link.href);
             await plain.keyboard.press('Enter');
+            await plain.waitForURL(destination);
             assert.equal(await plain.locator('.ob-poll-voters__tabs [aria-current="page"] bdi').textContent(), 'Sunday');
             assert.equal(await plain.locator('[data-poll-voters] .ob-suggestion').count(), 25);
             await plain.locator('a[rel="next"]').click();
