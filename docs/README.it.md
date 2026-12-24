@@ -6,6 +6,7 @@ Guide per usare Openbook e amministrare un’istanza, divise per argomento.
 
 | Argomento | File |
 |---|---|
+| Aggiornare un’istanza | [Aggiornamenti](updates.it.md) |
 | Installazione Docker Hub, configurazione, servizi e aggiornamenti | [`docker.it.md`](docker.it.md) |
 | Kubernetes con Helm (rendering verificato, non provato su cluster) | [`kubernetes.it.md`](kubernetes.it.md) |
 | Installazione, requisiti, server web, aggiornamenti | [`install.it.md`](install.it.md) |
@@ -13,7 +14,7 @@ Guide per usare Openbook e amministrare un’istanza, divise per argomento.
 | Uso, profili, sondaggi, Mondo e Stats | [`architecture.it.md`](architecture.it.md) |
 | Federazione, community, eventi | [`federation.it.md`](federation.it.md) |
 | Sicurezza e privacy | [`security.it.md`](security.it.md) |
-| API REST sperimentale, OAuth e perimetro del primo sprint | [`api/README.it.md`](api/README.it.md) |
+| API REST sperimentale, OAuth | [`api/README.it.md`](api/README.it.md) |
 | Roadmap e limitazioni note | [`roadmap.it.md`](roadmap.it.md) |
 
 Lo storico delle versioni resta in [`CHANGELOG.md`](../CHANGELOG.md).

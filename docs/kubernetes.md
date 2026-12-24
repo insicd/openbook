@@ -51,6 +51,7 @@ Create a local `instance-values.yaml` outside the repository:
 ```yaml
 existingSecret: openbook-secrets
 env:
+  OPENBOOK_INSTALLED: "true"
   APP_URL: https://social.example.org
   OPENBOOK_DOMAIN: social.example.org
   DB_HOST: mysql.example.org

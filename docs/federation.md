@@ -463,7 +463,7 @@ and blocked domains in the administration panel when an interaction stays
 pending. For network settings, cron and maintenance, see
 [configuration](configuration.md).
 
-After updating, follow the [update procedure](install.md#updating-an-existing-instance).
+After updating, follow the [update procedure](updates.md).
 General cron already includes polls and events: these features need no extra
 cron entries or permanent workers. To prepare polls manually:
 

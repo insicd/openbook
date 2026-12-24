@@ -63,7 +63,7 @@ been tested on a real Kubernetes cluster.
 
 ## Documentation
 
-- [Install and updates](docs/install.md)
+- [Install](docs/install.md) · [Updates](docs/updates.md)
 - [Configuration, cron and database maintenance](docs/configuration.md)
 - [Usage, profiles and polls](docs/architecture.md)
 - [Instance statistics](docs/architecture.md#stats)

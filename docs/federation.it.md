@@ -488,7 +488,7 @@ Controlla stato delle code, errori e domini bloccati nel pannello amministrativo
 quando un’interazione resta in attesa. Per parametri di rete, cron e manutenzione,
 vedi la [configurazione](configuration.it.md).
 
-Dopo un aggiornamento segui la [procedura di aggiornamento](install.it.md#aggiornamento-di-unistanza-esistente).
+Dopo un aggiornamento segui la [procedura di aggiornamento](updates.it.md).
 Il cron generale comprende già sondaggi ed eventi: non serve aggiungere cron o
 worker permanenti per queste funzioni. Per una preparazione manuale dei sondaggi:
 

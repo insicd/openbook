@@ -1,6 +1,6 @@
 > Documentation: [English](README.md) · [Italiano](README.it.md)
 
-## Docker
+# Install OpenBook on shared hosting or your own server
 
 To install and operate the prebuilt Docker Hub image, see
 [Docker installation](docker.md).
@@ -27,10 +27,8 @@ continuous SSH access, without Docker, and without long-running processes:
   web cron endpoint (useful when the host does not allow real cron);
 - a writable local filesystem for attachments, cache, and logs.
 
-Not required: Redis, RabbitMQ, permanent queues or workers, WebSocket, Node.js
-in production, Docker, Elasticsearch, object storage, or external cloud
-services. These components may be supported later as advanced options, but the
-base mode uses only MySQL, PHP cron, and the local filesystem.
+Routine operation needs only MySQL or MariaDB, cron and local storage.
+Docker and S3 storage are optional.
 
 PHP **8.4.1 or later** must be enabled for both the website and CLI/cron
 commands. Before updating an existing instance, check the version selected in
@@ -62,7 +60,7 @@ The simplest path needs neither Composer nor SSH: it uses the
    [Post locations](configuration.md#post-locations)). This step requires CLI access and is not
    needed for the rest of Openbook.
 
-### Classic installation (git / Composer)
+## Classic installation (git / Composer)
 
 1. Put the code on the server (upload via SFTP/panel, or `git clone`) and
    install production dependencies:
@@ -126,95 +124,49 @@ The simplest path needs neither Composer nor SSH: it uses the
 
    See [Post locations](configuration.md#post-locations) for offline import and privacy details.
 
-## Manual installation / CLI
+## Command-line installation
 
-If you prefer not to use the web installer (for example in automated
-environments), you can run the same steps from the command line:
+For a **new instance only**, prepare the project and generate the key once.
 
-```bash
+```sh
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
 php artisan key:generate
+```
 
-# Configura DB_* e OPENBOOK_* in .env, poi:
+Configure the database, domain and mail in `.env`. Keep registration closed
+with `OPENBOOK_REGISTRATION_OPEN=false` during setup. Check each step before
+continuing. If `public/storage` already exists, check its target before
+running `storage:link`.
+
+```sh
 php artisan migrate --force
-
-# Crea il primo amministratore (chiede i dati interattivamente se omessi):
-php artisan openbook:make-admin --username=admin --email=admin@example.org
-
-# Optional: import the GeoNames catalog to enable post locations:
-php artisan openbook:update-cities
-
-# (Opzionale) promuovi un account esistente a moderatore di istanza:
-# php artisan openbook:make-moderator --promote=nome-utente
-
-# Mark installation as complete:
-php artisan tinker --execute="file_put_contents(storage_path('installed.lock'), 'cli - '.now());"
+php artisan storage:link
+php artisan openbook:make-admin
 ```
 
-The `openbook:make-admin` command can also promote an already existing account:
+After creating the administrator set `OPENBOOK_INSTALLED=true` in `.env`
+to apply settings saved in the panel. Finish installation and
+[schedule cron](configuration.md#cron-and-periodic-tasks).
 
-```bash
-php artisan openbook:make-admin --promote=nome-utente
+```sh
+php artisan tinker --execute='App\Infrastructure\Installation\InstallationLock::lock((string) config("openbook.version"));'
 ```
 
-For moderation powers only (without instance settings):
+## Before opening registration
 
-```bash
-php artisan openbook:make-moderator --promote=nome-utente
-```
+1. Check that `APP_URL` uses HTTPS and its host matches `OPENBOOK_DOMAIN`.
+2. Configure mail in `.env`. With `MAIL_MAILER=log` messages go to the log
+   and new users cannot verify their address to publish. Set `MAIL_MAILER=smtp`,
+   `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+   `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` as directed by your provider.
+   Use `MAIL_SCHEME=smtps` for implicit TLS.
+3. If configuration is cached, rebuild it with `php artisan config:cache`.
+   Request a password reset for the administrator and check that the link arrives.
+4. Check that cron runs, an uploaded image opens and administrative settings
+   still take effect after reloading the page.
 
-## Updating an existing instance
-
-### Via admin panel (recommended on shared hosting)
-
-In **Control panel → Updates** an administrator can consult the manifest
-`https://about.openb.app/releases/latest.json` and, if a newer version is
-available, apply the official archive (SHA-256 verification, maintenance,
-migrations, preservation of `.env` and `storage/`).
-
-Before updating: back up the database.
-
-### Via CLI / SSH
-
-```bash
-# 1. backup del database prima di qualunque migration
-mysqldump -u UTENTE -p NOME_DB > backup_$(date +%Y%m%d_%H%M%S).sql
-
-# 2. aggiorna il codice sorgente (git pull, upload, ecc.)
-
-# 3. se sono cambiate le dipendenze PHP
-composer install --no-dev --optimize-autoloader
-
-# 4. applica le migration pendenti
-php artisan migrate --force
-
-# 5. se usi le cache di config/route/view, ricostruiscile
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-
-The hashtag-statistics migration also populates the last 24 months from
-retained posts and events. On a large instance, allow time for the historical queries and
-pause content ingestion/publication and cron during the upgrade. See
-[hashtag history](configuration.md#persistent-hashtag-history) for reset/resume
-commands and the limits of historical recovery.
-
-## REST/OAuth preparation
-
-The authenticated REST API is available in production as well as development.
-Apply the normal database migrations after installing Composer dependencies.
-Signing keys are generated automatically on first OAuth use and stored encrypted
-in the database with APP_KEY; no manual key command or OAuth key files are needed.
-Preserve and back up both the database and APP_KEY across deployments to keep
-existing accesses working. Unreadable keys are never replaced automatically.
-Keep APP_ENV=production, APP_DEBUG=false, HTTPS APP_URL and Secure session
-cookies in production.
-Refresh configuration and route caches after deployment. The
-[API guide](api/README.md) documents the supported first-sprint operations,
-token lifetime and connected-access management.
+For existing installations follow the [update guide](updates.md).
 
 ## Web server configuration
 
@@ -297,22 +249,12 @@ toward `public/` via `mod_rewrite`, explicitly denying direct access to
 everything that must never be reachable:
 
 ```apache
-# .htaccess nella root del progetto (accanto a .env, artisan, vendor/, ecc.)
 RewriteEngine On
 
-# Nega l'accesso diretto al codice e ai file sensibili del progetto, ma NON
-# tocca in alcun modo le richieste dirette a /public/. "storage" e'
-# volutamente ESCLUSO da questo elenco: il symlink public/storage espone
-# solo storage/app/public/ (avatar, copertine, allegati dei post), mai le
-# sottocartelle davvero sensibili (storage/framework, storage/logs,
-# storage/app/private), quindi bloccarlo qui romperebbe la visualizzazione
-# di ogni immagine caricata dagli utenti senza aggiungere protezione reale.
 RewriteCond %{REQUEST_URI} !^/public/
 RewriteCond %{REQUEST_URI} ^/(\.env.*|\.git|composer\.(json|lock)|artisan|app|bootstrap|config|database|resources|routes|tests|vendor)($|/)
 RewriteRule ^ - [F,L]
 
-# Instrada tutte le altre richieste (incluse quelle verso /storage/...,
-# servite tramite il symlink public/storage) verso la cartella public/
 RewriteCond %{REQUEST_URI} !^/public/
 RewriteRule ^(.*)$ public/$1 [L]
 ```

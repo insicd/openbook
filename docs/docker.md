@@ -49,6 +49,7 @@ Edit `docker/openbook.env` before starting any services:
 | --- | --- |
 | `APP_URL` | Canonical public HTTPS URL, e.g. `https://social.example.org` |
 | `OPENBOOK_DOMAIN` | Stable federation domain matching the URL host |
+| `OPENBOOK_INSTALLED` | Set to `true` in `docker/openbook.env` to apply settings saved in the panel. Still complete first startup. |
 | `APP_KEY` | Application encryption key; generate once and preserve |
 | `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Existing database connection |
 | `DB_PORT` | Optional; default `3306` |

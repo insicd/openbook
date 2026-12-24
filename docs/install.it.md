@@ -1,6 +1,6 @@
 > Documentazione: [Italiano](README.it.md) · [English](README.md)
 
-## Docker
+# Installare OpenBook su hosting o server proprio
 
 Per installare e gestire l’immagine già pronta da Docker Hub, vedi
 [Installazione Docker](docker.it.md).
@@ -27,10 +27,8 @@ accesso SSH continuo, senza Docker e senza processi permanenti:
   di cron protetto da token (utile quando l'hosting non consente cron reali);
 - filesystem locale scrivibile per allegati, cache e log.
 
-Non sono richiesti: Redis, RabbitMQ, code o worker permanenti, WebSocket, Node.js in
-produzione, Docker, Elasticsearch, object storage o servizi cloud esterni. Questi
-componenti potranno essere supportati in futuro come opzioni avanzate, ma la modalita'
-base usa esclusivamente MySQL, cron PHP e filesystem locale.
+Per la gestione ordinaria bastano MySQL o MariaDB, cron e storage locale.
+Docker e lo storage S3 sono opzionali.
 
 PHP **8.4.1 o superiore** deve essere attivo sia per il sito web sia per i comandi
 CLI e il cron. Prima di aggiornare un’istanza esistente, verificare la versione
@@ -61,7 +59,7 @@ Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
    posizioni nei post (vedi [Posizioni nei post](configuration.it.md#posizione-dei-post)). Questo
    passaggio richiede accesso CLI e non serve alle altre funzioni di Openbook.
 
-### Installazione classica (git / Composer)
+## Installazione classica (git / Composer)
 
 1. Scarica il codice sul server (upload via SFTP/pannello, oppure `git clone`) e
    installa le dipendenze di produzione:
@@ -127,94 +125,49 @@ Il percorso piu' semplice non richiede Composer ne' SSH: usa il bootstrap
    Vedi [Posizioni nei post](configuration.it.md#posizione-dei-post) per l'importazione offline e
    i dettagli sulla privacy.
 
-## Installazione manuale / CLI
+## Installazione da riga di comando
 
-Se preferisci non usare l'installer web (ad esempio in ambienti automatizzati), puoi
-eseguire gli stessi passi da riga di comando:
+Solo per una **nuova istanza**, prepara il progetto e genera la chiave una volta.
 
-```bash
+```sh
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
 php artisan key:generate
+```
 
-# Configura DB_* e OPENBOOK_* in .env, poi:
+Configura database, dominio e posta in `.env`. Tieni chiuse le registrazioni
+con `OPENBOOK_REGISTRATION_OPEN=false` durante le verifiche. Completa ogni
+passaggio prima di procedere. Se `public/storage` esiste già, verifica dove
+punta prima di eseguire `storage:link`.
+
+```sh
 php artisan migrate --force
-
-# Crea il primo amministratore (chiede i dati interattivamente se omessi):
-php artisan openbook:make-admin --username=admin --email=admin@example.org
-
-# Facoltativo: importa il catalogo GeoNames per abilitare le posizioni nei post:
-php artisan openbook:update-cities
-
-# (Opzionale) promuovi un account esistente a moderatore di istanza:
-# php artisan openbook:make-moderator --promote=nome-utente
-
-# Segnala all'applicazione che l'installazione e' completata:
-php artisan tinker --execute="file_put_contents(storage_path('installed.lock'), 'cli - '.now());"
+php artisan storage:link
+php artisan openbook:make-admin
 ```
 
-Il comando `openbook:make-admin` puo' anche promuovere un account gia' esistente:
+Dopo aver creato l’amministratore, imposta `OPENBOOK_INSTALLED=true` in
+`.env` per applicare le preferenze del pannello. Completa l’installazione
+e [programma il cron](configuration.it.md#cron-e-attivita-periodiche).
 
-```bash
-php artisan openbook:make-admin --promote=nome-utente
+```sh
+php artisan tinker --execute='App\Infrastructure\Installation\InstallationLock::lock((string) config("openbook.version"));'
 ```
 
-Per i soli poteri di moderazione (senza impostazioni istanza):
+## Prima di aprire le registrazioni
 
-```bash
-php artisan openbook:make-moderator --promote=nome-utente
-```
+1. Controlla che `APP_URL` usi HTTPS e che `OPENBOOK_DOMAIN` coincida con il suo host.
+2. Configura la posta in `.env`. Con `MAIL_MAILER=log` le email finiscono
+   nei log e i nuovi utenti non possono confermare l’indirizzo per pubblicare.
+   Imposta `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
+   `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` e `MAIL_FROM_NAME` secondo il fornitore.
+   Per TLS implicito usa `MAIL_SCHEME=smtps`.
+3. Se usi la cache di configurazione, rigenerala con `php artisan config:cache`.
+   Prova il recupero password dell’amministratore e verifica l’arrivo del link.
+4. Verifica che il cron sia attivo, che un’immagine caricata si apra e che
+   le impostazioni del pannello restino efficaci dopo il ricaricamento.
 
-## Aggiornamento di un'istanza esistente
-
-### Via pannello admin (consigliato su shared hosting)
-
-In **Pannello → Aggiornamenti** un amministratore puo' consultare il manifesto
-`https://about.openb.app/releases/latest.json` e, se e' disponibile una versione
-piu' recente, applicare l'archivio ufficiale (verifica SHA-256, manutenzione,
-migrazioni, conservazione di `.env` e `storage/`).
-
-Prima di aggiornare: backup del database.
-
-### Via CLI / SSH
-
-```bash
-# 1. backup del database prima di qualunque migration
-mysqldump -u UTENTE -p NOME_DB > backup_$(date +%Y%m%d_%H%M%S).sql
-
-# 2. aggiorna il codice sorgente (git pull, upload, ecc.)
-
-# 3. se sono cambiate le dipendenze PHP
-composer install --no-dev --optimize-autoloader
-
-# 4. applica le migration pendenti
-php artisan migrate --force
-
-# 5. se usi le cache di config/route/view, ricostruiscile
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-
-La migrazione delle statistiche hashtag popola anche gli ultimi 24 mesi dai
-post ed eventi conservati. Su istanze grandi, prevedere il tempo delle query storiche e
-sospendere ricezione/pubblicazione e cron durante l'aggiornamento. Vedere lo
-[storico hashtag](configuration.it.md#storico-persistente-degli-hashtag) per i
-comandi di reset/ripresa e i limiti del recupero storico.
-
-## Preparazione REST/OAuth
-
-L’API REST autenticata è disponibile anche in produzione. Applicare le normali
-migrazioni dopo l’installazione delle dipendenze Composer. Le chiavi di firma
-vengono generate automaticamente al primo utilizzo OAuth e salvate nel database
-cifrate con APP_KEY; non servono comandi manuali né file OAuth. Conservare e
-includere nei backup sia il database sia APP_KEY per mantenere gli accessi nei
-deploy successivi. Chiavi non leggibili non vengono sostituite automaticamente.
-In produzione usare APP_ENV=production, APP_DEBUG=false, APP_URL HTTPS e cookie
-di sessione Secure. Aggiornare cache di
-configurazione e route dopo il deploy. La [guida API](api/README.it.md) descrive
-le funzionalità del primo sprint, la durata dei token e gli accessi collegati.
+Per le installazioni esistenti segui la [guida agli aggiornamenti](updates.it.md).
 
 ## Configurazione del server web
 
