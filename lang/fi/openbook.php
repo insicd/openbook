@@ -334,10 +334,10 @@ return [
         ],
     ],
     'visibility' => [
-        'public' => 'Julkinen',
-        'unlisted' => 'Listaamaton',
+        'public' => 'Kaikille',
+        'unlisted' => 'Kaikille (ei Maailmassa)',
         'followers' => 'Vain seuraajille',
-        'direct' => 'Yksityinen (vain mainituille)',
+        'direct' => 'Vain mainituille',
     ],
     'language_names' => [
         'cmn' => 'Mandariinikiina',

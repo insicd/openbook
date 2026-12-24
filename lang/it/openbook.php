@@ -307,12 +307,6 @@ return [
         'alt_label' => 'Testo alternativo',
         'alt_help' => 'Descrivi l’allegato per chi non può vederlo',
         'visibility_label' => 'Visibilità',
-        'post_visibility' => [
-            'public' => 'Tutti',
-            'unlisted' => 'Tutti (fuori da Mondo)',
-            'followers' => 'Solo follower',
-            'direct' => 'Solo menzionati',
-        ],
         'community_label' => 'Community',
         'community_none' => 'Nessuna (solo il tuo profilo)',
         'community_help' => 'Se scegli una community di cui sei membro, il post compare sul suo wall e viene ritrasmesso agli iscritti.',
@@ -354,10 +348,10 @@ return [
     ],
 
     'visibility' => [
-        'public' => 'Pubblica',
-        'unlisted' => 'Non elencata',
+        'public' => 'Tutti',
+        'unlisted' => 'Tutti (fuori da Mondo)',
         'followers' => 'Solo follower',
-        'direct' => 'Diretta (solo persone menzionate)',
+        'direct' => 'Solo menzionati',
     ],
 
     'language_names' => [

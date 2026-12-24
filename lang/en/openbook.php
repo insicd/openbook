@@ -348,10 +348,10 @@ return [
     ],
 
     'visibility' => [
-        'public' => 'Public',
-        'unlisted' => 'Unlisted',
+        'public' => 'Everyone',
+        'unlisted' => 'Everyone (not in World)',
         'followers' => 'Followers only',
-        'direct' => 'Direct (mentioned people only)',
+        'direct' => 'Mentioned people only',
     ],
 
     'language_names' => [

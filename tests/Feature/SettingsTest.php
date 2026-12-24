@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Application\Services\FollowManager;
 use App\Domain\SocialGraph\Follow;
 use App\Jobs\Federation\DeliverActivityJob;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -307,6 +308,30 @@ class SettingsTest extends TestCase
         ], false)->assertDontSee('panel-visibility', false)
             ->assertDontSee('ob-composer__tip', false);
         $this->assertSame(1, substr_count($response->getContent(), 'vendor/composer/editor.min.js'));
+    }
+
+    public function test_post_visibility_labels_match_in_settings_and_composer_in_each_language(): void
+    {
+        $user = $this->createFullAccount('alice');
+        $labels = [
+            'it' => ['Tutti', 'Tutti (fuori da Mondo)', 'Solo follower', 'Solo menzionati'],
+            'en' => ['Everyone', 'Everyone (not in World)', 'Followers only', 'Mentioned people only'],
+            'fi' => ['Kaikille', 'Kaikille (ei Maailmassa)', 'Vain seuraajille', 'Vain mainituille'],
+        ];
+
+        foreach ($labels as $locale => $expected) {
+            $user->settings->update(['locale' => $locale]);
+            $response = $this->actingAs($user->fresh())->get(route('settings.edit', ['tab' => 'account']))->assertOk();
+            $page = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+
+            foreach (['settings-visibility', 'modal_composer-visibility'] as $id) {
+                $actual = [];
+                foreach ($page->getElementById($id)->querySelectorAll('option') as $option) {
+                    $actual[$option->getAttribute('value')] = trim($option->textContent);
+                }
+                $this->assertSame(array_combine(['public', 'unlisted', 'followers', 'direct'], $expected), $actual, "$locale $id");
+            }
+        }
     }
 
     public function test_enabling_the_protected_account_option_makes_new_follow_requests_pending(): void

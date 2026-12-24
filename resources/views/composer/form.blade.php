@@ -166,7 +166,7 @@
                     </div>
                     <x-emoji-trigger :target="$bodyId" />
                     @if ($isPost && $editingPoll === null)
-                        @php($visibilityLabels = __('openbook.composer')['post_visibility'] ?? __('openbook.visibility'))
+                        @php($visibilityLabels = __('openbook.visibility'))
                         @php($visibilityIcons = ['public' => 'globe', 'unlisted' => 'link', 'followers' => 'people', 'direct' => 'message'])
                         <label class="ob-composer__visibility">
                             <span class="sr-only">{{ __('openbook.composer.visibility_label') }}</span>
