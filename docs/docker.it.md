@@ -181,7 +181,7 @@ per pianificazioni aggiuntive come la retention dei post remoti.
 
 L’immagine include GD con lettura e scrittura AVIF. Per attivare libvips
 in **Admin → Immagini** serve un’immagine personalizzata con gli
-[strumenti richiesti](configuration.it.md#elaborazione-delle-immagini).
+[strumenti richiesti](media.it.md#elaborazione-delle-immagini).
 
 Per i video abilitali prima nella UI amministrativa. FFmpeg e ffprobe sono già
 installati e i percorsi possono restare predefiniti. Poi:

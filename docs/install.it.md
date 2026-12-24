@@ -14,7 +14,7 @@ accesso SSH continuo, senza Docker e senza processi permanenti:
   `pdo_mysql`, `mbstring`, `fileinfo`, `simplexml`;
 - estensione `gd` **consigliata** per miniature e rimozione dei metadati dalle
   immagini compatibili. Per allegati e copertine degli eventi è disponibile
-  anche [libvips opzionale](configuration.it.md#elaborazione-delle-immagini).
+  anche [libvips opzionale](media.it.md#elaborazione-delle-immagini).
   Senza entrambi, le immagini accettate restano invariate.
 - Estensione PHP `exif` facoltativa per leggere i dati di scatto dei JPEG.
   Per PNG, WebP e AVIF occorre anche configurare libvips con `vipsheader`.

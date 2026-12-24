@@ -443,7 +443,7 @@ assigned to their role; staff roles grant no access to another author’s
 individual poll answers. **This instance → Public visibility** controls anonymous
 web browsing and the optional guest homepage feed (off by default). The feed
 shows only the posts allowed by the selected visibility mode; see the
-[configuration guide](configuration.md#public-visibility-and-guest-homepage-feed).
+[configuration guide](administration.md#public-visibility-and-guest-homepage-feed).
 
 For installation and updates, follow the [installation guide](install.md).
 For cron, maintenance, retention and videos, see

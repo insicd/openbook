@@ -459,7 +459,7 @@ accesso al dettaglio delle risposte ai sondaggi di altri autori. **Questa istanz
 → Visibilità pubblica** controlla la consultazione web anonima e il feed
 opzionale nella home degli ospiti (disattivo di default). Il feed mostra solo
 i post ammessi dalla modalità scelta; vedi la
-[guida di configurazione](configuration.it.md#visibilità-pubblica-e-feed-nella-home).
+[guida di configurazione](administration.it.md#visibilità-pubblica-e-feed-nella-home).
 
 Per installazione e aggiornamenti segui la [guida dedicata](install.it.md).
 Per cron, manutenzione, retention e video consulta la

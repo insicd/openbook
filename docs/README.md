@@ -10,6 +10,8 @@ Guides for using Openbook and administering an instance, grouped by topic.
 | Docker Hub installation, configuration, services and updates | [`docker.md`](docker.md) |
 | Kubernetes with Helm (local rendering validated; no cluster test) | [`kubernetes.md`](kubernetes.md) |
 | Install, requirements, web server, updates | [`install.md`](install.md) |
+| Manage users and content | [Panel](administration.md) |
+| Images, video and storage | [Media](media.md) |
 | Configuration, post locations, cron, database maintenance and Stats cache | [`configuration.md`](configuration.md) |
 | Usage, profiles, polls, World and Stats | [`architecture.md`](architecture.md) |
 | Federation, communities, events | [`federation.md`](federation.md) |

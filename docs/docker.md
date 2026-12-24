@@ -181,7 +181,7 @@ schedules such as remote-post retention.
 
 The image includes GD with AVIF decoding and encoding. To enable libvips
 under **Admin → Images**, use a custom image with the
-[required tools](configuration.md#image-processing).
+[required tools](media.md#image-processing).
 
 For video, enable it in the administration UI first. FFmpeg and ffprobe are
 already installed; their paths can stay at the defaults. Then:

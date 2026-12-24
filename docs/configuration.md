@@ -1,139 +1,23 @@
-> Documentation: [English](README.md) · [Italiano](README.it.md)
+> [OpenBook](README.md) · [Italiano](configuration.it.md)
 
-## Administration panel
+# Configure the server
 
-The sidebar groups instance functions, technical tools and relays, separated
-by subtle dividers. Screens share the Database page’s tab style.
+Use the [panel](administration.md) for registrations, limits and optional
+features. Saved settings override corresponding initial values in `.env`.
+Saving from the panel leaves the file unchanged.
 
-| Page | Sections |
-| --- | --- |
-| This instance | General; Registration and policies; Content; Public visibility |
-| Images | Enable libvips and configure its path |
-| Video | Enablement, FFmpeg/ffprobe tools and video limits |
-| Moderation | Content; Blocked domains |
-| Queues and processes | Pending; Failed; Federation inbox |
-| Reports | Open; Reviewed; Dismissed; Actioned; All |
+For database, mail and server options start with `.env.example`. If using
+configuration caching, rebuild it with `php artisan config:cache`. Restart
+persistent processes. Recreate services in Docker or apply updated Helm
+values. Check the result with a fresh request.
 
-Each form saves only its own settings. The Content tab of This instance covers
-post, comment and attachment limits and the trending window; Registration and
-policies covers registration availability, rules and privacy. Icons and the
-background remain under General, while custom CSS stays under Appearance.
-The legacy `/admin/domini` address redirects to the Blocked domains tab.
-
-Settings and domain management remain administrator-only. Moderators retain
-their existing user and report management permissions. Report tabs preserve
-filtering and pagination; queue tabs keep counters visible and return to Failed
-after Retry or Delete.
-
-## Object storage — media and images
-
-**Admin → Object storage** (`/admin/object-storage`) configures an S3-compatible
-destination for new media: image, audio and prepared video attachments with
-their thumbnails/posters, person and community avatars/covers, favicons, PWA
-icons and the instance background. Existing files stay in their current
-location; enabling storage does not transfer the archive.
-
-### Configuration and verification
-
-Choose Cloudflare R2, Amazon S3, DigitalOcean Spaces, OVHcloud Object Storage S3
-or Other S3-compatible storage, then supply bucket and credentials. R2 needs
-the Account ID; AWS and Spaces need the region; OVHcloud and Other need the
-region and HTTPS endpoint supplied by the service. Other supports path-style
-addressing. Presets simplify configuration and must be checked with your bucket.
-
-Save before using **Verify connection**: it writes a small temporary object,
-reads and compares its contents, then deletes it. If cleanup fails, inspect
-`openbook-connection-test/` in the bucket. The check uses saved configuration,
-has a 15-second timeout per operation and does not check the public URL.
-
-Parameters use separate `system_settings` entries; only the secret access key
-is encrypted with `APP_KEY`. Leaving the password empty preserves the saved
-secret. No AWS environment variables are needed; changes work with config
-cache. Preserve database backups and `APP_KEY` together. The bundled adapter
-requires PHP `simplexml` even when object storage is disabled.
-
-### New uploads and delivery
-
-**Enable for new uploads** selects the bucket for new files. Turning it off
-sends new uploads to the local disk; objects already recorded on S3 keep using
-the bucket. Preserve configuration and credentials while objects remain there.
-If an S3 write fails, the upload reports an error without falling back to the
-local disk.
-
-**Serve directly from object storage** selects delivery for S3 objects,
-including existing ones. Supply the public base URL of the bucket/CDN,
-including any bucket path required by the provider. Browsers, REST and
-ActivityPub use that URL directly, without transferring bytes through the
-instance. Do not use the authenticated API endpoint as the public URL.
-
-Configure public access with the provider: OpenBook does not change bucket
-policies or set object ACLs. Turning direct delivery off does not revoke
-previously distributed URLs, public access or cached copies. The setting does
-not change local file URLs.
-
-With direct delivery disabled, OpenBook reads from the bucket and streams
-attachments through `/media-files/...` and other assets through `/asset-files/...`.
-The bucket may remain private. Asset URLs change when images are replaced;
-manifests and ActivityPub documents use current URLs. External federated images
-remain external.
-
-Proxied audio/video support `HEAD` and a single byte range (`Range`) for player
-seeking without first downloading the entire file. Multiple or malformed
-ranges are ignored; unsatisfiable ranges return 416. When `If-Range` is present
-without a matching validator, the full file is returned. Missing objects return
-404; S3 access/configuration failures return 503 without provider details.
-
-### Processing and file management
-
-Images are validated and processed locally, preserving metadata removal,
-resizing and thumbnails from existing flows. Videos use local preparation and
-staging, with the normal ffmpeg/ffprobe tools, feature enablement and limits.
-Prepared files are transferred using streams, without a permanent `public`
-copy for objects recorded on the bucket. S3 operations have a 300-second timeout.
-
-Failed saves preserve previous assets and attempt to remove partial new uploads.
-Replacements and deletions follow the individual file's recorded disk; old
-assets are deleted after new references are successfully saved. Cleanup errors
-are logged without credentials or SDK messages and may require manual cleanup.
-Existing soft-delete media retention semantics do not change.
-
-After a failed publication, staged originals remain available for retry and
-temporary derivatives are removed. Staging remains local: an unpublished job
-still depends on the server disk. The video process reloads its S3 connection
-for every publication; changing settings does not require restarting it. After
-a code update, restart an already running video process once to load the new version.
-
-### Upgrading and operational limits
-
-Run migrations (`php artisan migrate`) and regenerate caches through the normal
-deployment procedure, including routes. Migrations update file references
-without moving or deleting files. Recognizable legacy local community URLs
-become public-disk references; external URLs or URLs from another instance
-remain usable as historical references.
-
-Only one S3 destination is configured. Before changing provider, bucket or
-endpoint, transfer objects externally while preserving their keys and verify
-the new destination. OpenBook does not manage historical buckets.
-
-**Known gap:** there is no local archive transfer command, resolution of old
-`/storage/...` URLs to relocated objects, or complete recovery procedure tested
-with an empty public disk. These activities are not currently planned for
-implementation. Preserve existing local files: copying them to the bucket
-does not update references or previously distributed URLs. Object storage alone
-is not a complete instance backup; the database, `APP_KEY` and independent
-bucket protection remain necessary.
-
-## Configuration
-
-All Openbook-specific settings are centralized in
-`config/openbook.php` and configurable via environment variables (see
-`.env.example` for the full list with comments). The main ones:
+## Key variables
 
 | Variable | Description |
 |---|---|
 | `OPENBOOK_OAUTH_TOKEN_DURATION` | Lifetime in days for newly issued OAuth access and refresh tokens. Positive integer; omitted, empty or invalid values use 365 days. Existing tokens keep their expiry. Run `php artisan config:cache` after changing it.  For the experimental REST/OAuth support, including production; see the [API guide](api/README.md). |
 | `OPENBOOK_DOMAIN` | Public domain of the instance, used in `user@domain` addresses. Must match the host of `APP_URL`. If you change domain, update both and then run `php artisan openbook:repair-federation-urls` (otherwise Lemmy rejects Follows when id and inbox are on different hosts). The command also updates the technical `/relay` Actor while keeping its dedicated paths; use `--dry-run` to review changes first. |
-| `OPENBOOK_INSTALLED` | Set automatically by the installer; do not change by hand. |
+| `OPENBOOK_INSTALLED` | The wizard sets `true`. For manual setups follow the installation guide. |
 | `OPENBOOK_WEB_CRON_ENABLED` / `OPENBOOK_WEB_CRON_TOKEN` | Enable running periodic jobs via HTTP request, for hosts without a real cron. |
 | `OPENBOOK_REGISTRATION_OPEN` / `OPENBOOK_REGISTRATION_REQUIRES_APPROVAL` | Control whether registrations are open. |
 | `OPENBOOK_MEDIA_MAX_SIZE_KB` / `OPENBOOK_MEDIA_MAX_ATTACHMENTS` | Maximum file size (KB) and local attachment count per post or comment (default 4). The admin panel can override these settings. Remote imports have a separate limit of 20 attachments. |
@@ -154,51 +38,13 @@ All Openbook-specific settings are centralized in
 | `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Size and JSON depth limits applied to incoming activities, even before cryptographic verification. |
 | `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Maximum number of attempts to deliver a single outgoing activity before it ends up in `failed_jobs`. Backoff intervals between attempts (1, 5, 15, 60, 360, 1440 minutes) are fixed. |
 
-### Image processing
+## Personal time zones
 
-GD is the default. In **Admin → Images**, you can enable libvips for post
-and comment attachments and event covers. Install `vips` and `vipsheader`
-on the video worker as well for mixed posts. Enter `vips` if available on
-PHP’s PATH or an absolute path such as `/usr/local/bin/vips`. PHP must be
-able to start external processes.
+The panel shows times in the zone selected in **Account and privacy**.
+Check the instance zone (`APP_TIMEZONE`) when comparing them with logs and
+cron. A personal time zone does not require a change to the server.
 
-Before enabling it, OpenBook checks for libvips 8.19.0 or later, JPEG,
-Ultra HDR, PNG, WebP and HEIF codecs and 10-bit AVIF encoding and decoding.
-For new supported HDR photos without transparency, allow space for two
-full-size files (Ultra HDR JPEG and HDR AVIF) plus a preview when needed.
-Disabling libvips leaves previously published files unchanged.
-Ultra HDR JPEGs requiring EXIF rotation need temporary space in PHP’s
-temporary directory (about 12 bytes per pixel). OpenBook regenerates the
-gain map after rotation and removes the temporary file when done.
-If only the full-size AVIF encoding fails, Web and REST clients receive
-the Ultra HDR JPEG. If the main file or preview conversion fails, OpenBook
-logs a warning and retries with GD, which may lose HDR.
-If no decoder is available, the upload fails. With libvips disabled and
-GD absent, supported uploads are stored without re-encoding, metadata
-removal or thumbnails.
-
-### Personal settings
-
-Settings has five tabs: **Profile** for images, biography and public fields;
-**Account and privacy** for language, time zone, visibility and follower approval;
-**Notifications** for browser push notifications; **Account migration** for arrivals
-and departures; **Import and export** for following CSV files.
-Each section has its actions below the content card. Saving or correcting a
-validation error keeps you in the relevant tab.
-
-### Personal time zones
-
-Users choose their time zone in **Settings → Account and privacy**, or leave Automatic
-to follow their device. Updating requires the usual migrations and switches
-existing accounts to Automatic. There is no need to change `APP_TIMEZONE` to
-enable these choices: stored data, logs and cron keep the instance's reference
-time zone. The same zone is used when automatic detection is unavailable.
-
-The administration panel shows times in the operator's personal time zone;
-pages with absolute times identify the zone used to help compare them with
-server logs.
-
-### Post locations
+## Post locations
 
 Post locations are an optional feature and use a local
 [GeoNames](https://www.geonames.org/) catalog. The location controls remain
@@ -231,34 +77,6 @@ city and are never stored, logged, displayed, or federated. Only the selected
 GeoNames city and its city-centre coordinates are saved and published.
 Geographical data is provided by GeoNames under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-### Public visibility and guest homepage feed
-
-In **This instance → Public visibility**, choose how visitors can browse without
-signing in:
-
-- **Everything visible** preserves existing access to local and federated public
-  content. An additional option allows browsing tags and trends.
-- **Local content only** allows local profiles and communities, with posts and
-  events authored locally. Remote posts boosted by local users or published into
-  a local community remain hidden, as do embedded remote quotes.
-- **Everything closed** requires sign-in for content pages. The instance homepage,
-  sign-in, registration when enabled, rules and privacy remain accessible.
-
-Comments follow their parent post or event: a local reply does not make a remote
-thread public, while an allowed local thread keeps its remote replies. Existing
-content permissions, discovery preferences and indexing consent continue to
-apply; these controls never make an already restricted page public. They govern
-web browsing, without changing ActivityPub, authenticated REST access or media URLs.
-
-Without saved settings, existing public access and tag browsing are preserved.
-The existing **Show the feed on the public homepage** preference is now in this
-same tab and remains off by default. When enabled, instance information appears
-on the left (with independent scrolling on desktop), and the centre shows public
-posts already available on the instance, using infinite scrolling. The selected
-visibility mode limits this feed to all available public posts or only locally
-authored posts; Everything closed hides it. It is not a complete Fediverse timeline.
-On small screens, the information column opens with a right-pointing arrow.
 
 ## Cron and periodic tasks
 
@@ -600,56 +418,3 @@ in the same script:
 ```cron
 30 3 * * * cd /path/to/openbook && /usr/bin/php artisan openbook:database-sanity >> storage/logs/database-sanity.log 2>&1
 ```
-
-### Video worker (only when video support is enabled)
-
-Local video uploads are **disabled by default**. An administrator must enable
-them from the instance settings after configuring working `ffmpeg` and
-`ffprobe` executables. Instances that keep the feature disabled need neither
-tool and continue to accept images and audio as before.
-
-Video transcoding is deliberately excluded from `openbook:cron` and from the
-web cron endpoint. The recommended setup is a permanent CLI process:
-
-```bash
-php /path/to/openbook/artisan openbook:process-videos
-```
-
-The worker polls every five seconds, handles SIGTERM/SIGINT gracefully and
-checks FFmpeg/ffprobe before claiming work. `--once` processes at most one
-queued post and is useful for diagnostics. Multiple workers can coexist:
-each job is assigned exclusively to prevent duplicate publication.
-
-As a simpler, higher-latency alternative, a system cron may run one queued
-post per invocation:
-
-```cron
-* * * * * php /path/to/openbook/artisan openbook:process-videos --once >/dev/null 2>&1
-```
-
-This command is CLI-only and must not be exposed through a web endpoint. Since
-each invocation handles at most one post, the permanent worker is preferable
-for instances where video uploads may accumulate.
-
-Example systemd `ExecStart`:
-
-```ini
-ExecStart=/usr/bin/php /path/to/openbook/artisan openbook:process-videos
-Restart=always
-RestartSec=5
-TimeoutStopSec=960
-```
-
-Equivalent Supervisor program command:
-
-```ini
-command=/usr/bin/php /path/to/openbook/artisan openbook:process-videos
-autostart=true
-autorestart=true
-stopwaitsecs=960
-numprocs=1
-```
-
-Use an absolute project path and the same operating-system user that owns the
-Openbook storage directories. Increase `numprocs` only when the host has enough
-CPU, memory and I/O capacity for concurrent FFmpeg processes.

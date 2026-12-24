@@ -1,145 +1,23 @@
-> Documentazione: [Italiano](README.it.md) · [English](README.md)
+> [OpenBook](README.it.md) · [English](configuration.md)
 
-## Pannello di amministrazione
+# Configurare il server
 
-Il menu laterale raggruppa le funzioni dell’istanza, gli strumenti tecnici e i
-relay, separati da divisori discreti. Le schermate condividono lo stile dei tab
-di Database.
+Per cambiare registrazioni, limiti e funzioni facoltative usa il [pannello](administration.it.md).
+I valori salvati nel pannello prevalgono sui corrispondenti valori iniziali
+di `.env`. Il pannello non riscrive il file.
 
-| Pagina | Sezioni |
-| --- | --- |
-| Questa istanza | Generali; Registrazioni e policy; Contenuti; Visibilità pubblica |
-| Immagini | Attivazione e percorso di libvips |
-| Video | Abilitazione, strumenti FFmpeg/ffprobe e limiti video |
-| Moderazione | Contenuti; Domini bloccati |
-| Code e processi | In attesa; Falliti; Inbox federazione |
-| Segnalazioni | Aperte; Revisionate; Archiviate; Con azione; Tutte |
+Per database, posta e parametri del server parti da `.env.example`. Se usi
+la cache di configurazione, rigenerala con `php artisan config:cache`.
+Riavvia i processi permanenti. Con Docker ricrea i servizi, con Helm applica
+i valori aggiornati. Verifica l’effetto con una nuova richiesta.
 
-Ogni form salva solo le proprie impostazioni. In Questa istanza, il tab
-Contenuti comprende limiti di post, commenti, allegati e periodo delle tendenze;
-Registrazioni e policy comprende apertura delle iscrizioni, regole e privacy.
-Le icone e lo sfondo restano in Generali, mentre il CSS personalizzato rimane
-in Aspetto. Il vecchio indirizzo `/admin/domini` porta al tab Domini bloccati.
-
-Le impostazioni e i domini sono riservati agli amministratori. I moderatori
-continuano a gestire utenti e segnalazioni con i permessi già previsti. I tab
-delle segnalazioni conservano filtro e paginazione; quelli delle code mantengono
-i contatori visibili e riportano a Falliti dopo Riprova o Elimina.
-
-## Object storage — media e immagini
-
-**Admin → Object storage** (`/admin/object-storage`) configura una destinazione
-compatibile S3 per i nuovi media: allegati immagine, audio, video preparati e
-relative miniature/anteprime, avatar e copertine di persone e comunità,
-favicon, icone PWA e sfondo dell'istanza. I file esistenti restano nella loro
-posizione; attivare il servizio non trasferisce l'archivio.
-
-### Configurazione e verifica
-
-Scegli Cloudflare R2, Amazon S3, DigitalOcean Spaces, OVHcloud Object Storage S3
-o «Altro compatibile S3», quindi inserisci bucket e credenziali. R2 richiede
-l'Account ID; AWS e Spaces la regione; OVHcloud e Altro regione ed endpoint
-HTTPS fornito dal servizio. Per Altro è disponibile path-style. I preset
-semplificano la compilazione e vanno verificati con il proprio bucket.
-
-Salva prima di usare **Verifica connessione**: scrive, rilegge e confronta un
-piccolo oggetto temporaneo, poi lo cancella. Se la pulizia fallisce, controlla
-`openbook-connection-test/` nel bucket. Il test usa la configurazione salvata,
-ha un timeout di 15 secondi per operazione e non verifica l'URL pubblico.
-
-I parametri hanno voci separate in `system_settings`; solo la secret access
-key è cifrata con `APP_KEY`. Un campo password vuoto conserva il segreto salvato.
-Non servono variabili AWS nel `.env`; le modifiche valgono con config cache.
-Conserva insieme backup database e `APP_KEY`. L'adattatore incluso richiede
-PHP `simplexml` anche quando lo storage è disabilitato.
-
-### Nuovi upload e distribuzione
-
-**Attiva per i nuovi upload** sceglie il bucket per i nuovi file. Spegnerlo
-riporta i nuovi upload sul disco locale; quelli già registrati su S3 continuano
-a usare il bucket. Conserva quindi configurazione e credenziali finché esistono
-oggetti. Se una scrittura S3 fallisce, l'upload segnala un errore e non ripiega
-sul disco locale.
-
-**Pubblica direttamente da object storage** sceglie come distribuire gli oggetti
-S3, compresi quelli precedenti. Inserisci l'URL pubblico di base del bucket/CDN,
-incluso l'eventuale percorso bucket richiesto dal provider. Browser, REST e
-ActivityPub usano direttamente tale URL, senza trasferire i byte dall'istanza.
-Non usare l'endpoint API autenticato come URL pubblico.
-
-L'accesso pubblico si configura presso il provider: OpenBook non cambia le
-policy del bucket e non imposta ACL sugli oggetti. Spegnere la distribuzione
-diretta non revoca URL già diffusi, accesso pubblico o copie nelle cache.
-La scelta non modifica gli URL dei file locali.
-
-Con distribuzione diretta disabilitata, OpenBook legge dal bucket e serve in
-streaming gli allegati tramite `/media-files/...` e gli altri asset tramite
-`/asset-files/...`. Il bucket può restare privato. Gli URL degli asset cambiano
-quando l'immagine viene sostituita; manifest e documenti ActivityPub usano gli
-URL correnti. Le immagini federate esterne restano esterne.
-
-Audio/video intermediati supportano `HEAD` e un singolo intervallo byte
-(`Range`) per avanzare nel player senza scaricare prima il file intero. Range
-multipli o malformati vengono ignorati; intervalli non soddisfacibili
-restituiscono 416. Con `If-Range`, in assenza di un validator confrontabile,
-viene restituito il file intero. Gli oggetti mancanti restituiscono 404;
-problemi di accesso/configurazione S3 restituiscono 503 senza dettagli del provider.
-
-### Elaborazione e gestione dei file
-
-Le immagini vengono validate ed elaborate localmente, mantenendo rimozione
-metadati, ridimensionamenti e miniature dei flussi esistenti. I video usano
-preparazione e staging locali, con i normali strumenti ffmpeg/ffprobe,
-abilitazione e limiti. I file preparati vengono trasferiti tramite stream,
-senza una copia permanente in `public` per gli oggetti registrati sul bucket.
-Il timeout delle operazioni S3 è di 300 secondi.
-
-Un salvataggio fallito conserva gli asset precedenti e tenta di rimuovere i
-nuovi upload parziali. Sostituzioni e rimozioni seguono il disco del singolo
-file; i vecchi asset vengono eliminati dopo il salvataggio riuscito dei nuovi
-riferimenti. Errori di pulizia vengono registrati senza credenziali o messaggi
-SDK; possono richiedere una pulizia manuale. Le semantiche di conservazione dei
-media nei soft-delete esistenti non cambiano.
-
-Dopo un errore di pubblicazione gli originali in staging restano disponibili
-per ritentare e i derivati temporanei vengono rimossi. Lo staging resta locale:
-un lavoro non ancora pubblicato dipende ancora dal disco del server.
-Il processo video ricarica la connessione S3 per ogni pubblicazione; modificare
-le impostazioni non richiede un suo riavvio. Dopo un aggiornamento del codice,
-riavvia una volta un processo video già in esecuzione per caricare la nuova versione.
-
-### Aggiornamento e limiti operativi
-
-Esegui le migrazioni (`php artisan migrate`) e rigenera le cache secondo la
-normale procedura di deploy, incluse le route. Le migrazioni aggiornano i
-riferimenti dei file senza spostarli o cancellarli. I vecchi URL locali
-riconoscibili delle comunità diventano riferimenti al disco pubblico; gli URL
-esterni o relativi a un'altra istanza restano utilizzabili come riferimenti storici.
-
-È configurata una sola destinazione S3. Prima di cambiare provider, bucket o
-endpoint, trasferisci esternamente gli oggetti conservandone le chiavi e
-verifica la nuova destinazione. OpenBook non gestisce bucket storici.
-
-**Gap noto:** non sono disponibili un comando di trasferimento dell'archivio
-locale, una risoluzione dei vecchi URL `/storage/...` verso oggetti spostati,
-né una procedura completa di ripristino collaudata con disco pubblico vuoto.
-Queste attività non sono attualmente pianificate per l'implementazione.
-Conserva i file locali esistenti: una semplice copia sul bucket non aggiorna
-riferimenti e URL già distribuiti. Il solo object storage non costituisce un
-backup completo dell'istanza; database, `APP_KEY` e protezione indipendente
-del bucket rimangono necessari.
-
-## Configurazione
-
-Tutte le impostazioni specifiche di Openbook sono centralizzate in
-`config/openbook.php` e configurabili tramite variabili d'ambiente (vedi
-`.env.example` per l'elenco completo con commenti). Le principali:
+## Variabili principali
 
 | Variabile | Descrizione |
 |---|---|
 | `OPENBOOK_OAUTH_TOKEN_DURATION` | Durata in giorni dei nuovi token OAuth di accesso e rinnovo. Intero positivo; se assente, vuoto o non valido si usano 365 giorni. I token esistenti conservano la loro scadenza. Dopo la modifica eseguire `php artisan config:cache`.  Per il supporto REST/OAuth sperimentale, anche in produzione; vedere [guida API](api/README.it.md). |
 | `OPENBOOK_DOMAIN` | Dominio pubblico dell'istanza, usato negli indirizzi `utente@dominio`. Deve coincidere con l'host di `APP_URL`. Se cambi dominio, aggiorna entrambi e poi `php artisan openbook:repair-federation-urls` (altrimenti Lemmy rifiuta i Follow se id e inbox sono su host diversi). Il comando aggiorna anche l'Actor tecnico `/relay` mantenendo i suoi percorsi dedicati; usa `--dry-run` per vedere prima le modifiche. |
-| `OPENBOOK_INSTALLED` | Impostata automaticamente dall'installer; non modificare a mano. |
+| `OPENBOOK_INSTALLED` | Il wizard imposta `true`. Per le installazioni manuali segui la guida di installazione. |
 | `OPENBOOK_WEB_CRON_ENABLED` / `OPENBOOK_WEB_CRON_TOKEN` | Abilitano l'esecuzione dei processi periodici via richiesta HTTP, per hosting privi di cron reale. |
 | `OPENBOOK_REGISTRATION_OPEN` / `OPENBOOK_REGISTRATION_REQUIRES_APPROVAL` | Controllano l'apertura delle registrazioni. |
 | `OPENBOOK_MEDIA_MAX_SIZE_KB` / `OPENBOOK_MEDIA_MAX_ATTACHMENTS` | Dimensione massima per file (KB) e numero massimo di allegati per post o commento locale (4 di default). Il pannello permette di modificare entrambi i valori. Il limite per le importazioni remote è separato e fisso a 20 allegati. |
@@ -156,53 +34,17 @@ Tutte le impostazioni specifiche di Openbook sono centralizzate in
 | `OPENBOOK_ACTOR_CACHE_TTL_HOURS` | Per quante ore un Actor remoto gia' risolto viene considerato "fresco" prima di essere ri-scaricato. |
 | `OPENBOOK_INBOX_MAX_BODY_BYTES` / `OPENBOOK_INBOX_MAX_JSON_DEPTH` | Limiti di dimensione e profondita' JSON applicati alle attivita' in ingresso, prima ancora della verifica crittografica. |
 | `OPENBOOK_DELIVERY_MAX_ATTEMPTS` | Numero massimo di tentativi per la consegna di una singola attivita' in uscita, prima che finisca in `failed_jobs`. Gli intervalli di backoff tra un tentativo e l'altro (1, 5, 15, 60, 360, 1440 minuti) sono fissi. |
+| `OPENBOOK_EVENT_DEFAULT_DURATION_HOURS` | Durata visualizzata degli eventi remoti senza ora di fine (12 ore). Non modifica le date. |
+| `OPENBOOK_EVENT_CACHE_TTL_HOURS` | Intervallo minimo fra aggiornamenti dello stesso evento remoto (4 ore). |
+| `OPENBOOK_PUBLICATION_QUEUE_RETENTION_DAYS` | Giorni di conservazione dei lavori video conclusi o falliti e dei file temporanei residui (7). |
 
-### Elaborazione delle immagini
+## Fusi orari personali
 
-GD è il motore predefinito. In **Admin → Immagini** puoi attivare libvips
-per gli allegati di post e commenti e le copertine degli eventi. Installa
-`vips` e `vipsheader` anche sul worker video per i post misti. Indica `vips`
-se disponibile nel PATH di PHP o il percorso assoluto, ad esempio
-`/usr/local/bin/vips`. PHP deve poter avviare processi esterni.
+Il pannello mostra gli orari nel fuso scelto in **Account e privacy**.
+Per confrontarli con log e cron verifica il fuso del server (`APP_TIMEZONE`).
+Non serve cambiarlo per personalizzare il fuso di un account.
 
-All’attivazione OpenBook verifica libvips 8.19.0 o successivo, i codec
-JPEG, Ultra HDR, PNG, WebP e HEIF e la scrittura e lettura AVIF a 10 bit.
-Per le nuove foto HDR compatibili senza trasparenza, prevedi spazio per
-due file a piena risoluzione (JPEG Ultra HDR e AVIF HDR), oltre all’eventuale
-miniatura. Disattivare libvips non modifica i file già pubblicati.
-Per i JPEG Ultra HDR che richiedono rotazione EXIF serve spazio nella
-directory temporanea di PHP (circa 12 byte per pixel). OpenBook rigenera
-la Gain Map dopo la rotazione e rimuove il file temporaneo a fine elaborazione.
-Se fallisce solo la codifica AVIF a piena risoluzione, anche Web e REST
-usano il JPEG Ultra HDR. Se fallisce la conversione del file principale
-o della miniatura, OpenBook registra un avviso e riprova con GD, con
-possibile perdita dell’HDR. Senza un decoder disponibile rifiuta il file.
-Con libvips disattivato e GD assente, i formati accettati vengono salvati
-senza ricodifica, rimozione dei metadati o miniature.
-
-### Impostazioni personali
-
-Le impostazioni hanno cinque schede: **Profilo** per immagini, biografia e campi
-pubblici; **Account e privacy** per lingua, fuso orario, visibilità e approvazione
-dei follower; **Notifiche** per le notifiche push del browser;
-**Trasferimento account** per arrivi e partenze; **Importa ed esporta** per i CSV
-degli account seguiti. Ogni sezione ha le proprie azioni sotto la scheda dei contenuti.
-Salvataggi ed errori di validazione riportano alla scheda corrispondente.
-
-### Fusi orari personali
-
-Gli utenti scelgono il fuso da **Impostazioni → Account e privacy**, oppure lasciano
-Automatico per seguire il dispositivo. L'aggiornamento richiede la normale
-esecuzione delle migration e imposta Automatico anche per gli account esistenti.
-Non serve modificare `APP_TIMEZONE` per consentire queste scelte: il riferimento
-dei dati salvati, dei log e del cron resta quello dell'istanza. In assenza di
-rilevamento automatico viene usato lo stesso riferimento.
-
-Il pannello amministrativo mostra gli orari nel fuso personale dell'operatore;
-nelle pagine con orari assoluti una nota indica il fuso usato, utile per il
-confronto con i log del server.
-
-### Posizione dei post
+## Posizione dei post
 
 La posizione dei post è una funzionalità facoltativa e usa un catalogo locale
 [GeoNames](https://www.geonames.org/). I relativi controlli restano nascosti
@@ -237,38 +79,6 @@ log, mostrate o federate. Openbook conserva e pubblica esclusivamente la città
 GeoNames selezionata e le coordinate del suo centro. I dati geografici sono
 forniti da GeoNames con licenza
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-### Visibilità pubblica e feed nella home
-
-In **Questa istanza → Visibilità pubblica** si sceglie cosa possono consultare i
-visitatori senza accedere:
-
-- **Tutto visibile** conserva l’accesso esistente ai contenuti pubblici locali e
-  federati. Un’opzione aggiuntiva consente l’esplorazione di tag e tendenze.
-- **Solo contenuti locali** permette di consultare profili e community locali,
-  con post ed eventi di autori locali. Restano nascosti i post remoti rilanciati
-  da utenti locali o pubblicati in una community locale e le citazioni remote
-  incorporate.
-- **Tutto chiuso** richiede l’accesso per consultare i contenuti. Restano aperte
-  la presentazione dell’istanza in home, l’accesso, la registrazione se abilitata,
-  le regole e la privacy.
-
-I commenti seguono il post o l’evento padre: una risposta locale non rende
-pubblica una discussione remota, mentre una discussione locale ammessa conserva
-le risposte remote. Permessi esistenti, preferenze di scoperta e consenso
-all’indicizzazione continuano a valere; questi controlli non rendono pubbliche
-pagine già riservate. La regolazione riguarda la consultazione web, senza
-modificare ActivityPub, REST autenticata o gli URL degli allegati.
-
-Senza impostazioni salvate restano l’accesso pubblico e l’esplorazione dei tag
-attuali. Il controllo esistente **Mostra il feed nella home pubblica** si trova
-ora in questo stesso tab ed è disattivo di default. Se attivo, mostra le
-informazioni sull’istanza a sinistra (con scorrimento indipendente su desktop)
-e al centro i post pubblici già presenti nell’istanza, con scorrimento infinito.
-Il feed segue la modalità selezionata: tutti i post pubblici disponibili oppure
-solo quelli di autori locali; Tutto chiuso lo nasconde. Non è un feed completo
-del fediverso. Sugli schermi piccoli, una freccia verso destra apre la colonna
-con le informazioni.
 
 ## Cron e attivita periodiche
 
@@ -619,59 +429,3 @@ dopo la retention nello stesso script:
 ```cron
 30 3 * * * cd /percorso/openbook && /usr/bin/php artisan openbook:database-sanity >> storage/logs/database-sanity.log 2>&1
 ```
-
-### Worker video (solo quando il supporto video e' abilitato)
-
-Gli upload video locali sono **disabilitati per default**. Un amministratore
-deve abilitarli dalle impostazioni dell'istanza dopo aver configurato binari
-`ffmpeg` e `ffprobe` funzionanti. Le istanze che lasciano la funzione spenta
-non richiedono i due strumenti e continuano ad accettare immagini e audio come
-prima.
-
-La transcodifica video e' volutamente esclusa da `openbook:cron` e
-dall'endpoint cron web. La configurazione consigliata usa un processo CLI
-permanente:
-
-```bash
-php /percorso/openbook/artisan openbook:process-videos
-```
-
-Il worker interroga la coda ogni cinque secondi, gestisce SIGTERM/SIGINT in
-modo graceful e verifica FFmpeg/ffprobe prima di acquisire un lavoro. `--once`
-elabora al massimo un post ed e' utile per la diagnostica. Piu' worker possono
-convivere: ogni lavoro viene assegnato in modo esclusivo per evitare
-pubblicazioni duplicate.
-
-Come alternativa piu' semplice, ma con maggiore latenza, un cron di sistema
-puo' elaborare un post in coda per ogni esecuzione:
-
-```cron
-* * * * * php /percorso/openbook/artisan openbook:process-videos --once >/dev/null 2>&1
-```
-
-Il comando e' esclusivamente CLI e non va esposto tramite endpoint web. Poiche'
-ogni esecuzione gestisce al massimo un post, il worker permanente e' preferibile
-nelle istanze dove gli upload video possono accumularsi.
-
-Esempio di `ExecStart` systemd:
-
-```ini
-ExecStart=/usr/bin/php /percorso/openbook/artisan openbook:process-videos
-Restart=always
-RestartSec=5
-TimeoutStopSec=960
-```
-
-Programma Supervisor equivalente:
-
-```ini
-command=/usr/bin/php /percorso/openbook/artisan openbook:process-videos
-autostart=true
-autorestart=true
-stopwaitsecs=960
-numprocs=1
-```
-
-Va usato un percorso assoluto e lo stesso utente di sistema proprietario delle
-directory storage di Openbook. Aumentare `numprocs` solo se CPU, memoria e I/O
-sono sufficienti a sostenere piu' processi FFmpeg contemporanei.

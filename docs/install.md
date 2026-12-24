@@ -14,7 +14,7 @@ continuous SSH access, without Docker, and without long-running processes:
   `pdo_mysql`, `mbstring`, `fileinfo`, `simplexml`;
 - `gd` extension **recommended** for thumbnails and metadata removal from
   supported images. Attachments and event covers can also use
-  [optional libvips](configuration.md#image-processing). Without either
+  [optional libvips](media.md#image-processing). Without either
   processor, accepted images are stored unchanged.
 - Optional PHP `exif` extension for reading camera settings from JPEG uploads.
   PNG, WebP and AVIF also require a configured libvips with `vipsheader`.
