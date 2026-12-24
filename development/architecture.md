@@ -449,7 +449,7 @@ Inbox paths suppress ingestion-level counting and record once after successful
 activity processing, including Announce of known objects. Nested quotes do not
 generate another delivery. Metrics must not fail content persistence. Read
 queries do not reuse timeline logic; they retain only the approved statistics
-filters. Definitions and operations: [Stats](../docs/architecture.md#stats)
+filters. Definitions and operations: [Stats](../docs/usage.md#stats)
 and [cache](../docs/maintenance.md#instance-statistics-and-cache).
 
 ## Experimental REST adapter

@@ -16,11 +16,11 @@ Guide per usare Openbook e amministrare un’istanza, divise per argomento.
 | Backup e ripristino | [Backup](backup.it.md) |
 | Risolvere problemi | [Diagnosi](troubleshooting.it.md) |
 | Configurazione e posizioni | [`configuration.it.md`](configuration.it.md) |
-| Uso, profili, sondaggi, Mondo e Stats | [`architecture.it.md`](architecture.it.md) |
+| Uso, profili, sondaggi, Mondo e Stats | [`usage.it.md`](usage.it.md) |
 | Federazione, community, eventi | [`federation.it.md`](federation.it.md) |
 | Sicurezza e privacy | [`security.it.md`](security.it.md) |
 | API REST sperimentale, OAuth | [`api/README.it.md`](api/README.it.md) |
-| Roadmap e limitazioni note | [`roadmap.it.md`](roadmap.it.md) |
+| Limiti del servizio | [`roadmap.it.md`](roadmap.it.md) |
 
 Lo storico delle versioni resta in [`CHANGELOG.md`](../CHANGELOG.md).
 Segnalazione vulnerabilita': [`SECURITY.md`](../SECURITY.md).

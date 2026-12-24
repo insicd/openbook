@@ -16,11 +16,11 @@ Guides for using Openbook and administering an instance, grouped by topic.
 | Backup and recovery | [Backup](backup.md) |
 | Resolve issues | [Troubleshooting](troubleshooting.md) |
 | Configuration and locations | [`configuration.md`](configuration.md) |
-| Usage, profiles, polls, World and Stats | [`architecture.md`](architecture.md) |
+| Usage, profiles, polls, World and Stats | [`usage.md`](usage.md) |
 | Federation, communities, events | [`federation.md`](federation.md) |
 | Security and privacy | [`security.md`](security.md) |
 | Experimental REST API, OAuth | [`api/README.md`](api/README.md) |
-| Roadmap and known limitations | [`roadmap.md`](roadmap.md) |
+| Service limitations | [`roadmap.md`](roadmap.md) |
 
 Release history stays in [`CHANGELOG.md`](../CHANGELOG.md) (Italian).
 Vulnerability reports: [`SECURITY.md`](../SECURITY.md).

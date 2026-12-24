@@ -468,7 +468,7 @@ nell’ingester e lo eseguono una volta al completamento dell’attività, compr
 Announce di contenuti già noti. Quote annidate non generano una seconda delivery.
 Le metriche non devono far fallire il salvataggio. Le query di lettura non
 riutilizzano la logica delle timeline: mantengono soltanto i filtri statistici
-approvati. Definizioni e gestione operativa: [Stats](../docs/architecture.it.md#stats)
+approvati. Definizioni e gestione operativa: [Stats](../docs/usage.it.md#stats)
 e [cache](../docs/maintenance.it.md#statistiche-dellistanza-e-cache).
 
 ## Adattatore REST sperimentale

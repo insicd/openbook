@@ -65,12 +65,12 @@ been tested on a real Kubernetes cluster.
 
 - [Install](docs/install.md) · [Updates](docs/updates.md)
 - [Configuration](docs/configuration.md) · [Maintenance](docs/maintenance.md)
-- [Usage, profiles and polls](docs/architecture.md)
-- [Instance statistics](docs/architecture.md#stats)
+- [Usage, profiles and polls](docs/usage.md)
+- [Instance statistics](docs/usage.md#stats)
 - [Federation](docs/federation.md)
 - [Security](docs/security.md)
 - [Experimental REST API and OAuth](docs/api/README.md)
-- [Roadmap](docs/roadmap.md)
+- [Limitations](docs/roadmap.md)
 - Full index: [`docs/README.md`](docs/README.md)
 
 For code contributions: [developer guides](development/README.md).

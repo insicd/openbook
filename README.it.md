@@ -66,12 +66,12 @@ provato su un cluster Kubernetes reale.
 
 - [Installazione](docs/install.it.md) · [Aggiornamenti](docs/updates.it.md)
 - [Configurazione](docs/configuration.it.md) · [Manutenzione](docs/maintenance.it.md)
-- [Uso, profili e sondaggi](docs/architecture.it.md)
-- [Statistiche dell’istanza](docs/architecture.it.md#stats)
+- [Uso, profili e sondaggi](docs/usage.it.md)
+- [Statistiche dell’istanza](docs/usage.it.md#stats)
 - [Federazione](docs/federation.it.md)
 - [Sicurezza](docs/security.it.md)
 - [API REST sperimentale e OAuth](docs/api/README.it.md)
-- [Roadmap](docs/roadmap.it.md)
+- [Limitazioni](docs/roadmap.it.md)
 - Indice completo: [`docs/README.it.md`](docs/README.it.md)
 
 Per contribuire al codice: [guide di sviluppo](development/README.it.md).
