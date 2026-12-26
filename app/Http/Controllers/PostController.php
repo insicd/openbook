@@ -8,7 +8,6 @@ use App\Application\Services\PostPublicationCanceller;
 use App\Application\Services\PostSubmission;
 use App\Application\Services\QuotedPostResolver;
 use App\Application\Services\RemoteInteractionGuard;
-use App\Domain\Comments\Comment;
 use App\Domain\Comments\CommentThread;
 use App\Domain\Posts\PendingPostPublication;
 use App\Domain\Posts\Post;
@@ -195,13 +194,7 @@ class PostController extends Controller
         $post->load([...Post::CARD_RELATIONS, Post::GENERATOR_LABEL]);
         Post::annotateViewerState([$post], $viewer);
 
-        $comments = Comment::query()
-            ->where('post_id', $post->id)
-            ->with(['actor.user.profile', 'media.variants', 'parent.actor.user.profile', 'mentions.actor'])
-            ->orderBy('created_at')
-            ->get();
-
-        Comment::annotateViewerState($comments, $viewer);
+        $comments = CommentThread::forPost($post, $viewer);
 
         return view('posts.show', [
             'post' => $post,

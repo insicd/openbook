@@ -12,7 +12,7 @@
         <button type="button" class="ob-btn ob-btn--ghost ob-btn--small" disabled>{{ __('openbook.follow.requested') }}</button>
     @elseif (auth()->guest())
         <a href="{{ route('login') }}" class="ob-btn ob-btn--ghost ob-btn--small">{{ __('openbook.follow.follow') }}</a>
-    @elseif (auth()->user()->actor?->id !== $rowActor->id)
+    @elseif (auth()->user()->actor?->id !== $rowActor->id && ! \App\Application\Services\ActorBlocks::between(auth()->user()->actor, $rowActor))
         <form method="POST" action="{{ route('actors.follow', $rowActor) }}">
             @csrf
             <button @disabled($rowActor->isRemotelySuspended()) type="submit" class="ob-btn ob-btn--ghost ob-btn--small">{{ __('openbook.follow.follow') }}</button>

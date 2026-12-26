@@ -281,6 +281,11 @@ class Actor extends Model
         return $this->type === self::TYPE_PERSON;
     }
 
+    public function supportsPersonalBlocks(): bool
+    {
+        return $this->isPerson() || (! $this->isLocal() && $this->isApplication());
+    }
+
     public function isGroup(): bool
     {
         return $this->type === self::TYPE_GROUP;

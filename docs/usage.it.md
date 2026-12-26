@@ -262,6 +262,23 @@ non richiede permessi di geolocalizzazione; in Automatico, senza JavaScript,
 cookie o un fuso valido si usa quello dell'istanza. Il cambio del fuso non
 modifica le scadenze o gli istanti di pubblicazione.
 
+## Bloccare una persona
+
+Apri il menu del profilo e scegli **Blocca**. Per rimuovere il blocco usa
+**Sblocca** sul profilo o in **Account e privacy → Account bloccati**.
+
+Il blocco interrompe i follow e le richieste in entrambe le direzioni.
+Su questa istanza non vedrete i rispettivi post e le notifiche reciproche.
+Nelle discussioni la dicitura «Commento nascosto» prende il posto del nome
+e del testo. Le risposte delle altre persone restano al loro posto.
+Nessuno dei due comparirà tra le persone suggerite all’altro.
+Puoi rileggere i messaggi precedenti, ma non scambiarne di nuovi.
+Sbloccare non ripristina i follow. Se anche l’altra persona ti ha bloccato,
+il suo blocco resta attivo.
+
+Il server dell’altra persona riceve il blocco e potrebbe renderlo visibile.
+Chi visita il sito senza accedere può ancora leggere i post pubblici.
+
 ## Notifiche e messaggi
 
 La campanella apre le notifiche recenti; la pagina Notifiche contiene l’elenco

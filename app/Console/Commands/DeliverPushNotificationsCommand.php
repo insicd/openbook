@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\InstanceSettings;
 use App\Domain\Notifications\Notification;
 use App\Domain\Notifications\PushNotification;
@@ -65,7 +66,8 @@ class DeliverPushNotificationsCommand extends Command
                 ->with(['actor.user.profile', 'recipient.settings', 'notifiable'])
                 ->find($candidate->notification_id);
 
-            if ($notification === null || $notification->isRead() || $notification->recipient === null) {
+            if ($notification === null || $notification->isRead() || $notification->recipient === null
+                || ActorBlocks::between($notification->recipient->actor, $notification->actor)) {
                 continue;
             }
 

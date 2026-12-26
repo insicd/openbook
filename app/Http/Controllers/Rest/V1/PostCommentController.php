@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Rest\V1;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\CommentComposer;
 use App\Application\Services\LocalContentDeleter;
 use App\Domain\Comments\Comment;
@@ -41,7 +42,7 @@ final class PostCommentController extends Controller
             $this->invalid($validator->errors()->toArray());
         }
         $values = $validator->validated();
-        $query = Comment::query()->where('post_id', $post->id)->where('status', Comment::STATUS_PUBLISHED);
+        $query = $this->publishedComments($post);
         $direction = $values['direction'] ?? 'asc';
         if (isset($values['after'])) {
             $anchor = (clone $query)->find($values['after']);
@@ -75,7 +76,7 @@ final class PostCommentController extends Controller
     public function show(Request $request, string $postId, string $commentId, RemoteRepliesFetcher $replies): Response
     {
         $post = $this->readPost($request, $postId, $replies);
-        $comment = $this->comment($post, $commentId);
+        $comment = $this->comment($request, $post, $commentId);
 
         return $this->conditionalResponse($request, $this->resourceResponse($request, $comment));
     }
@@ -88,7 +89,7 @@ final class PostCommentController extends Controller
             abort_if($post->visibility === Post::VISIBILITY_DIRECT, 409);
             $parent = null;
             if (isset($values['commentParentId'])) {
-                $parent = Comment::query()->where('post_id', $post->id)->where('status', Comment::STATUS_PUBLISHED)
+                $parent = ActorBlocks::exclude($this->publishedComments($post), $request->user()->actor->id, 'comments.actor_id')
                     ->whereKey($values['commentParentId'])->lockForUpdate()->first();
                 if ($parent === null) {
                     $this->invalid(['commentParentId' => ['The parent comment is unavailable.']]);
@@ -110,7 +111,7 @@ final class PostCommentController extends Controller
         $values = $this->input($request, partial: true);
         $comment = DB::transaction(function () use ($request, $postId, $commentId, $composer, $values): Comment {
             $post = $this->visiblePost($request, $postId, lock: true);
-            $comment = $this->comment($post, $commentId, $request);
+            $comment = $this->comment($request, $post, $commentId, owned: true);
             Gate::authorize('update', $comment);
 
             return $composer->update($request->user()->actor, $comment, $values['commentContent']);
@@ -123,7 +124,7 @@ final class PostCommentController extends Controller
     {
         DB::transaction(function () use ($request, $postId, $commentId, $deleter): void {
             $post = $this->visiblePost($request, $postId, lock: true);
-            $comment = $this->comment($post, $commentId, $request);
+            $comment = $this->comment($request, $post, $commentId, owned: true);
             Gate::authorize('delete', $comment);
             $deleter->delete($request->user()->actor, $comment);
         });

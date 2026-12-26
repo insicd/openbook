@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\ReportManager;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
@@ -70,7 +71,7 @@ class ReportController extends Controller
     private function authorizeCommentReport(Comment $comment): void
     {
         $comment->load(['post' => fn ($query) => $query->availableTo(auth()->user()->actor)]);
-        abort_if($comment->post === null, 404);
+        abort_if($comment->post === null || ActorBlocks::between(auth()->user()->actor, $comment->actor), 404);
         Gate::authorize('report', $comment);
     }
 }

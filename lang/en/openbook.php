@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'blocks' => [
+        'confirm' => 'You won’t be able to follow or message each other. Unblocking won’t restore previous follows.',
+        'title' => 'Blocked accounts',
+        'badge' => 'Blocked account',
+        'block' => 'Block',
+        'unblock' => 'Unblock',
+        'empty' => 'You haven’t blocked anyone.',
+        'unavailable' => 'This interaction is unavailable.',
+    ],
 
     'language' => [
         'choose' => 'Language',
@@ -447,6 +456,8 @@ return [
     ],
 
     'comments' => [
+        'hidden_author' => 'Hidden user',
+        'hidden' => 'Hidden comment',
         'edit_title' => 'Edit comment',
         'cancel_edit' => 'Cancel',
         'title' => 'Comments (:count)',

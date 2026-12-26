@@ -3129,6 +3129,94 @@
         }
       ]
     },
+    "/me/blocks": {
+      "get": {
+        "operationId": "listMyBlocks",
+        "summary": "List people you have blocked",
+        "description": "Lists outgoing blocks only, ordered by ascending personId. Follow the next link to continue.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blocked people, or an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonReference"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
     "/me/notifications": {
       "get": {
         "operationId": "listMyNotifications",
@@ -5255,6 +5343,245 @@
           "$ref": "#/components/parameters/AcceptLanguage"
         }
       ]
+    },
+    "/persons/{personId}/block": {
+      "get": {
+        "operationId": "getPersonBlock",
+        "summary": "Read both directions of the block relationship",
+        "description": "Read both directions of the block relationship. Applies to personal accounts and remote automated accounts. No request body is required. Previous messages remain readable. Remote servers may ignore block changes.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "description": "The person identifier within this OpenBook instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current block state. Either flag prevents new interactions.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response must not be stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonBlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "description": "Person not found or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You cannot block yourself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "blockPerson",
+        "summary": "Block this person",
+        "description": "Block this person. Removes follows and pending requests in both directions. Repeating the request has no additional effect. Applies to personal accounts and remote automated accounts. No request body is required. Previous messages remain readable. Remote servers may ignore block changes.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "description": "The person identifier within this OpenBook instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current block state. Either flag prevents new interactions.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response must not be stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonBlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "description": "Person not found or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You cannot block yourself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unblockPerson",
+        "summary": "Remove your block without restoring follows or clearing the other person’s block",
+        "description": "Remove your block without restoring follows or clearing the other person’s block. Applies to personal accounts and remote automated accounts. No request body is required. Previous messages remain readable. Remote servers may ignore block changes.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "description": "The person identifier within this OpenBook instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current block state. Either flag prevents new interactions.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response must not be stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonBlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "description": "Person not found or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You cannot block yourself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
     },
     "/persons/{personId}/follow": {
       "get": {
@@ -9820,7 +10147,7 @@
       "get": {
         "operationId": "listPostComments",
         "summary": "List comments on a post",
-        "description": "Requires an authenticated active account. Returns only comments of a visible published post; private conversations are excluded. Remote replies use the existing refresh policy and fall back to available cached data on failure. Visibility is checked again after refresh and before HTTP 304. ETag revalidation is supported. The array includes replies at every nesting level and uses commentParentId to retain relationships. Deleted parents are omitted while their published replies remain. Federated discussions may be incomplete. Pagination is not a snapshot; page, cursor and afterAt are not supported.",
+        "description": "Requires an authenticated active account. Returns only comments of a visible published post; private conversations are excluded. Remote replies use the existing refresh policy and fall back to available cached data on failure. Visibility is checked again after refresh and before HTTP 304. ETag revalidation is supported. The array includes replies at every nesting level and uses commentParentId to retain relationships. Deleted parents are omitted while their published replies remain. Hidden comments retain their place in the thread with a localized placeholder. Federated discussions may be incomplete. Pagination is not a snapshot; page, cursor and afterAt are not supported.",
         "tags": [
           "Comments"
         ],
@@ -12540,6 +12867,27 @@
           "active"
         ]
       },
+      "PersonBlock": {
+        "type": "object",
+        "required": [
+          "blocking",
+          "blockedBy"
+        ],
+        "properties": {
+          "blocking": {
+            "type": "boolean",
+            "description": "You have blocked this person."
+          },
+          "blockedBy": {
+            "type": "boolean",
+            "description": "This person has blocked you, as known to your instance."
+          }
+        },
+        "example": {
+          "blocking": true,
+          "blockedBy": false
+        }
+      },
       "PersonReference": {
         "type": "object",
         "description": "A compact Person reference for lists and related resources. The same representation is used for individuals, applications, feeds and groups.",
@@ -13533,9 +13881,13 @@
             "description": "The comment identifier within this instance.",
             "format": "uuid"
           },
+          "commentHidden": {
+            "type": "boolean",
+            "description": "True for a placeholder when either account has blocked the other. Omitted otherwise. Keep the comment in the thread and hide profile links and actions. The author uses the nil UUID, inactive status, empty username and domain, and no avatar. The name and content are localized using Accept-Language. Counters are zero and attachments are omitted."
+          },
           "commentUri": {
             "type": "string",
-            "description": "The canonical comment URI.",
+            "description": "The canonical comment URI, or a local thread URL for a hidden comment.",
             "format": "uri"
           },
           "commentPostId": {

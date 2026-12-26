@@ -12,7 +12,7 @@
         'action' => route('posts.update', $post),
         'method' => 'PUT',
         'editingPost' => $post,
-        'quotedPost' => $post->quotedPost?->isQuotable() ? $post->quotedPost : null,
+        'quotedPost' => $post->quotedPost?->isQuotable() && ! \App\Application\Services\ActorBlocks::between(auth()->user()?->actor, $post->quotedPost->actor) ? $post->quotedPost : null,
         'composerCommunities' => collect(),
     ])
 @endsection

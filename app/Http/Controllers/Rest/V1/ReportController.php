@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Rest\V1;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\ReportManager;
 use App\Domain\Comments\Comment;
 use App\Http\Controllers\Concerns\ResolvesRestPostContent;
@@ -20,7 +21,8 @@ final class ReportController extends Controller
     public function __invoke(Request $request, ReportManager $reports, string $postId, ?string $commentId = null): Response
     {
         $post = $this->visiblePost($request, $postId);
-        $target = $commentId === null ? $post : $this->comment($post, $commentId);
+        $target = $commentId === null ? $post : $this->comment($request, $post, $commentId);
+        abort_if($target instanceof Comment && ActorBlocks::between($request->user()->actor, $target->actor), 404);
         Gate::authorize('report', $target);
         $data = $this->validatedJson($request, StoreReportRequest::reportRules());
 

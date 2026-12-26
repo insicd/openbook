@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'blocks' => [
+        'confirm' => 'Ette voi seurata toisianne tai lähettää toisillenne viestejä. Eston poistaminen ei palauta aiempia seurantoja.',
+        'title' => 'Estetyt tilit',
+        'badge' => 'Estetty tili',
+        'block' => 'Estä',
+        'unblock' => 'Poista esto',
+        'empty' => 'Et ole estänyt ketään.',
+        'unavailable' => 'Tämä toiminto ei ole käytettävissä.',
+    ],
     'language' => [
         'choose' => 'Kieli',
         'invalid_return' => 'Valitse Openbookin sivu, jolle palataan.',
@@ -429,6 +438,8 @@ return [
         'report' => 'Ilmianna',
     ],
     'comments' => [
+        'hidden_author' => 'Piilotettu käyttäjä',
+        'hidden' => 'Piilotettu kommentti',
         'edit_title' => 'Muokkaa kommenttia',
         'cancel_edit' => 'Peruuta',
         'title' => 'Kommentit (:count)',

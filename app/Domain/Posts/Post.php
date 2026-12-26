@@ -3,6 +3,7 @@
 namespace App\Domain\Posts;
 
 use App\Application\Queries\FeedQuery;
+use App\Application\Services\ActorBlocks;
 use App\Domain\Collections\Collection;
 use App\Domain\Communities\Community;
 use App\Domain\Events\Event;
@@ -402,6 +403,10 @@ class Post extends Model
      */
     public function scopeVisibleToActorId(Builder $query, string|Expression|null $viewerId): Builder
     {
+        if (is_string($viewerId)) {
+            ActorBlocks::exclude($query, $viewerId, 'posts.actor_id');
+        }
+
         return $query
             ->where(function (Builder $query) use ($viewerId) {
                 $query->where('visibility', self::VISIBILITY_PUBLIC)

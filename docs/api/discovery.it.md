@@ -93,6 +93,17 @@ sono decisi dall’istanza. I valori predefiniti sono due caratteri e dieci
 risultati. La ricerca restituisce un insieme limitato di risultati e supporta
 la rivalidazione privata via ETag.
 
+## Blocchi personali
+
+Nei thread, se \`commentHidden\` è vero, mostra il testo localizzato dal server
+senza azioni o link al profilo. Mantieni la posizione del commento e le risposte.
+
+Usa `GET /persons/{personId}/block` per leggere `blocking` e `blockedBy`.
+`PUT` e `DELETE` impostano e rimuovono solo il tuo blocco e restituiscono
+entrambi i valori. Basta un blocco per impedire nuove interazioni. Aggiorna
+timeline, notifiche e permessi delle conversazioni dopo una modifica.
+`GET /me/blocks` elenca solo i blocchi impostati da te in pagine di `PersonReference`.
+
 ## Richieste ricevute
 
 GET /me/follow-requests restituisce le PersonReference dei richiedenti pendenti

@@ -87,6 +87,17 @@ The query is required. The instance sets the minimum query length and result
 limit. The defaults are two characters and ten results. This operation returns
 a single set of results and supports private ETag revalidation.
 
+## Personal blocks
+
+When \`commentHidden\` is true, display the localized placeholder without
+actions or profile links. Keep the comment and its replies in the thread.
+
+Use `GET /persons/{personId}/block` to read `blocking` and `blockedBy`.
+`PUT` and `DELETE` set and clear only your own block and return both flags.
+Either flag prevents new interactions. Refresh feeds, notifications and
+conversation permissions after changes. `GET /me/blocks` lists only your
+outgoing blocks as paginated `PersonReference` entries.
+
 ## Incoming requests
 
 GET /me/follow-requests returns PersonReference objects for pending requesters

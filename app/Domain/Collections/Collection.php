@@ -2,6 +2,7 @@
 
 namespace App\Domain\Collections;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use Illuminate\Database\Eloquent\Builder;
@@ -97,6 +98,8 @@ class Collection extends Model
 
     public function scopeVisibleTo(Builder $query, ?Actor $viewer): Builder
     {
+        ActorBlocks::exclude($query, $viewer?->id, 'collections.actor_id');
+
         return $query->where(function (Builder $visible) use ($viewer): void {
             $visible->where('visibility', 'public');
             if ($viewer !== null) {
@@ -117,6 +120,10 @@ class Collection extends Model
     public function postsFor(?Actor $viewer): BelongsToMany
     {
         $posts = $this->orderedPosts()->availableTo($this->remote_uri === null ? $viewer : null);
+
+        if ($this->remote_uri !== null) {
+            ActorBlocks::exclude($posts->getQuery(), $viewer?->id, 'posts.actor_id');
+        }
 
         if (! $this->isOwnedBy($viewer)) {
             $origin = $this->remote_uri === null ? null : parse_url($this->remote_uri, PHP_URL_HOST);

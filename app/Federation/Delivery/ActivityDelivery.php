@@ -2,6 +2,7 @@
 
 namespace App\Federation\Delivery;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\DomainBlockManager;
 use App\Application\Services\InstanceRelayActor;
 use App\Domain\Comments\Comment;
@@ -314,7 +315,7 @@ final class ActivityDelivery
     private function remoteContentInboxes(Actor $author, Collection $directTargets): Collection
     {
         return $this->remoteFollowerInboxes($author)
-            ->concat($this->remoteActorInboxes($directTargets))
+            ->concat($this->remoteActorInboxes($directTargets->reject(fn (Actor $target) => ActorBlocks::between($author, $target))))
             ->filter()
             ->unique()
             ->values();

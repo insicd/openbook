@@ -106,6 +106,8 @@ final class NotificationInbox
 
     private function receivedBy(User $recipient): Builder
     {
-        return Notification::query()->where('recipient_id', $recipient->id);
+        $query = Notification::query()->where('recipient_id', $recipient->id);
+
+        return ActorBlocks::exclude($query, $recipient->actor?->id, 'actor_id', nullable: true);
     }
 }

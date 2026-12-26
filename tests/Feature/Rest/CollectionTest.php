@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Rest;
 
+use App\Application\Services\ActorBlockManager;
 use App\Domain\Accounts\User;
 use App\Domain\Collections\Collection;
 use App\Domain\Posts\Post;
@@ -126,6 +127,25 @@ class CollectionTest extends TestCase
         Passport::actingAs($owner, ['api'], 'rest');
         $this->withToken('test-token')->getJson($profile)->assertOk()->assertJsonCount(2);
         $this->getJson($url.'/posts')->assertOk()->assertJsonCount(3);
+    }
+
+    public function test_blocks_hide_public_collections_and_suggestions_without_preventing_removal_from_my_list(): void
+    {
+        $other = $this->createFullAccount('other')->actor;
+        $owner = $this->createFullAccount('curator')->actor;
+        $mine = $this->collection($this->viewer->actor, 'Mine');
+        $public = $this->collection($owner, 'People', 'public');
+        $hidden = $this->collection($other, 'Other', 'public');
+        foreach ([$mine, $public] as $collection) {
+            $collection->actors()->attach($other->id, ['created_at' => now()]);
+        }
+        $this->getJson('/rest/v1/collections/'.$public->id.'/persons')->assertJsonCount(1);
+        app(ActorBlockManager::class)->set($this->viewer->actor, $other, true);
+        $this->getJson('/rest/v1/collections/'.$hidden->id)->assertNotFound();
+        $this->getJson('/rest/v1/collections/'.$public->id.'/persons')->assertOk()->assertJsonCount(0);
+        $url = '/rest/v1/collections/'.$mine->id.'/persons';
+        $this->getJson($url)->assertOk()->assertJsonCount(1);
+        $this->deleteJson($url.'/'.$other->id)->assertNoContent();
     }
 
     public function test_content_lists_paginate_in_save_order_and_report_the_current_follow(): void

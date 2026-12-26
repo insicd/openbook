@@ -72,6 +72,14 @@ even for staff.
 OpenBook does not send reports to other servers or synchronize outcomes.
 See [report retention](maintenance.md#report-retention).
 
+## Personal blocks
+
+Personal blocks apply locally even if the remote server ignores them.
+OpenBook sends `Block` and `Undo` to the remote actor’s personal inbox when
+available. It also accepts both activities for local accounts. Check delivery
+queues if the other server has not applied a change. A personal block does
+not suspend an account or block its entire domain.
+
 ## When interactions are delayed
 
 1. Check whether only one domain is affected. Verify audience and blocks.

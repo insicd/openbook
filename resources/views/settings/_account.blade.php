@@ -89,6 +89,7 @@
                     @checked(in_array(old($field, $current), [true, 1, '1'], true))>
             </div>
         @endforeach
+        <a href="{{ route('blocks.index') }}">{{ __('openbook.blocks.title') }}</a>
     </section>
 
     <div class="ob-settings-actions">

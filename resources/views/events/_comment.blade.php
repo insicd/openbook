@@ -5,7 +5,11 @@
     $children = $node['children'] ?? [];
     $depth = $depth ?? 0;
     $isDeleted = !$comment->isPublished();
+    $viewerActor = auth()->user()?->actor;
     $parent = $comment->parent;
+    if (\App\Application\Services\ActorBlocks::between($viewerActor, $parent?->actor)) {
+        $parent = null;
+    }
     $mentionDomain = parse_url($comment->uri, PHP_URL_HOST);
 @endphp
 
@@ -15,6 +19,9 @@
         @include('events._comment', ['node' => $child, 'depth' => $depth])
     @endforeach
 @else
+    @if (\App\Application\Services\ActorBlocks::between($viewerActor, $author))
+        <div class="ob-comment" id="commento-evento-{{ $comment->id }}"><span class="ob-field__help">{{ __('openbook.comments.hidden') }}</span></div>
+    @else
     <div class="ob-comment" id="commento-evento-{{ $comment->id }}">
         <div class="ob-post__header">
             <x-avatar :actor="$author" style="width:32px;height:32px;font-size:1rem" />
@@ -111,6 +118,7 @@
             @endif
         @endauth
     </div>
+    @endif
 
     @if ($children !== [])
         @if ($depth < 1)

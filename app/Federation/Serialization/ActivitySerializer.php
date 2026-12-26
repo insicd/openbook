@@ -45,6 +45,15 @@ final class ActivitySerializer
         ];
     }
 
+    public static function block(Actor $source, Actor $target, string $uri, bool $enabled): array
+    {
+        $block = ['id' => $uri, 'type' => 'Block', 'actor' => $source->activityPubId(), 'object' => $target->activityPubId()];
+
+        return ['@context' => self::CONTEXT] + ($enabled ? $block : [
+            'id' => $uri.'/undo', 'type' => 'Undo', 'actor' => $source->activityPubId(), 'object' => $block,
+        ]);
+    }
+
     public static function followActivityUri(Follow $follow): string
     {
         return url("/activities/follows/{$follow->id}");

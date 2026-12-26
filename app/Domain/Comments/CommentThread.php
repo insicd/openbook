@@ -2,6 +2,9 @@
 
 namespace App\Domain\Comments;
 
+use App\Domain\Events\EventComment;
+use App\Domain\Posts\Post;
+use App\Federation\Actors\Actor;
 use Illuminate\Support\Collection;
 
 /**
@@ -12,16 +15,42 @@ use Illuminate\Support\Collection;
 final class CommentThread
 {
     /**
-     * @param  Collection<int, Comment>  $comments
-     * @return list<array{comment: Comment, children: list<array{comment: Comment, children: list<mixed>}>}>
+     * @return Collection<int, Comment>
+     */
+    public static function forPost(Post $post, ?Actor $viewer): Collection
+    {
+        $comments = Comment::query()
+            ->where('post_id', $post->id)
+            ->with(['actor.user.profile', 'media.variants', 'mentions.actor'])
+            ->orderBy('created_at')
+            ->get();
+
+        Comment::annotateViewerState($comments, $viewer);
+
+        return $comments;
+    }
+
+    /**
+     * @template T of Comment|EventComment
+     *
+     * @param  Collection<int, T>  $comments
+     * @return list<array{comment: T, children: list<mixed>}>
      */
     public static function tree(Collection $comments): array
     {
-        $byParent = $comments->groupBy(fn (Comment $comment) => $comment->parent_comment_id ?? 'root');
+        // Resolve parents only inside this thread, including hidden nodes.
+        $byId = $comments->keyBy('id');
+        $byParent = $comments->groupBy(function (Comment|EventComment $comment) use ($byId) {
+            $id = $comment instanceof Comment ? $comment->parent_comment_id : $comment->parent_event_comment_id;
+            $parent = $byId->get($id);
+            $comment->setRelation('parent', $parent);
+
+            return $parent?->id ?? 'root';
+        });
 
         $build = function (string $parentKey) use (&$build, $byParent): array {
             return $byParent->get($parentKey, collect())
-                ->map(fn (Comment $comment) => [
+                ->map(fn (Comment|EventComment $comment) => [
                     'comment' => $comment,
                     'children' => $build($comment->id),
                 ])

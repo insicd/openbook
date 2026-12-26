@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Application\Queries\FeedCursor;
 use App\Application\Queries\FeedQuery;
 use App\Application\Queries\FeedWelcomeQuery;
+use App\Application\Services\ActorBlocks;
 use App\Domain\Communities\Community;
 use App\Domain\Posts\PendingPostPublication;
 use App\Domain\Posts\Post;
@@ -87,6 +88,6 @@ class FeedController extends Controller
 
         $post = Post::find($quotedId);
 
-        return $post?->isQuotable() ? $post->loadMissing(Post::CARD_RELATIONS) : null;
+        return $post?->isQuotable() && ! ActorBlocks::between(auth()->user()?->actor, $post->actor) ? $post->loadMissing(Post::CARD_RELATIONS) : null;
     }
 }

@@ -20,6 +20,10 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
+- **Blocco degli account** — Dal sito e dalle app puoi bloccare e sbloccare
+  una persona. Il blocco interrompe i follow reciproci, nasconde post e notifiche
+  e impedisce nuovi messaggi. I commenti nascosti lasciano visibili le risposte
+  degli altri. Le conversazioni precedenti restano leggibili.
 - **Avvisi sui contenuti** — Dal sito e dalle app puoi aggiungere un avviso
   con o senza motivo, anche ai post con allegati. Sui post modificabili puoi
   cambiarlo o rimuoverlo. Gli avvisi automatici dell’istanza restano attivi.

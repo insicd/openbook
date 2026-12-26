@@ -2,6 +2,7 @@
 
 namespace App\Federation\Delivery;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
@@ -39,7 +40,7 @@ final readonly class CommentAudience
         if (! $privateCommunity) {
             $direct = $direct->push($post->actor)->concat($mentioned)->concat($previousRecipients);
         }
-        $direct = $direct->filter(fn (?Actor $actor): bool => $actor !== null && $actor->id !== $author->id)
+        $direct = $direct->filter(fn (?Actor $actor): bool => $actor !== null && $actor->id !== $author->id && ! ActorBlocks::between($author, $actor))
             ->unique('id')->values();
         $directUris = $direct->map(fn (Actor $actor): string => $actor->activityPubId())->filter()->values()->all();
         $followersOf = $privateCommunity ? $post->community->actor : $author;
@@ -70,7 +71,7 @@ final readonly class CommentAudience
         $parent->loadMissing('actor', 'mentions.actor');
 
         return collect([$parent->actor])->concat($parent->mentions->pluck('actor'))
-            ->filter(fn (?Actor $target): bool => $target !== null && $target->id !== $author->id)
+            ->filter(fn (?Actor $target): bool => $target !== null && $target->id !== $author->id && ! ActorBlocks::between($author, $target))
             ->unique('id')->values();
     }
 }

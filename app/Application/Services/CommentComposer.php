@@ -99,7 +99,7 @@ final class CommentComposer
     private function syncMentions(Comment $comment, Actor $author): void
     {
         $mentionedActors = $this->contentParser->extractMentionedActors($comment->body)
-            ->filter(fn (Actor $actor): bool => $actor->id !== $author->id)->unique('id');
+            ->filter(fn (Actor $actor): bool => $actor->id !== $author->id && ! ActorBlocks::between($author, $actor))->unique('id');
         $comment->mentions()->whereNotIn('actor_id', $mentionedActors->pluck('id'))->delete();
         foreach ($mentionedActors as $actor) {
             $mention = $comment->mentions()->firstOrCreate(['actor_id' => $actor->id]);

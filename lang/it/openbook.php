@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'blocks' => [
+        'confirm' => 'Non potrete più seguirvi o scrivervi. Se vi seguite già, dovrete ricominciare a seguirvi dopo lo sblocco.',
+        'title' => 'Account bloccati',
+        'badge' => 'Account bloccato',
+        'block' => 'Blocca',
+        'unblock' => 'Sblocca',
+        'empty' => 'Non hai bloccato nessuno.',
+        'unavailable' => 'Interazione non disponibile.',
+    ],
 
     'language' => [
         'choose' => 'Lingua',
@@ -447,6 +456,8 @@ return [
     ],
 
     'comments' => [
+        'hidden_author' => 'Utente nascosto',
+        'hidden' => 'Commento nascosto',
         'edit_title' => 'Modifica commento',
         'cancel_edit' => 'Annulla',
         'title' => 'Commenti (:count)',

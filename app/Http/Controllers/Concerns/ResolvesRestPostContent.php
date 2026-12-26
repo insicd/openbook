@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -19,16 +20,21 @@ trait ResolvesRestPostContent
         return $post;
     }
 
-    private function comment(Post $post, string $commentId, ?Request $owner = null): Comment
+    private function publishedComments(Post $post): Builder
+    {
+        return Comment::query()->where('post_id', $post->id)->where('status', Comment::STATUS_PUBLISHED);
+    }
+
+    private function comment(Request $request, Post $post, string $commentId, bool $owned = false): Comment
     {
         abort_unless(Str::isUuid($commentId), 404);
-        $query = Comment::query()->where('post_id', $post->id)->whereKey($commentId)->where('status', Comment::STATUS_PUBLISHED);
-        if ($owner !== null) {
-            $query->where('actor_id', $owner->user()->actor->id)->lockForUpdate();
+        $query = $this->publishedComments($post)->whereKey($commentId);
+        if ($owned) {
+            $query->where('actor_id', $request->user()->actor->id)->lockForUpdate();
         }
         $comment = $query->with('actor')->first();
         abort_if($comment === null, 404);
-        if ($owner !== null) {
+        if ($owned) {
             abort_if($comment->isRemote() || ! $comment->actor->isLocal(), 403);
         }
 

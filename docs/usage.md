@@ -256,6 +256,22 @@ in Automatic mode, without JavaScript, cookies or a valid detected zone,
 OpenBook uses the instance time zone. Changing your time zone does not change
 deadlines or publication instants.
 
+## Blocking someone
+
+Open the profile menu and select **Block**. To undo this, choose **Unblock**
+on the profile or under **Account and privacy → Blocked accounts**.
+
+Blocking removes follows and pending requests in both directions. On this
+instance you will no longer see each other’s posts or notifications.
+In discussions, “Hidden comment” replaces the author and text. Replies from
+other people stay in place.
+Neither account will be suggested to the other.
+You can read previous messages but cannot exchange new ones. Unblocking
+does not restore follows or remove a block imposed by the other person.
+
+The other person’s server receives the block and may disclose it to them.
+Visitors who are signed out can still read public posts.
+
 ## Notifications and messages
 
 The bell opens recent notifications; the Notifications page contains the full

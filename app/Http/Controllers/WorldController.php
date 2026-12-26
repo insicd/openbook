@@ -26,7 +26,7 @@ class WorldController extends Controller
     {
         if ($request->ajax()) {
             $viewer = auth()->user()->actor;
-            $posts = $this->feedQuery->world(FeedCursor::fromRequest($request));
+            $posts = $this->feedQuery->world(FeedCursor::fromRequest($request), viewer: $viewer);
             Post::annotateViewerState($posts->getCollection(), $viewer);
 
             return view('posts._feed', [

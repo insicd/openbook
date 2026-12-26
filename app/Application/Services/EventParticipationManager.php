@@ -109,7 +109,7 @@ final class EventParticipationManager
 
     public function receiveJoin(Actor $actor, Event $event, ?string $activityUri): ?EventParticipation
     {
-        if (! $event->actor?->isLocal()
+        if (! $event->actor?->isLocal() || ActorBlocks::between($actor, $event->actor)
             || ! $event->isOpenForInteractions()
             || ! in_array($event->join_mode, ['free', 'restricted'], true)) {
             return null;
@@ -178,6 +178,7 @@ final class EventParticipationManager
             throw new InvalidArgumentException('Puoi gestire solo le richieste per i tuoi eventi.');
         }
 
+        RemoteInteractionGuard::assertAllowed($organizer, $participation->actor);
         $status = $accepted ? EventParticipation::STATUS_ACCEPTED : EventParticipation::STATUS_REJECTED;
 
         if ($participation->status === $status) {

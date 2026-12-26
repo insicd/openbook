@@ -77,6 +77,14 @@ rispettano i permessi di chi legge, anche per lo staff.
 OpenBook non invia segnalazioni ad altri server né sincronizza gli esiti.
 Consulta i [tempi di conservazione](maintenance.it.md#conservazione-delle-segnalazioni).
 
+## Blocchi personali
+
+I blocchi personali valgono localmente anche se il server remoto li ignora.
+OpenBook invia `Block` e `Undo` all’inbox personale dell’account remoto, se
+disponibile, e riceve entrambe le attività per gli account locali. Se un altro
+server non recepisce la modifica, controlla la coda delle consegne. Il blocco
+personale non sospende l’account e non blocca il dominio.
+
 ## Se un’interazione tarda ad arrivare
 
 1. Controlla se riguarda un solo dominio, verifica pubblico e blocchi.

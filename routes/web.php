@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountAliasController;
 use App\Http\Controllers\AccountMigrationController;
+use App\Http\Controllers\ActorBlockController;
 use App\Http\Controllers\ActorProfileController;
 use App\Http\Controllers\Admin\AppearanceController as AdminAppearanceController;
 use App\Http\Controllers\Admin\AuditLogController as AdminAuditLogController;
@@ -111,6 +112,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/collezioni/{collection}/attori/{actor}', [CollectionController::class, 'saveActor'])->name('collections.actors.save');
     Route::delete('/collezioni/{collection}/attori/{actor}', [CollectionController::class, 'removeActor'])->name('collections.actors.remove');
 
+    Route::get('/impostazioni/blocchi', [ActorBlockController::class, 'index'])->name('blocks.index');
+    Route::match(['PUT', 'DELETE'], '/attori/{actor}/blocco', [ActorBlockController::class, 'update'])->name('actors.block');
     Route::get('/home', [FeedController::class, 'index'])->name('feed.index');
     Route::get('/tendenze/sidebar', [HashtagController::class, 'sidebar'])->name('hashtags.sidebar');
     Route::get('/mondo', [WorldController::class, 'index'])->name('world.index');

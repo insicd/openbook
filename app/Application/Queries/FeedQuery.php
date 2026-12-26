@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\AnnounceManager;
 use App\Application\Services\PublicWebVisibility;
 use App\Domain\Communities\Community;
@@ -320,11 +321,11 @@ final class FeedQuery
     /**
      * Feed pubblico locale: tutti i post pubblici degli Actor di questa istanza.
      */
-    public function local(?FeedCursor $cursor = null, int $perPage = 0): FeedPage
+    public function local(?FeedCursor $cursor = null, int $perPage = 0, ?Actor $viewer = null): FeedPage
     {
         $perPage = $perPage > 0 ? $perPage : (int) config('openbook.feed.per_page');
 
-        $query = Post::query()
+        $query = ActorBlocks::exclude(Post::query(), $viewer?->id, 'posts.actor_id')
             ->with(Post::CARD_RELATIONS)
             ->excludingPrivateMessages()
             ->where('status', Post::STATUS_PUBLISHED)
@@ -349,11 +350,11 @@ final class FeedQuery
      * conosciamo, o menzione di un Actor locale), quindi questa e' sempre e
      * solo una finestra parziale su cio' che e' arrivato fin qui.
      */
-    public function world(?FeedCursor $cursor = null, int $perPage = 0, array $relations = Post::CARD_RELATIONS): FeedPage
+    public function world(?FeedCursor $cursor = null, int $perPage = 0, array $relations = Post::CARD_RELATIONS, ?Actor $viewer = null): FeedPage
     {
         $perPage = $perPage > 0 ? $perPage : (int) config('openbook.feed.per_page');
 
-        $query = Post::query()
+        $query = ActorBlocks::exclude(Post::query(), $viewer?->id, 'posts.actor_id')
             ->with($relations)
             ->excludingPrivateMessages()
             ->where('status', Post::STATUS_PUBLISHED)
@@ -468,6 +469,10 @@ final class FeedQuery
      */
     public function forProfile(Actor $profileActor, ?Actor $viewer, ?FeedCursor $cursor = null, bool $localOnly = false, array $relations = Post::CARD_RELATIONS): FeedPage
     {
+        if (ActorBlocks::between($viewer, $profileActor)) {
+            return new FeedPage(collect(), null);
+        }
+
         $announcedPostIds = DB::table('announces')
             ->where('actor_id', $profileActor->id);
         $this->constrainTimelineAnnounces($announcedPostIds);

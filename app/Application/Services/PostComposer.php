@@ -383,7 +383,7 @@ final class PostComposer
     private function syncMentions(Post $post, Actor $author, bool $notifyNew = true): void
     {
         $mentionedActors = $this->contentParser->extractMentionedActors($post->body)
-            ->filter(fn (Actor $actor) => $actor->id !== $author->id)
+            ->filter(fn (Actor $actor) => $actor->id !== $author->id && ! ActorBlocks::between($author, $actor))
             ->unique('id')
             ->values();
 
