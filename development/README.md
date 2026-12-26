@@ -8,6 +8,7 @@ issue reports live in `analysis/`.
 
 - [Architecture and application components](architecture.md)
 - [Federation implementation](federation.md)
+- [ActivityPub interoperability](activitypub.md)
 - [Tests and local checks](testing.md)
 - [Preparing a release](releases.md)
 - [Building and publishing Docker images](docker.md)

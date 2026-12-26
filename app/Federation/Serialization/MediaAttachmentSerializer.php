@@ -3,6 +3,7 @@
 namespace App\Federation\Serialization;
 
 use App\Infrastructure\Media\Media;
+use App\Infrastructure\Media\PhotoExif;
 use Illuminate\Database\Eloquent\Collection;
 
 final class MediaAttachmentSerializer
@@ -30,8 +31,19 @@ final class MediaAttachmentSerializer
             }
 
             $hdrUrl = $media->hdrUrl();
+            $exif = $media->photoExif();
+            if ($exif !== null) {
+                $attachment['@context'] = [
+                    'schema' => 'https://schema.org/',
+                    'exifData' => 'schema:exifData',
+                    'PropertyValue' => 'schema:PropertyValue',
+                    'value' => 'schema:value',
+                ];
+                $attachment['exifData'] = PhotoExif::toActivityPub($exif);
+            }
+
             if ($hdrUrl !== null) {
-                $attachment['@context'] = ['schema' => 'https://schema.org/'];
+                $attachment['@context'] ??= ['schema' => 'https://schema.org/'];
                 $attachment['schema:encoding'] = [
                     'type' => 'schema:ImageObject',
                     'schema:encodingFormat' => 'image/avif',

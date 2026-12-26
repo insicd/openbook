@@ -6,7 +6,9 @@ use App\Domain\Accounts\User;
 use App\Domain\Locations\GeoCity;
 use App\Domain\Posts\PendingPostPublication;
 use App\Domain\Posts\Post;
+use App\Federation\Serialization\NoteSerializer;
 use App\Infrastructure\Media\Media;
+use App\Infrastructure\Media\PhotoExif;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,13 +19,15 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesExifPhoto;
 use Tests\Concerns\UsesPassportKeys;
 use Tests\TestCase;
 
 class PostAttachmentTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase, UsesPassportKeys;
+    use CreatesAccounts, CreatesExifPhoto, RefreshDatabase, UsesPassportKeys;
 
     private User $author;
 
@@ -95,6 +99,64 @@ SH;
     private function url(PendingPostPublication $publication): string
     {
         return '/rest/v1/postPublication/'.$publication->id;
+    }
+
+    public function test_photo_settings_are_opt_in_and_overrides_apply_per_field_and_per_photo(): void
+    {
+        $parts = ['postAttachments' => [
+            ['filePart' => 'first', 'mediaExif' => ['iso' => ' 100 ', 'gpsLatitude' => '60', 'serialNumber' => 'secret']],
+            ['filePart' => 'second', 'mediaExif' => ['model' => 'Second camera']],
+        ]];
+        $files = fn () => ['second' => UploadedFile::fake()->image('second.png'), 'first' => $this->exifPhoto()];
+        $this->upload($parts, $files())->assertCreated()->assertJsonMissingPath('postAttachments.0.mediaExif')
+            ->assertJsonMissingPath('postAttachments.1.mediaExif');
+        $this->assertArrayNotHasKey('exifData', NoteSerializer::forPost(Post::sole())['attachment'][0]);
+
+        $this->author->settings()->update(['share_photo_exif' => true]);
+        $response = $this->upload($parts, $files())->assertCreated()
+            ->assertJsonPath('postAttachments.0.mediaExif.iso', '100')
+            ->assertJsonPath('postAttachments.1.mediaExif', ['model' => 'Second camera']);
+        $post = Post::findOrFail($response->json('postId'));
+        $expected = ['iso' => '100'];
+        if (function_exists('exif_read_data')) {
+            $expected += ['make' => 'ABC', 'model' => 'X10', 'fNumber' => 'f/2.8', 'exposureTime' => '1/250'];
+        }
+        $this->assertEquals($expected, $post->attachments()->first()->exif);
+        $note = NoteSerializer::forPost($post);
+        $this->assertContains(['@type' => 'PropertyValue', 'name' => 'PhotographicSensitivity', 'value' => '100'], $note['attachment'][0]['exifData']);
+        $this->assertEquals($expected, PhotoExif::fromActivityPub($note['attachment'][0]['exifData']));
+        $this->assertCount(count($expected), $note['attachment'][0]['exifData']);
+    }
+
+    public function test_malformed_photo_settings_do_not_create_posts(): void
+    {
+        foreach ([[], 'invalid', ['iso' => ['nested']], ['make' => '<b>'], ['model' => str_repeat('x', 129)], ['iso' => ' ']] as $bad) {
+            $this->upload(['postAttachments' => [['filePart' => 'photo', 'mediaExif' => $bad]]],
+                ['photo' => UploadedFile::fake()->image('photo.jpg')])->assertStatus(422);
+        }
+        $this->assertDatabaseCount('posts', 0);
+    }
+
+    #[TestWith([true, false])]
+    #[TestWith([false, true])]
+    public function test_queued_photos_require_consent_at_upload_and_publication(bool $atUpload, bool $atPublication): void
+    {
+        $this->enableVideo();
+        $this->author->settings()->update(['share_photo_exif' => $atUpload]);
+        $this->upload(['postAttachments' => [
+            ['filePart' => 'video', 'mediaExif' => ['model' => 'Ignore video']],
+            ['filePart' => 'photo', 'mediaExif' => ['model' => 'Test camera', 'gps' => 'private']],
+        ]], ['photo' => UploadedFile::fake()->image('photo.jpg'), 'video' => $this->video()])->assertStatus(202);
+        $publication = PendingPostPublication::sole();
+        if ($atUpload) {
+            $this->assertSame([1 => ['model' => 'Test camera']], $publication->payload['prepared_exif']);
+        } else {
+            $this->assertArrayNotHasKey('prepared_exif', $publication->payload);
+        }
+        $this->author->settings()->update(['share_photo_exif' => $atPublication]);
+        $this->artisan('openbook:process-videos', ['--once' => true])->assertSuccessful();
+        $this->assertArrayNotHasKey('prepared_exif', $publication->refresh()->payload);
+        $this->assertNull(Post::sole()->media[1]->photoExif());
     }
 
     public function test_multipart_creation_supports_a_quote_with_an_image(): void
@@ -329,6 +391,7 @@ SH;
     public function test_video_and_mixed_attachments_are_staged_then_published_and_remain_readable(): void
     {
         $this->enableVideo();
+        $this->author->settings()->update(['share_photo_exif' => true]);
         GeoCity::create([
             'geoname_id' => 658225, 'name' => 'Helsinki', 'ascii_name' => 'Helsinki',
             'latitude' => 60.1695, 'longitude' => 24.9354, 'latitude_bucket' => 60, 'longitude_bucket' => 24,
@@ -338,7 +401,7 @@ SH;
         $response = $this->upload(['postContent' => '', 'postVisibility' => 'followers',
             'postGenerator' => ['name' => ' Video app ', 'version' => ' 2.0 '],
             'postAttributes' => ['postLocation' => ['locationLatitude' => 60.1708, 'locationLongitude' => 24.9375]], 'postAttachments' => [
-                ['filePart' => 'image', 'mediaAltText' => 'A lake'], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
+                ['filePart' => 'image', 'mediaAltText' => 'A lake', 'mediaExif' => ['iso' => '250']], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
             ]], ['video' => $this->video(), 'image' => UploadedFile::fake()->image('lake.jpg')])->assertStatus(202);
         $publication = PendingPostPublication::query()->sole();
         $this->assertSame(658225, $publication->payload['location_id']);
@@ -366,6 +429,7 @@ SH;
             ->assertJsonPath('postAttributes.postLocation.locationLatitude', 60.1695)
             ->assertJsonPath('postAttributes.postLocation.locationLongitude', 24.9354)
             ->assertJsonPath('postVisibility', 'followers')->assertJsonPath('postAttachments.0.mediaAltText', 'A lake')
+            ->assertJsonPath('postAttachments.0.mediaExif.iso', '250')
             ->assertJsonPath('postAttachments.1.mediaAltText', 'Waves');
         $this->assertSame([], Storage::disk('local')->allFiles('post-publication'));
         $this->deleteJson('/rest/v1/posts/'.$publication->post_id)->assertNoContent();

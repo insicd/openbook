@@ -51,38 +51,3 @@ application chooses its token lifecycle/storage; do not place the access token
 in a URL or log it. Clear the callback query from browser history after processing.
 Native apps should likewise let AppAuth perform PKCE and token exchange rather
 than reimplementing them.
-
-## Reproducible SDK check
-
-The repository includes a test with the real oidc-client-ts library, an isolated
-SQLite database and a loopback PHP server. Browser login/consent is simulated
-through HTTP with a cookie jar and real CSRF checks; the SDK generates PKCE/state,
-validates the callback and performs token exchange itself. It then reads `/me`
-with the authenticated Person and checks 200/304/401, then closes the access from settings with real CSRF
-validation. It checks that the Bearer and refresh token are rejected while the
-website session stays open. Signing keys are generated automatically during the
-flow; the test verifies encrypted database storage without provisioning key files.
-The test deletes temporary data and does not use the local
-OpenBook database. It is not a React rendering test or an iOS/Android device test.
-
-```sh
-npm install --prefix /tmp/openbook-oauth-sdk oidc-client-ts@^3 --ignore-scripts --no-audit --no-fund
-NODE_PATH=/tmp/openbook-oauth-sdk/node_modules node tests/Client/oauth.cjs
-```
-
-An installed-instance marker is required, as with the other application
-tests. Run this check separately from the installer tests that temporarily remove
-that marker. A loopback listening port and Node.js with fetch/Web Crypto are needed.
-
-## Production-environment check
-
-The same check can boot the application in production:
-
-```sh
-APP_ENV=production OPENBOOK_OAUTH_TEST_ENV=production NODE_PATH=/tmp/openbook-oauth-sdk/node_modules node tests/Client/oauth.cjs
-```
-
-SQLite, keys, sessions and the loopback server remain isolated. The fixture
-verifies that production forces HTTPS, then overrides URL generation and Secure
-cookies only for its HTTP loopback transport. CSRF, PKCE/state and revocation
-are real; this is not a TLS deployment test. Deployments use HTTPS and Secure cookies.

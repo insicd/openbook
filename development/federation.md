@@ -510,7 +510,7 @@ finally bidirectional.
   and `delivery` queues respectively with `--stop-when-empty`, so they exit on
   their own instead of listening indefinitely; `openbook:cron` invokes both in
   sequence, splitting a configurable maximum time budget, and is the command
-  meant to be scheduled (see [Cron and periodic tasks](../docs/configuration.md#cron-and-periodic-tasks)).
+  meant to be scheduled (see [Cron and periodic tasks](../docs/maintenance.md#cron-and-periodic-tasks)).
 - **Search**: the Search page (`/cerca?q=...`, GET form) has two paths.
   If the query is a federated address (`utente@dominio`, with or without a
   leading `@`, `acct:...`, or a profile URL), it is resolved locally if the
@@ -542,7 +542,7 @@ finally bidirectional.
   so their content can be shown even if no local Actor follows them yet:
   without this step a newly discovered profile would often have no posts,
   because the inbox only caches content already considered relevant (see
-  [known limitations](../docs/roadmap.md#known-limitations) below).
+  [known limitations](../docs/roadmap.md#known-limitations)).
 - **Follower/following lists**: the "Followers" and "Following" counters on
   every profile (local or remote) are links to a paginated page with the real
   list (`FollowListQuery`), shared between local profiles (`/@utente/follower`,
@@ -816,23 +816,6 @@ content. Events marked `sensitive` keep descriptions and media behind an
 explicit reveal control. Hashtags used by recent public/unlisted events also
 contribute to the trending ranking alongside post hashtags.
 
-No additional worker is required: event activities use the existing inbox and
-delivery queues processed by `openbook:cron`. After deploying support for a
-new inbox object type, an administrator may retry retained rows previously
-classified as `ignored`, and enqueue `pending` rows missing their jobs
-(for example after a database import), with:
-
-```bash
-php artisan openbook:reprocess-inbox
-```
-
-The command enqueues `ignored` and `pending` items, excluding `processed` and
-`failed` rows. With the database queue, then run
-`php artisan openbook:process-inbox`; with `QUEUE_CONNECTION=sync`, processing
-is immediate. This is not a dry-run and does not deduplicate existing queued
-jobs: it is a manual recovery command. Jobs check for `pending` status before
-processing; unsupported activities return to `ignored`.
-
-Not yet part of the mature product: a real recipient system for direct
-messages (beyond mentions), and advanced federation-debug tools (beyond the
-admin queue panel).
+Event activities use the inbox and delivery queues processed by
+`openbook:cron`. To reprocess retained activities after an upgrade or a
+restore, follow the [recovery procedure](../docs/maintenance.md#recovering-ignored-activities-after-an-update).

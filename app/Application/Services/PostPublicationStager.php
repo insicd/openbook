@@ -6,6 +6,7 @@ use App\Domain\Posts\PendingPostAttachment;
 use App\Domain\Posts\PendingPostPublication;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\AttachmentImageFormats;
+use App\Infrastructure\Media\UploadedPhotoExif;
 use App\Infrastructure\Media\VideoProbe;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ final class PostPublicationStager
     public function __construct(private readonly VideoProbe $videoProbe, private readonly LocalPollPublisher $pollPublisher) {}
 
     /**
-     * @param  array{title?: ?string, content_warning?: ?string, body: string, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images: array<int, UploadedFile>, alt_texts?: array<int, ?string>}  $data
+     * @param  array{title?: ?string, content_warning?: ?string, body: string, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images: array<int, UploadedFile>, alt_texts?: array<int, ?string>, exif_overrides?: array<int, array<string, string>>}  $data
      */
     public function stage(Actor $author, array $data): PendingPostPublication
     {
@@ -46,12 +47,7 @@ final class PostPublicationStager
 
         try {
             DB::transaction(function () use ($publication, $author, $data, $files, $directory): void {
-                $publication->fill([
-                    'actor_id' => $author->id,
-                    'payload' => $this->snapshot($data),
-                    'status' => PendingPostPublication::STATUS_PENDING,
-                ])->save();
-
+                $attachments = [];
                 $containsVideo = false;
                 $altTexts = array_values($data['alt_texts'] ?? []);
 
@@ -82,8 +78,7 @@ final class PostPublicationStager
                         ? $this->videoMetadata(Storage::disk('local')->path($path), $mimeType, $byteSize)
                         : $this->nonVideoMetadata($file, $mediaType, $mimeType);
 
-                    PendingPostAttachment::query()->create(array_merge($metadata, [
-                        'publication_id' => $publication->id,
+                    $attachments[] = array_merge($metadata, [
                         'position' => $position,
                         'disk' => 'local',
                         'path' => $path,
@@ -92,12 +87,19 @@ final class PostPublicationStager
                         'byte_size' => $byteSize,
                         'media_type' => $mediaType,
                         'alt_text' => $altTexts[$position] ?? null,
-                    ]));
+                    ]);
                 }
 
                 if (! $containsVideo) {
                     throw new InvalidArgumentException('Lo staging e\' riservato ai post che contengono almeno un video.');
                 }
+
+                $publication->fill([
+                    'actor_id' => $author->id,
+                    'payload' => $this->snapshot($author, $data),
+                    'status' => PendingPostPublication::STATUS_PENDING,
+                ])->save();
+                $publication->attachments()->createMany($attachments);
             });
         } catch (\Throwable $exception) {
             Storage::disk('local')->deleteDirectory($directory);
@@ -109,9 +111,9 @@ final class PostPublicationStager
     }
 
     /** @return array<string, mixed> */
-    private function snapshot(array $data): array
+    private function snapshot(Actor $author, array $data): array
     {
-        return array_intersect_key($data, array_flip([
+        $payload = array_intersect_key($data, array_flip([
             'title',
             'content_warning',
             'body',
@@ -124,6 +126,12 @@ final class PostPublicationStager
             'poll',
             'generator',
         ]));
+        $exif = UploadedPhotoExif::collect($author, $data['images'], $data['exif_overrides'] ?? []);
+        if ($exif !== []) {
+            $payload['prepared_exif'] = $exif;
+        }
+
+        return $payload;
     }
 
     private function mediaType(string $mimeType): string

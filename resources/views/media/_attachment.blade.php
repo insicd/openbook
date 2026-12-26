@@ -29,5 +29,8 @@
             tabindex="-1"
             data-lightbox-trigger
         >
+        @if ($exif = $media->photoExif())
+            @include('media._exif', ['exif' => $exif])
+        @endif
     </ob-photo>
 @endif

@@ -103,16 +103,39 @@ class SettingsTest extends TestCase
         $this->get(route('settings.edit', ['tab' => ['account']]))->assertOk()->assertViewHas('activeTab', 'profile');
     }
 
+    public function test_account_and_privacy_cards_share_one_form_with_accessible_choices(): void
+    {
+        $user = $this->createFullAccount('alice');
+        $response = $this->actingAs($user)->get(route('settings.edit', ['tab' => 'account']))->assertOk();
+        $page = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+        $form = $page->getElementById('settings-account-form');
+        $this->assertCount(2, $form->querySelectorAll('section.ob-card'));
+        $this->assertCount(1, $form->querySelectorAll('button[type="submit"]'));
+        $this->assertNotNull($form->querySelector('[aria-labelledby="settings-account-title"] #settings-timezone'));
+        $this->assertNotNull($form->querySelector('[aria-labelledby="settings-privacy-title"] #settings-visibility'));
+        foreach ($form->querySelectorAll('input[type="checkbox"]') as $choice) {
+            $this->assertNotNull($form->querySelector('label[for="'.$choice->id.'"]'));
+        }
+        $this->assertSame('settings-exif-help', $page->getElementById('settings-share_photo_exif')->getAttribute('aria-describedby'));
+        foreach ($form->querySelectorAll('[aria-describedby]') as $control) {
+            $this->assertNotNull($page->getElementById($control->getAttribute('aria-describedby')));
+        }
+    }
+
     public function test_account_validation_returns_to_the_account_tab_with_errors_and_entered_values(): void
     {
         $user = $this->createFullAccount('alice');
         $response = $this->actingAs($user)->from(route('settings.edit', ['tab' => 'profile']))
             ->put(route('settings.account.update'), [
                 'locale' => 'it', 'timezone' => 'Invalid/Zone', 'default_post_visibility' => 'followers',
+                'discoverable' => '0', 'manually_approves_followers' => '1',
             ]);
         $response->assertRedirect(route('settings.edit', ['tab' => 'account']))->assertSessionHasErrors('timezone');
-        $this->get($response->headers->get('Location'))->assertOk()->assertViewHas('activeTab', 'account')
+        $form = $this->get($response->headers->get('Location'))->assertOk()->assertViewHas('activeTab', 'account')
             ->assertSee('ob-field__error', false)->assertSee('value="followers" selected', false);
+        $page = HTMLDocument::createFromString($form->getContent(), LIBXML_NOERROR);
+        $this->assertFalse($page->getElementById('settings-discoverable')->hasAttribute('checked'));
+        $this->assertTrue($page->getElementById('settings-manually_approves_followers')->hasAttribute('checked'));
     }
 
     public function test_profile_validation_returns_to_the_profile_tab_with_entered_values(): void
@@ -423,6 +446,40 @@ class SettingsTest extends TestCase
 
         $response = $this->actingAs($alice)->get(route('feed.index'));
         $response->assertDontSee($bob->actor->fresh()->displayName());
+    }
+
+    public function test_photo_exif_preference_is_local_and_requires_an_explicit_choice(): void
+    {
+        $alice = $this->createFullAccount('alice');
+        $bob = $this->createFullAccount('bob');
+        app(FollowManager::class)->follow($this->createRemoteActor('marco'), $alice->actor);
+        Queue::fake();
+        $settings = $alice->settings;
+        $this->assertFalse($settings->share_photo_exif);
+        $account = $settings->only(['locale', 'default_post_visibility', 'discoverable', 'indexable', 'manually_approves_followers']);
+        $url = route('settings.account.update');
+        $this->actingAs($alice);
+        foreach (['1', '0'] as $value) {
+            $this->put($url, $account + ['share_photo_exif' => $value])->assertSessionHasNoErrors();
+            $this->assertSame((bool) $value, $settings->refresh()->share_photo_exif);
+            $this->assertFalse($bob->settings->fresh()->share_photo_exif);
+
+            $response = $this->get(route('settings.edit', ['tab' => 'account']))->assertOk()
+                ->assertSee(__('openbook.settings.share_photo_exif_label'));
+            $page = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+            $checkbox = $page->querySelector('input[type="checkbox"][name="share_photo_exif"]');
+            $this->assertSame((bool) $value, $checkbox->hasAttribute('checked'));
+
+            // A form opened before the new setting was introduced has no such field.
+            $this->put($url, $account)->assertSessionHasNoErrors();
+            $this->assertSame((bool) $value, $settings->refresh()->share_photo_exif);
+        }
+        $this->put($url, $account + ['share_photo_exif' => 'yes'])->assertSessionHasErrors('share_photo_exif');
+        $this->assertFalse($settings->refresh()->share_photo_exif);
+        $response = $this->get(route('settings.edit', ['tab' => 'account']))->assertOk();
+        $page = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+        $this->assertFalse($page->getElementById('settings-share_photo_exif')->hasAttribute('checked'));
+        Queue::assertNotPushed(DeliverActivityJob::class);
     }
 
     public function test_settings_page_exposes_indexable_consent(): void

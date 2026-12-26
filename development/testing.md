@@ -28,7 +28,7 @@ APP_CONFIG_CACHE=/tmp/openbook-rest-tests-config.php php vendor/bin/phpunit
 ```
 
 The real-SDK check with isolated SQLite and a loopback server is described in
-the [client guide](../docs/api/clients.md). It can also boot with APP_ENV=production.
+the [SDK check](#reproducible-sdk-check). It can also boot with APP_ENV=production.
 Run it separately from installer tests that remove the installed marker. MySQL query-plan checks are recorded in
 the [REST analysis](../analysis/REST_SERVICE.md); SQLite does not replace EXPLAIN
 on real plans. iOS/Android devices and interoperability with actual external
@@ -456,10 +456,10 @@ discover, profile photo roll). In particular:
   upload and replacement of the avatar (with removal of the previous file),
   rejection of a non-image file, change of interface language actually applied
   by the middleware, propagation of default visibility to the composer,
-  synchronization of "protected account" between `user_settings` and the Actor,
+  synchronization of "Manually approve new followers" between `user_settings` and the Actor,
   exclusion from suggestions when the account is no longer "discoverable",
   sending of a federated `Update` to remote followers when the public profile,
-  the "Protected account" option, or the `discoverable`/`indexable` flags
+  the "Manually approve new followers" option, or the `discoverable`/`indexable` flags
   change (and its absence when only purely local preferences change); the
   profile image upload service (`ProfileImageUploaderTest`): separate paths for
   avatar/cover, removal of the previous file, type and size validation,
@@ -504,3 +504,38 @@ both states. Video staging/finalization and CLI cases cover held publications,
 no consumed attempts, other authors progressing and resumption after verification.
 Run the Auth, Posts, Comments, Events, Communities, Messaging, Rest, Settings,
 SocialGraph, Reactions and Console suites, then the full suite.
+
+## Reproducible SDK check
+
+The repository includes a test with the real oidc-client-ts library, an isolated
+SQLite database and a loopback PHP server. Browser login/consent is simulated
+through HTTP with a cookie jar and real CSRF checks; the SDK generates PKCE/state,
+validates the callback and performs token exchange itself. It then reads `/me`
+with the authenticated Person and checks 200/304/401, then closes the access from settings with real CSRF
+validation. It checks that the Bearer and refresh token are rejected while the
+website session stays open. Signing keys are generated automatically during the
+flow; the test verifies encrypted database storage without provisioning key files.
+The test deletes temporary data and does not use the local
+OpenBook database. It is not a React rendering test or an iOS/Android device test.
+
+```sh
+npm install --prefix /tmp/openbook-oauth-sdk oidc-client-ts@^3 --ignore-scripts --no-audit --no-fund
+NODE_PATH=/tmp/openbook-oauth-sdk/node_modules node tests/Client/oauth.cjs
+```
+
+An installed-instance marker is required, as with the other application
+tests. Run this check separately from the installer tests that temporarily remove
+that marker. A loopback listening port and Node.js with fetch/Web Crypto are needed.
+
+## Production-environment check
+
+The same check can boot the application in production:
+
+```sh
+APP_ENV=production OPENBOOK_OAUTH_TEST_ENV=production NODE_PATH=/tmp/openbook-oauth-sdk/node_modules node tests/Client/oauth.cjs
+```
+
+SQLite, keys, sessions and the loopback server remain isolated. The fixture
+verifies that production forces HTTPS, then overrides URL generation and Secure
+cookies only for its HTTP loopback transport. CSRF, PKCE/state and revocation
+are real; this is not a TLS deployment test. Deployments use HTTPS and Secure cookies.

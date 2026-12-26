@@ -38,10 +38,11 @@ releases on [about.openb.app](https://about.openb.app).
    and upload it to the folder where you want to install Openbook.
 2. Open it in the browser (`https://your-domain.example.org/setup-openbook.php`).
 3. Complete `/install` (database, instance name, administrator).
-4. Configure cron: see [Configuration](docs/configuration.md#cron-and-periodic-tasks).
+4. Configure cron as described in [Maintenance](docs/maintenance.md#cron-and-periodic-tasks).
+5. [Check mail delivery](docs/install.md#before-opening-registration) before opening registration.
 
 PHP must have the Sodium extension enabled. Full requirements, git/Composer
-install, web server layouts, and updates:
+install and web server layouts:
 **[Install guide](docs/install.md)**.
 
 ## Deploy with Docker Compose or Kubernetes
@@ -63,14 +64,14 @@ been tested on a real Kubernetes cluster.
 
 ## Documentation
 
-- [Install and updates](docs/install.md)
-- [Configuration, cron and database maintenance](docs/configuration.md)
-- [Usage, profiles and polls](docs/architecture.md)
-- [Instance statistics](docs/architecture.md#stats)
+- [Install](docs/install.md) · [Updates](docs/updates.md)
+- [Configuration](docs/configuration.md) · [Maintenance](docs/maintenance.md)
+- [Usage, profiles and polls](docs/usage.md)
+- [Backup and recovery](docs/backup.md) · [Troubleshooting](docs/troubleshooting.md)
 - [Federation](docs/federation.md)
 - [Security](docs/security.md)
 - [Experimental REST API and OAuth](docs/api/README.md)
-- [Roadmap](docs/roadmap.md)
+- [Limitations](docs/roadmap.md)
 - Full index: [`docs/README.md`](docs/README.md)
 
 For code contributions: [developer guides](development/README.md).

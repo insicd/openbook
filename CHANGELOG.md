@@ -19,217 +19,124 @@ la [roadmap](docs/roadmap.md).
 ## [26.48.rc1]
 
 ### Added
-- Nella timeline e nel dettaglio dei post le foto si sfogliano con gesti,
-  frecce o tastiera. Le nuove anteprime arrivano a 900 px sul lato lungo.
-  Se una foto non si carica, si può leggere il testo alternativo e riprovare
-  anche nel visualizzatore a piena risoluzione.
-- La pagina pubblica Crediti raccoglie fonti e licenze dei componenti e dei
-  dati usati da Openbook. Si apre dal menu laterale o dal fondo della pagina.
-- Post, commenti e risposte sul web hanno un editor visuale per grassetto,
-  corsivo, barrato e codice in linea. Il testo viene salvato in Markdown.
-- Le app possono scegliere con `Accept-Language` la lingua delle notifiche REST,
-  degli avvisi automatici sui contenuti sensibili e della dicitura per gli utenti
-  cancellati senza modificare la lingua dell’account.
-- Le app REST possono citare un post con `postQuotedPostId`. Le risposte
-  includono in `postQuotedPost` un solo livello di citazione, se visibile a chi legge.
-- Mastodon e gli altri server compatibili con FEP-044f possono citare
-  i post pubblici locali. OpenBook approva automaticamente le richieste
-  valide e revoca il permesso se il post viene eliminato o reso non pubblico.
-- Le foto HDR federate mantengono il JPEG Ultra HDR e segnalano l’AVIF
-  a piena risoluzione tramite `schema:encoding`. In ricezione OpenBook
-  preferisce questa alternativa e riconosce le rappresentazioni multiple
-  dello stesso allegato secondo la bozza FEP-1311.
-- Da Admin → Immagini si può attivare libvips per conservare l’HDR dei
-  JPEG Ultra HDR e degli AVIF HDR compatibili negli allegati e nelle copertine degli eventi.
-  Se fallisce la conversione della principale o della miniatura, OpenBook
-  riprova con GD. L’immagine Docker
-  include ora GD con supporto AVIF.
-- Le istanze con libvips attivo o GD in grado di leggere AVIF accettano immagini
-  AVIF negli allegati e nelle copertine degli eventi, anche tramite le API
-  REST di creazione dei post.
-- In Admin → Applicazioni gli amministratori possono confrontare i post
-  pubblici per app, piattaforma e versione dichiarate negli ultimi 7, 30 o
-  90 giorni, con conteggi separati per autori locali e remoti.
-- Il dettaglio web del post mostra a destra degli hashtag l’applicazione di origine
-  e l’eventuale piattaforma, per esempio «Pubblicato tramite ImagoBook (iOS)».
-- OpenBook invia e riceve l’applicazione di origine dei post tramite
-  `generator` in ActivityPub. La versione, se indicata, è consultabile sui
-  post pubblici anche se non compare nelle risposte REST.
-- Le app possono indicare nome, piattaforma e versione con `postGenerator`
-  alla creazione di un post via REST, anche con allegati. Il server rimuove
-  gli spazi iniziali e finali prima di verificare le lunghezze. Le risposte REST
-  mostrano solo nome e piattaforma quando disponibili.
-- Per i nuovi post pubblicati dal sito, OpenBook registra il nome del
-  software, la piattaforma web e la versione in uso al momento dell’invio.
-- Le app possono elencare le conversazioni private in ordine di ultima
-  attività con anteprima, stato di lettura e possibilità di risposta.
-- Le app possono scorrere lo storico di una chat privata con `before` e
-  recuperare i nuovi arrivi con `after`, senza segnare i messaggi come letti.
-- Le app possono consultare il dettaglio di una conversazione e confermare
-  la lettura fino a un messaggio ricevuto. La consultazione lascia invariata
-  la lettura. Una conferma arretrata da un altro dispositivo non fa
-  ricomparire messaggi già letti.
-- Le app possono inviare messaggi privati via REST a una persona o in una
-  conversazione esistente. Ogni messaggio può includere testo, un post,
-  un profilo, un evento o un hashtag. L’invio lascia invariata la lettura
-  dei messaggi precedenti.
-- Ogni condivisione ricevuta in chat ha una notifica distinta, anche quando
-  è accompagnata da testo. I messaggi di solo testo continuano a usare
-  una notifica per conversazione. La chat segna come lette solo le notifiche
-  fino all’ultimo messaggio visualizzato.
-- **Condivisioni nei messaggi privati federati**. Openbook invia e riceve
-  post, profili, eventi e hashtag tramite `attachment`, mantenendo un link
-  leggibile anche senza testo. I link ai profili remoti puntano al server
-  di origine. In ricezione resta il supporto ai riferimenti FEP-e232.
-  La chat mostra la scheda se il destinatario può accedere al contenuto.
-  Se i riferimenti sono discordanti, conserva il testo e i link originali.
-- Le chat e le anteprime dei messaggi mostrano gli hashtag condivisi.
-  Il riferimento apre la pagina del tag senza seguirlo automaticamente
-  né aggiungere il messaggio al feed pubblico.
-- **Hashtag nelle API REST**: dettaglio, elenco paginato dei tag seguiti
-  e classifica delle tendenze come sul web. La ricerca senza filtro include
-  profili e hashtag. Con `type=hashtag` o `type=profile` si ottiene una sola
-  sezione. Ogni hashtag include lo stato di follow dell’utente.
-- **Follow degli hashtag via REST**: i client possono consultare lo stato,
-  seguire e smettere di seguire un hashtag con GET, PUT e DELETE su
-  `/rest/v1/hashtags/{tag}/follow`. Come sul web, è possibile seguire
-  anche un tag che l’istanza non conosce ancora.
-- **Post remoti dalla ricerca per URL**: incollando il link di un post Mastodon
-  o ActivityPub, Openbook recupera autore e contenuto e apre la copia locale.
-  I link alle risposte aprono il commento nel thread, rispettando visibilità
-  e blocchi dell’istanza.
-- **Posizione nei nuovi post via REST**: l'app può inviare latitudine e longitudine
-  facoltative. OpenBook associa la città vicina e salva nome, regione, paese e
-  coordinate della città, anche nei post con allegati e video. Se non trova una
-  città, pubblica il post senza posizione.
-- **Collezioni personali di post e profili**: salvataggio e rimozione dal menu
-  sotto i post o dai tre puntini di un profilo. Le raccolte pubbliche e
-  private hanno una descrizione facoltativa con Markdown, hashtag e menzioni,
-  visibile anche nell’elenco. Un occhio barrato indica le raccolte private nel selettore.
-  I profili salvati compaiono sopra i post, con il comando Segui e lo stato
-  del follow. I post continuano a rispettare visibilità e preferenze dell’autore.
-  Le risposte REST dei post indicano se l’utente li ha salvati in una collezione.
-- **Collezioni via REST** per consultare le raccolte dei profili, gestire le
-  proprie e salvare o rimuovere post e profili anche dall’app Mobile.
-  Le liste delle collezioni avanzano con `after` sia nelle API sia sul Web.
-- **Collezioni di profili Mastodon** nel tab Collezioni dei profili remoti.
-  Le raccolte pubbliche elencate mantengono l’ordine scelto dal curatore e
-  vengono aggiornate a richiesta con una cache di 24 ore.
-- **Collezioni pubbliche via ActivityPub**. Le istanze OpenBook si scambiano
-  raccolte di profili e post pubblici. I peer scoprono le raccolte dal profilo
-  del curatore e ricevono gli aggiornamenti delle voci pubblicabili.
-  Le voci sconosciute vengono recuperate all’apertura di una collezione remota.
-  La preferenza sui suggerimenti e sulle ricerche decide l’esito delle richieste
-  di inclusione sugli account OpenBook, che ricevono una notifica in entrambi i casi.
-  Gli aggiornamenti federati invalidano la cache delle raccolte e le modifiche
-  alla descrizione vengono inviate ai peer.
-- **Profili Friendica e altri profili senza `canFeature`** nelle collezioni
-  pubbliche scambiate tra istanze OpenBook, nel rispetto di rifiuti e revoche.
-- **Post per hashtag via REST** tramite `/rest/v1/hashtags/{tag}/posts`, con
-  paginazione cronologica e i normali controlli di visibilità dei post.
-- **Notifiche via REST** in `/rest/v1/me/notifications`, con lista paginata,
-  conteggio delle non lette e stato di lettura aggiornabile per una o tutte.
-- **Ricerca profili REST** tramite `/rest/v1/search`, con persone, bot, feed e
-  community già noti all’istanza secondo le regole di ricerca del sito.
+
+- **Gallerie fotografiche** — Nella timeline e nel dettaglio del post puoi
+  sfogliare le foto con gesti, frecce o tastiera. Se una foto non si carica,
+  puoi leggerne la descrizione e riprovare anche a schermo intero.
+- **Dati di scatto** — Nella galleria e a schermo intero puoi consultare i dati
+  di scatto disponibili, anche per foto di altri server (FEP-ee3a). Puoi
+  condividerli per le nuove foto attivando l’opzione in «Account e privacy».
+  GPS, data e numeri di serie restano esclusi. Le app possono leggere e
+  indicare i dati per foto con `mediaExif`.
+- **Foto AVIF e HDR** — Puoi caricare immagini AVIF nei post e nelle copertine
+  degli eventi sulle istanze compatibili. Da Admin → Immagini, chi gestisce
+  l’istanza può attivare libvips per preservare l’HDR delle foto supportate.
+- **Editor visuale** — Puoi applicare grassetto, corsivo, barrato e codice
+  direttamente mentre scrivi post, commenti e risposte sul web.
+- **Citazioni tra server e app** — Mastodon e gli altri server compatibili
+  con FEP-044f possono citare i tuoi post pubblici con approvazione automatica.
+  Se elimini il post o lo rendi non pubblico, il permesso viene revocato.
+  Le app possono creare e leggere citazioni tramite le API REST.
+- **Ricerca per link** — Incolla l’indirizzo di un post di un altro server
+  per aprirlo su OpenBook. Se il link porta a una risposta, la ritrovi
+  nel contesto della discussione.
+- **Collezioni di post e profili** — Puoi creare raccolte private o pubbliche,
+  descriverle e gestirle anche dalle app. Puoi sfogliare quelle pubbliche
+  di altre istanze OpenBook e le raccolte di profili di Mastodon.
+  Le richieste di inclusione del tuo profilo generano una notifica e seguono
+  le tue preferenze di ricerca e suggerimenti.
+- **Condivisioni in chat** — Puoi inviare post, profili, eventi e hashtag
+  anche a persone su altri server. Ogni condivisione ha una notifica distinta.
+  La scheda è visibile solo a chi ha accesso al contenuto.
+- **Origine dei post** — Accanto agli hashtag puoi vedere con quale app
+  e su quale piattaforma è stato pubblicato il post. Le app possono indicarlo
+  con `postGenerator` e l’informazione viene condivisa anche tra server.
+- **Statistiche sulle app** — In Admin → Applicazioni puoi confrontare le app,
+  le piattaforme e le versioni dichiarate nei post pubblici degli ultimi
+  7, 30 o 90 giorni, distinguendo gli autori locali da quelli remoti.
+- **Messaggi privati via REST** — Le app possono mostrare le conversazioni
+  e lo storico, inviare messaggi e condivisioni e confermare la lettura
+  fino a un messaggio preciso.
+- **Notifiche via REST** — Le app possono mostrare le notifiche e il conteggio
+  delle non lette e segnarle come lette singolarmente o tutte insieme.
+  Con `Accept-Language` possono scegliere la lingua delle notifiche e degli
+  avvisi automatici senza cambiare quella dell’account.
+- **Ricerca e hashtag via REST** — Le app possono cercare profili e hashtag,
+  mostrare le tendenze e i post di un tag e gestire gli hashtag seguiti,
+  anche quando il tag non è ancora noto all’istanza.
+- **Posizione nei post via REST** — Le app possono associare ai post la città
+  più vicina, anche se contengono foto o video. OpenBook salva le coordinate
+  della città, senza conservare la posizione precisa inviata dall’app.
+- **Crediti** — Dal menu laterale o dal fondo della pagina puoi consultare
+  le fonti e le licenze dei componenti e dei dati usati da OpenBook.
 
 ### Changed
-- Nel compositore web la visibilità del post è in alto a destra sopra il testo.
-  Le emoji sono accanto alla formattazione. Ogni allegato ha un campo per il
-  testo alternativo e si può rimuovere singolarmente. I controlli di sondaggio
-  e posizione sono più compatti.
-- OpenBook importa fino a 20 allegati per contenuto federato, indipendentemente
-  dal limite configurato nel pannello per le pubblicazioni locali.
-- Dal web e dalle REST si possono citare solo post pubblici o non elencati
-  fuori dalle community private. Se l’originale diventa riservato, OpenBook
-  lo nasconde e smette di inserirne il link nelle nuove risposte federate.
-- Per migliorare la compatibilità con Mastodon, le nuove foto JPEG, WebP e
-  AVIF vengono pubblicate in WebP 91. Con libvips, le foto HDR riconosciute
-  senza trasparenza usano AVIF HDR 90 a piena risoluzione sul web e via REST
-  e JPEG Ultra HDR 90 in ActivityPub. Le miniature
-  locali usano AVIF 80 o WebP 88 quando disponibile. I PNG restano senza
-  perdita e le GIF invariate. Nessuna modifica alle foto già pubblicate.
-- **Modifica incompatibile nelle notifiche REST**. Per `directMessage` e
-  `contentShared`, `notificationTarget` usa `conversationId` e `messageId`
-  al posto di `postId`. Le condivisioni includono `notificationShare` solo
-  finché il destinatario può accedere al contenuto.
-- La Home e la timeline REST includono i post e i rilanci già visibili degli
-  account con richiesta di follow in attesa. I post riservati ai follower
-  restano accessibili solo dopo l'accettazione.
-- **Payload REST dei post più tolleranti**: creazione e modifica ignorano i campi
-  sconosciuti, anche nei metadati annidati e nelle richieste multipart. I campi
-  riconosciuti mantengono le normali validazioni.
-- **Intestazione dei profili più compatta**: bio e campi aggiuntivi sono mostrati
-  solo nel tab Post; data d’iscrizione accanto allo username e pulsante Modifica profilo
-  accanto al menu delle azioni.
-- **Immagine Docker predefinita**: `compose.yaml` usa `skeyby/openbook:latest`,
-  aggiornato a ogni release stabile. Per fissare una versione si può impostare
-  `OPENBOOK_IMAGE`.
+
+- **Modifica incompatibile per le app REST** — Per le notifiche
+  `directMessage` e `contentShared`, i client devono usare `conversationId`
+  e `messageId` al posto di `postId` in `notificationTarget` per aprire
+  il messaggio corretto. Il campo `notificationShare` è presente solo
+  se chi riceve la notifica può accedere al contenuto.
+- **Composizione dei post** — Sul web trovi la visibilità sopra il testo
+  e le emoji accanto alla formattazione. Puoi descrivere e rimuovere ogni
+  allegato separatamente. Sondaggi e posizione occupano meno spazio.
+- **Profilo e privacy** — La scheda «Account e privacy» separa le preferenze
+  personali dalle scelte su chi può seguirti, scriverti e vedere i tuoi post.
+  Nei profili, bio e informazioni aggiuntive compaiono solo nella scheda Post.
+- **Post con molti allegati** — Puoi vedere fino a 20 allegati per contenuto
+  ricevuto da altri server. Per i post locali il limite resta configurabile
+  e il valore predefinito resta di 4 allegati.
+- **Qualità delle foto** — Le nuove anteprime arrivano a 900 px sul lato lungo.
+  Per migliorare la compatibilità con Mastodon, OpenBook usa WebP per le nuove
+  foto SDR da JPEG, WebP e AVIF. PNG e GIF mantengono il proprio formato.
+- **HDR tra server** — Con libvips, le foto HDR compatibili senza trasparenza
+  sono disponibili in AVIF sul web e nelle app. Gli altri server ricevono
+  un JPEG Ultra HDR e possono scegliere anche l’AVIF a piena risoluzione.
+  OpenBook preferisce l’AVIF quando riceve entrambe le versioni.
+- **Visibilità delle citazioni** — Sul web e nelle app puoi citare solo post
+  pubblici o non elencati, fuori dalle community private. Se l’originale
+  diventa riservato, OpenBook lo nasconde e smette di diffonderne il link.
+- **Richieste di follow in attesa** — Nella Home e nelle app puoi già vedere
+  i post e i rilanci accessibili mentre aspetti la conferma. I post per
+  i soli follower restano riservati fino all’accettazione.
+- **Compatibilità REST** — Le app possono creare e modificare post anche
+  se inviano campi che il server ancora non riconosce.
+- **Installazioni Docker** — Docker Compose usa per impostazione
+  predefinita l’ultima versione stabile di `skeyby/openbook`. Per mantenere
+  una versione specifica imposta `OPENBOOK_IMAGE`. L’immagine include GD con supporto AVIF.
 
 ### Fixed
-- Nel composer la posizione e la cronologia delle modifiche vengono azzerate
-  alla chiusura. Le emoji funzionano anche nella finestra di composizione e
-  il testo letterale con tag o entità HTML viene preservato.
-- Le conversazioni con account remoti cancellati mostrano «Utente cancellato»
-  sul web e restano consultabili in sola lettura. Le REST espongono
-  `personStatus` in `PersonReference` e distinguono `deleted` da `inactive`
-  senza mostrare l’identificativo tecnico di anonimizzazione.
-- Le citazioni ricevute da Mastodon mostrano una sola scheda anche quando
-  il post originale è locale. Se OpenBook non riesce a mostrarlo, conserva
-  il link nel testo. «Recupera aggiornamenti» corregge anche le copie già importate.
-- Ora puoi condividere in chat anche i profili dei bot remoti, dei gruppi
-  e dei feed. Le app ricevevano un errore 422 anche per profili disponibili.
-  Le comunità locali private e gli account sospesi restano esclusi.
-- I messaggi privati federati e le loro modifiche rispettano le preferenze
-  del destinatario. Con «Solo i tuoi follower» serve un follow accettato.
-- Per le chat esistenti, l’aggiornamento corregge le posizioni di lettura
-  riferite a messaggi propri senza segnare come letti gli arrivi successivi.
-- Se una modifica in chat sostituisce un post con un link non raggiungibile,
-  OpenBook conserva il nuovo link nel testo e rimuove la vecchia anteprima.
-- Una risposta privata federata indirizzata a un’altra persona va nella
-  chat con il nuovo destinatario. Una menzione nel testo non dà accesso
-  alla chat o al messaggio tramite il suo link. Un aggiornamento remoto
-  non può rendere pubblico un messaggio privato.
-- La chat applica anche gli aggiornamenti del solo allegato ricevuti
-  nello stesso secondo. Se il database confonde due hashtag con accenti
-  diversi, viene conservato il link originale senza mostrare il tag errato.
-- Dopo l’invio di un evento in chat, ricaricare la pagina non ripropone
-  l’evento nel modulo di invio.
-- La chat segna i messaggi come letti quando compaiono nella scheda visibile.
-  Inviare un messaggio o caricare la conversazione in background lascia
-  invariati i messaggi non letti e le relative notifiche.
-- La chat verifica i permessi di chi legge prima di mostrare le schede
-  dei contenuti condivisi, anche dopo un cambio di visibilità.
-- **Commenti federati**. Le istanze possono recuperare il thread di un post
-  OpenBook tramite la collezione ActivityPub `replies`, dalle risposte più
-  recenti. Il totale include le risposte federate annidate e la migrazione
-  riallinea i post esistenti.
-- **Inoltro delle risposte federate**. OpenBook inoltra ai follower remoti
-  dell’autore del post originale anche le risposte pubbliche o non elencate
-  ai commenti annidati quando
-  l’attività può essere verificata con la firma originale. Le modifiche e le
-  cancellazioni verificabili seguono lo stesso percorso per i commenti inoltrati.
-- **Destinatari dei commenti federati**. Le risposte raggiungono l’autore
-  del post originale, l’autore del commento a cui si risponde e le persone
-  menzionate, con destinatari JSON e consegne coerenti. La modifica raggiunge
-  anche le menzioni rimosse. Il modulo di risposta propone le menzioni del
-  messaggio precedente, che restano modificabili.
-- **Contatori dei post via ActivityPub**: il JSON dei post locali pubblici e
-  non elencati espone i totali di Mi piace, commenti e condivisioni, comprese
-  le citazioni nel totale delle condivisioni.
-- **Modifiche federate inoltrate**: OpenBook può aggiornare un post remoto già
-  noto con la versione verificata all’origine quando l’ID dell’Update rimanda
-  direttamente al post.
-- **Video PeerTube federati**: i nuovi import riconoscono la copertina e
-  mostrano il player PeerTube al clic su Riproduci. Se il server di origine
-  disabilita il player incorporato, la copertina rimanda al video originale.
-- **Conferma dei follow federati**: i follow in attesa vengono ricontrollati con
-  intervalli crescenti senza registrare l’attesa come errore del job.
-- **Prestazioni del feed personale con hashtag seguiti**: su MySQL, quando le
-  altre fonti riempiono già la pagina, la ricerca limita gli hashtag ai post
-  pubblici abbastanza recenti da entrarvi. Se serve completare la pagina, la
-  ricerca può estendersi allo storico. Per chi non segue hashtag, viene saltata.
-- **Orientamento delle foto JPEG**: gli allegati e le miniature rispettano
-  l’orientamento EXIF, anche quando i metadati vengono rimossi al caricamento.
+
+- **Riservatezza delle chat** — Anche i messaggi federati e le loro modifiche
+  rispettano le preferenze del destinatario. Una menzione non dà accesso
+  alla chat e una modifica remota non può rendere pubblico un messaggio privato.
+- **Messaggi non letti** — Aprire una chat in secondo piano o rispondere
+  non segna come letti i messaggi non visualizzati. Lo stato di lettura
+  resta coerente anche tra dispositivi diversi.
+- **Condivisioni in chat** — Puoi condividere anche profili disponibili
+  di bot, gruppi e feed. Le anteprime si aggiornano quando cambiano
+  il contenuto o i permessi di accesso.
+- **Account cancellati** — Le conversazioni con utenti remoti cancellati
+  restano consultabili in sola lettura. Al posto del codice tecnico compare
+  «Utente cancellato». Le app possono distinguere gli account cancellati
+  da quelli inattivi tramite `personStatus`.
+- **Citazioni da Mastodon** — Il post citato compare una sola volta, anche
+  se è locale. Per correggere una copia già importata, usa
+  «Recupera aggiornamenti». Se il post non è disponibile, resta il link.
+- **Composizione dei post** — Alla chiusura si azzerano posizione e cronologia
+  delle modifiche. Le emoji funzionano anche nella finestra di composizione
+  e il testo che contiene codice HTML resta fedele a quanto scritto.
+- **Discussioni tra server** — Le risposte, anche annidate, raggiungono
+  gli autori e le persone menzionate. Gli altri server possono ricostruire
+  la discussione e vedere i totali di commenti, Mi piace e condivisioni.
+- **Aggiornamenti da altri server** — OpenBook recupera anche le modifiche
+  inoltrate verificabili all’origine e ricontrolla le richieste di follow
+  rimaste in attesa.
+- **Video PeerTube** — I nuovi post mostrano la copertina e permettono di
+  riprodurre il video su OpenBook o di aprirlo su PeerTube se il server
+  ha disattivato la riproduzione incorporata.
+- **Orientamento delle foto** — Le immagini JPEG e le loro anteprime
+  mantengono l’orientamento corretto anche dopo la rimozione dei metadati.
 
 ## [26.48] - Happy Nacho
 

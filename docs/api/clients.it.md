@@ -51,38 +51,3 @@ L'applicazione sceglie durata/storage del proprio stato client; non inserire
 il token negli URL o nei log. Dopo il ritorno rimuovere la query della callback
 dalla cronologia del browser. Anche nelle app native lasciare che AppAuth
 esegua PKCE e scambio token, senza riscriverli.
-
-## Verifica SDK riproducibile
-
-Il repository contiene una prova con oidc-client-ts reale, SQLite isolato e un
-server PHP su loopback. Login e consenso browser sono simulati tramite HTTP,
-cookie jar e controlli CSRF reali; l'SDK genera PKCE/state, verifica la callback
-e scambia il codice. Poi legge `/me` con la Person autenticata, verifica
-200/304/401 e chiude l’accesso dalla pagina delle impostazioni con CSRF reale. Verifica che Bearer
-e rinnovo siano rifiutati e che il sito resti aperto. Le chiavi sono generate
-automaticamente durante il flusso: il test verifica che siano cifrate nel database,
-senza predisporre file di chiavi. I dati
-temporanei vengono eliminati; non viene usato il database OpenBook locale.
-Non è una prova di rendering React o su dispositivi iOS/Android.
-
-```sh
-npm install --prefix /tmp/openbook-oauth-sdk oidc-client-ts@^3 --ignore-scripts --no-audit --no-fund
-NODE_PATH=/tmp/openbook-oauth-sdk/node_modules node tests/Client/oauth.cjs
-```
-
-Serve il marker dell'istanza locale installata, come per gli altri test.
-Eseguire questa prova separatamente dai test installer, che rimuovono il marker
-temporaneamente. Servono una porta loopback e Node.js con fetch/Web Crypto.
-
-## Verifica con ambiente production
-
-La stessa prova è eseguibile con bootstrap in produzione:
-
-```sh
-APP_ENV=production OPENBOOK_OAUTH_TEST_ENV=production NODE_PATH=/tmp/openbook-oauth-sdk/node_modules node tests/Client/oauth.cjs
-```
-
-SQLite, chiavi, sessioni e server loopback restano isolati. La fixture verifica
-che la produzione forzi HTTPS, poi usa URL HTTP e cookie non Secure soltanto
-nel trasporto loopback isolato. CSRF, PKCE/state e revoca sono reali; non è una
-verifica del deploy TLS. Nel deploy usare HTTPS e cookie Secure.

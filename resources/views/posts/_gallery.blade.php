@@ -7,6 +7,9 @@
                     <img src="{{ $photo->displayUrl() }}" alt="{{ $photo->alt_text }}" loading="lazy"
                         @if ($photo->width > 0 && $photo->height > 0) width="{{ (int) $photo->width }}" height="{{ (int) $photo->height }}" @endif>
                 </button>
+                @if ($exif = $photo->photoExif())
+                    @include('media._exif', ['exif' => $exif])
+                @endif
             </ob-photo>
         @endforeach
     </div>

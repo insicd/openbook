@@ -3,7 +3,7 @@
   "info": {
     "title": "OpenBook REST API",
     "version": "0.1.0-draft",
-    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, conversations, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields. Further resources are planned for later sprints."
+    "description": "Experimental REST API for authenticated independent OpenBook applications. Covers instance metadata, current user, persons, search, collections, notifications, conversations, private messages, posts, post comments and follow relationships, including production installations. Property names and case-sensitive enum values use lowerCamelCase; OAuth protocol fields retain their standard wire names. Creation inputs use separate New<Entity> schemas with independently defined required and nullable fields."
   },
   "paths": {
     "/.well-known/oauth-authorization-server": {
@@ -12551,6 +12551,9 @@
             ],
             "description": "Height in pixels when known."
           },
+          "mediaExif": {
+            "$ref": "#/components/schemas/MediaExif"
+          },
           "mediaAltText": {
             "type": [
               "string",
@@ -12558,6 +12561,62 @@
             ],
             "description": "Alternative text when available."
           }
+        }
+      },
+      "MediaExif": {
+        "type": "object",
+        "description": "Camera settings reported for this photo by the publisher. Omitted when unavailable. Values may include units and are intended for display.",
+        "properties": {
+          "make": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "lensMake": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "lensModel": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "focalLength": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "focalLengthIn35mmFilm": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "fNumber": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "exposureTime": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "iso": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "exposureBiasValue": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "flash": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "example": {
+          "model": "Example Camera",
+          "fNumber": "f/2.8",
+          "iso": "400",
+          "exposureTime": "1/250 s"
         }
       },
       "PostGenerator": {
@@ -13399,6 +13458,68 @@
           "commentContent": "Thank you for sharing this walk."
         }
       },
+      "NewMediaExif": {
+        "type": "object",
+        "description": "Optional camera details for one photo. Each supplied field takes precedence over the corresponding value extracted from the file. Missing fields may be filled from the file. Sharing must be enabled in the account privacy settings. The server ignores these details for other media and when sharing is disabled. Clients cannot enable sharing through this request. Values must be nonblank strings without angle brackets, control or formatting characters. Unknown keys are ignored.",
+        "additionalProperties": true,
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "lensMake": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "lensModel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "focalLength": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "focalLengthIn35mmFilm": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "fNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "exposureTime": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "iso": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "exposureBiasValue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "flash": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
       "NewPostAttachment": {
         "type": "object",
         "description": "Unknown properties are ignored. Input describing one file supplied in the same multipart creation request. The server assigns the resulting media identifier. AVIF image uploads depend on instance support. The published format may differ from the upload. For example, an SDR AVIF photo may be served as WebP and an Ultra HDR JPEG may be served as AVIF.",
@@ -13415,6 +13536,9 @@
             },
             "description": "Case-sensitive name of one binary file part in this request. The name post is reserved. A file part cannot be referenced more than once; unreferenced files are ignored. Existing media IDs, URLs and nested file arrays are not accepted."
           },
+          "mediaExif": {
+            "$ref": "#/components/schemas/NewMediaExif"
+          },
           "mediaAltText": {
             "type": [
               "string",
@@ -13426,7 +13550,11 @@
         },
         "example": {
           "filePart": "attachment1",
-          "mediaAltText": "The lake surrounded by mountains."
+          "mediaAltText": "The lake surrounded by mountains.",
+          "mediaExif": {
+            "fNumber": "f/2.8",
+            "iso": "400"
+          }
         }
       },
       "PostPublication": {

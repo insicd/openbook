@@ -27,6 +27,12 @@ unrelated refactors.
 
 ## Analysis and documentation
 
+- Write the main guides in `docs/` for instance administrators. Organize them
+  around decisions, operational steps, consequences and checks. Keep end-user
+  instructions in `docs/usage*.md`, external client contracts in `docs/api/`,
+  implementation and testing in `development/`, and planning in `analysis/`.
+  Link to a procedure instead of repeating it. Check relative links and anchors
+  in both languages when moving sections.
 - OpenAPI specifications in `docs/api/` are public documentation for external
   API consumers. Describe only the public contract: resources, fields, types,
   constraints, behavior and examples. Never include database tables or columns,

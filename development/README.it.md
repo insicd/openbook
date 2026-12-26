@@ -8,6 +8,7 @@ in `docs/`; decisioni, analisi e resoconti delle issue in `analysis/`.
 
 - [Architettura e componenti applicativi](architecture.it.md)
 - [Implementazione della federazione](federation.it.md)
+- [Interoperabilità ActivityPub](activitypub.it.md)
 - [Test e verifiche locali](testing.it.md)
 - [Preparare una release](releases.it.md)
 - [Creare e pubblicare le immagini Docker](docker.it.md)

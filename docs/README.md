@@ -1,22 +1,37 @@
-# Openbook documentation
+> [OpenBook](../README.md) · [Italiano](README.it.md)
 
-> Italiano: [`README.it.md`](README.it.md) · Repository: [`README.md`](../README.md)
+# Operate an OpenBook instance
 
-Guides for using Openbook and administering an instance, grouped by topic.
+Choose a task below. If a running site has a problem, start with
+[troubleshooting by symptom](troubleshooting.md).
 
-| Topic | File |
+## Install and update
+
+- [Shared hosting or your own server](install.md) — requirements, guided
+  or command-line installation, web server and mail.
+- [Docker Compose](docker.md) — prebuilt image, volumes and services.
+- [Kubernetes with Helm](kubernetes.md) — single replica, validated locally
+  without a cluster test.
+- [Update an instance](updates.md) — checks before and after deployment.
+
+## Run the service
+
+| I need to… | Guide |
 |---|---|
-| Docker Hub installation, configuration, services and updates | [`docker.md`](docker.md) |
-| Kubernetes with Helm (local rendering validated; no cluster test) | [`kubernetes.md`](kubernetes.md) |
-| Install, requirements, web server, updates | [`install.md`](install.md) |
-| Configuration, post locations, cron, database maintenance and Stats cache | [`configuration.md`](configuration.md) |
-| Usage, profiles, polls, World and Stats | [`architecture.md`](architecture.md) |
-| Federation, communities, events | [`federation.md`](federation.md) |
-| Security and privacy | [`security.md`](security.md) |
-| Experimental REST API, OAuth and first-sprint scope | [`api/README.md`](api/README.md) |
-| Roadmap and known limitations | [`roadmap.md`](roadmap.md) |
+| Open registration, control guest access or delegate moderation | [Administration](administration.md) |
+| Change environment settings or enable post locations | [Server configuration](configuration.md) |
+| Configure limits, HDR images, video or an S3 bucket | [Media](media.md) |
+| Understand incoming content, manage relays and handle reports | [Federation](federation.md) |
+| Check which Fediverse proposals are supported | [FEP coverage](standards.md) |
+| Schedule cron, free space or refresh statistics | [Maintenance](maintenance.md) |
+| Check access, email and connected applications | [Security](security.md) |
+| Make a copy or recover service | [Backup and recovery](backup.md) |
 
-Release history stays in [`CHANGELOG.md`](../CHANGELOG.md) (Italian).
-Vulnerability reports: [`SECURITY.md`](../SECURITY.md).
-How to contribute: [`CONTRIBUTING.md`](../CONTRIBUTING.md).
-Developer references: [development/](../development/README.md).
+## Other resources
+
+- Site users — [Usage](usage.md) and [limitations](roadmap.md).
+- Application integrators — [REST API and OAuth](api/README.md).
+- Project contributors — [Development](../development/README.md)
+  and [contributing](../CONTRIBUTING.md).
+- [Release notes](../CHANGELOG.md) · [Report a vulnerability](../SECURITY.md)
+  · [Project](../README.md)

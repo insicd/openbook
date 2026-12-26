@@ -13,11 +13,33 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesExifPhoto;
 use Tests\TestCase;
 
 class PostControllerTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase;
+    use CreatesAccounts, CreatesExifPhoto, RefreshDatabase;
+
+    public function test_web_upload_reads_only_technical_tags_on_new_photos_with_consent(): void
+    {
+        if (! function_exists('exif_read_data')) {
+            $this->markTestSkipped('JPEG metadata requires ext-exif.');
+        }
+        Storage::fake('public');
+        $user = $this->createFullAccount('photographer');
+        $this->actingAs($user)->post(route('posts.store'), [
+            'body' => 'Portrait', 'visibility' => 'public', 'images' => [$this->exifPhoto()],
+        ])->assertSessionHasNoErrors();
+        $post = Post::sole();
+        $this->assertNull($post->media()->sole()->photoExif());
+        $user->settings()->update(['share_photo_exif' => true]);
+        $post = app(PostComposer::class)->update($user->actor, $post, [
+            'body' => 'Portraits', 'images' => [$this->exifPhoto()],
+        ]);
+        $this->assertNull($post->media[0]->photoExif());
+        $this->assertEquals(['make' => 'ABC', 'model' => 'X10', 'iso' => '400', 'fNumber' => 'f/2.8', 'exposureTime' => '1/250'],
+            $post->media[1]->photoExif());
+    }
 
     public function test_web_post_accepts_a_static_avif_attachment_when_supported(): void
     {

@@ -161,7 +161,7 @@ and "Edit profile" button on your own profile) makes them editable:
   Changing the display name also updates the local ActivityPub Actor's `name`
   field, which is the value actually exposed to remote servers
   (`ActorSerializer`). Every change to the public profile (name, biography,
-  links, avatar, cover) or to the "Protected account" option also sends an
+  links, avatar, cover) or to the "Manually approve new followers" option also sends an
   ActivityPub `Update` to all remote followers
   (`ProfileUpdater`/`AccountPreferencesUpdater` +
   `ActivityDelivery::deliverToFollowers()`), with the full updated Actor
@@ -200,21 +200,17 @@ and "Edit profile" button on your own profile) makes them editable:
   now uses `user_settings.default_post_visibility` as the initial value (the
   panel opens automatically if the default is not "public"), remaining
   changeable post by post.
-- **Protected account**: the "Protected account" checkbox updates both
-  `user_settings.manually_approves_followers` and (the column actually read by
-  `FollowManager`) `actors.manually_approves_followers`, so the two stay
-  consistent.
-- **Presence in suggestions**: turning off "Include my account in suggestions
-  and search results" (`user_settings.discoverable` and `actors.discoverable`)
-  stops the account from appearing in the sidebar "People to follow" box, and
-  the federated Actor document declares `discoverable: false` (Mastodon
-  directories and similar). It remains reachable directly, for example via
-  federated search of the exact address.
-- **Search indexing (FEP-5feb)**: the "Allow my public posts to be indexed for
-  search" checkbox (`user_settings.indexable` / `actors.indexable`, off by
-  default) is the ActivityPub profile `indexable` consent. Other people's
-  public posts and comments appear in local search only if the author enabled
-  the option; the author still finds their own content.
+- **Manually approve new followers** updates `manually_approves_followers`
+  on both `user_settings` and `actors`. `FollowManager` reads the actor flag.
+- **Show my profile in search results, suggestions and collections**
+  updates `discoverable` on the federated profile and in local preferences.
+  When disabled, the profile remains reachable by its exact address.
+- **Show my public posts in search results** updates `indexable` on
+  `user_settings` and `actors` (FEP-5feb, default `false`).
+  For keyword searches, `LocalSearchQuery`
+  applies consent to other users’ local posts and comments.
+  Known public remote posts can appear even without consent.
+  Authors can search their own content.
 - **"This instance" box**: it no longer shows the subscriber count (a figure
   that needlessly exposes the instance's real size), but the most used tags
   recently by the local community (`App\Application\Queries\PopularHashtagsQuery`):
@@ -449,8 +445,8 @@ Inbox paths suppress ingestion-level counting and record once after successful
 activity processing, including Announce of known objects. Nested quotes do not
 generate another delivery. Metrics must not fail content persistence. Read
 queries do not reuse timeline logic; they retain only the approved statistics
-filters. Definitions and operations: [Stats](../docs/architecture.md#stats)
-and [cache](../docs/configuration.md#instance-statistics-and-cache).
+filters. Definitions and operations: [Stats](../docs/usage.md#stats)
+and [cache](../docs/maintenance.md#instance-statistics-and-cache).
 
 ## Experimental REST adapter
 

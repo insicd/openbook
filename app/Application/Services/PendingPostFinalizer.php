@@ -61,7 +61,7 @@ final class PendingPostFinalizer
                 $locked->forceFill([
                     'status' => PendingPostPublication::STATUS_PUBLISHED,
                     'post_id' => $post->id,
-                    'payload' => Arr::except($locked->payload, 'generator'),
+                    'payload' => Arr::except($locked->payload, ['generator', 'prepared_exif']),
                     'claimed_at' => null,
                     'claim_token' => null,
                     'last_error' => null,

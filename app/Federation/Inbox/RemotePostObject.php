@@ -7,6 +7,7 @@ use App\Federation\Serialization\NoteSerializer;
 use App\Federation\Support\ActivityPubUri;
 use App\Federation\Support\JsonLdLanguage;
 use App\Infrastructure\Media\AttachmentImageFormats;
+use App\Infrastructure\Media\PhotoExif;
 
 /**
  * Riconosce e normalizza gli oggetti ActivityStreams usati come "post"
@@ -461,7 +462,7 @@ final class RemotePostObject
      * stile Mastodon). Non scarica i file: solo URL https.
      *
      * @param  array<string, mixed>  $document
-     * @return list<array{url: string, mime: string|null, alt: string|null}>
+     * @return list<array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}>
      */
     public static function mediaAttachments(array $document, bool $hasVideoPreview = false): array
     {
@@ -559,7 +560,7 @@ final class RemotePostObject
 
     /**
      * @param  array<string, mixed>  $document
-     * @return list<array{url: string, mime: string|null, alt: string|null}>
+     * @return list<array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}>
      */
     public static function imageAttachments(array $document): array
     {
@@ -951,7 +952,7 @@ final class RemotePostObject
 
     /**
      * @param  array<string, mixed>  $object
-     * @return array{url: string, mime: string|null, alt: string|null}|null
+     * @return array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}|null
      */
     private static function imageDescriptorFromObject(array $object, RemoteMediaLinks $links): ?array
     {
@@ -983,11 +984,18 @@ final class RemotePostObject
         if ($mime === 'image/jpeg') {
             $avif = $links->avifEncoding($object, $url);
             if ($avif !== null) {
-                return ['url' => $avif, 'mime' => 'image/avif', 'alt' => $alt];
+                $url = $avif;
+                $mime = 'image/avif';
             }
         }
 
-        return ['url' => $url, 'mime' => $mime, 'alt' => $alt];
+        $descriptor = ['url' => $url, 'mime' => $mime, 'alt' => $alt];
+        $exif = PhotoExif::fromActivityPub($object['exifData'] ?? null);
+        if ($exif !== []) {
+            $descriptor['exif'] = $exif;
+        }
+
+        return $descriptor;
     }
 
     private static function isSafeHttpUrl(string $url): bool
@@ -1025,8 +1033,8 @@ final class RemotePostObject
      * inviano piu' URL per la stessa immagine (thumbnail + media/full).
      * Raggruppa per identita' del file e conserva la variante piu' grande.
      *
-     * @param  list<array{url: string, mime: string|null, alt: string|null}>  $attachments
-     * @return list<array{url: string, mime: string|null, alt: string|null}>
+     * @param  list<array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}>  $attachments
+     * @return list<array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}>
      */
     private static function deduplicateMediaAttachments(array $attachments): array
     {
@@ -1076,8 +1084,8 @@ final class RemotePostObject
     }
 
     /**
-     * @param  list<array{url: string, mime: string|null, alt: string|null}>  $group
-     * @return array{url: string, mime: string|null, alt: string|null}
+     * @param  list<array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}>  $group
+     * @return array{url: string, mime: string|null, alt: string|null, exif?: array<string, string>}
      */
     private static function preferBestImageDescriptor(array $group): array
     {

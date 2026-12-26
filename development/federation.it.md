@@ -511,7 +511,7 @@ finalmente bidirezionale.
   `inbox` e `delivery` con `--stop-when-empty`, cosi' da terminare da soli invece di
   restare in ascolto indefinitamente; `openbook:cron` li invoca entrambi in sequenza
   dividendo un budget di tempo massimo configurabile, ed e' il comando pensato per
-  essere schedulato (vedi [Cron e attivita periodiche](../docs/configuration.it.md#cron-e-attivita-periodiche)).
+  essere schedulato (vedi [Cron e attività periodiche](../docs/maintenance.it.md#cron-e-attività-periodiche)).
 - **Ricerca**: la pagina "Cerca" (`/cerca?q=...`, form in GET) ha due percorsi.
   Se la query e' un indirizzo federato (`utente@dominio`, con o senza `@`
   iniziale, `acct:...`, o l'URL di un profilo), lo risolve localmente se il
@@ -544,7 +544,7 @@ finalmente bidirezionale.
   cosi' da mostrarne i contenuti anche se nessun Actor locale lo segue ancora:
   senza questo passaggio un profilo appena scoperto risulterebbe spesso senza
   post, dato che l'inbox mette in cache solo contenuto gia' ritenuto rilevante
-  (vedi limitazioni note piu' sotto).
+  (vedi [limitazioni note](../docs/roadmap.it.md#limitazioni-note)).
 - **Elenchi follower/seguiti**: i contatori "Follower" e "Seguiti" di ogni profilo
   (locale o remoto) sono link verso una pagina paginata con l'elenco reale
   (`FollowListQuery`), condivisa fra profili locali (`/@utente/follower`,
@@ -835,23 +835,6 @@ tengono descrizioni e media dietro un controllo di rivelazione esplicito.
 Gli hashtag usati da eventi pubblici/non elencati recenti contribuiscono
 anche al calcolo delle tendenze, insieme a quelli dei post.
 
-Non serve un worker aggiuntivo: le attivita' degli eventi usano le code di
-inbox e delivery gia' elaborate da `openbook:cron`. Dopo aver distribuito
-il supporto a un nuovo tipo di oggetto in inbox, un amministratore puo'
-ritentare le righe conservate classificate come `ignored` e riaccodare quelle
-`pending` prive di job, per esempio dopo un'importazione del database, con:
-
-```bash
-php artisan openbook:reprocess-inbox
-```
-
-Il comando accoda gli elementi `ignored` e `pending`, senza includere quelli
-`processed` o `failed`. Con la coda database, eseguire poi
-`php artisan openbook:process-inbox`; con `QUEUE_CONNECTION=sync` l'elaborazione
-avviene subito. Non è un dry-run e non deduplica job già presenti in coda: è
-un comando di recupero manuale. I job controllano lo stato `pending` prima
-dell'elaborazione; le attività non supportate tornano `ignored`.
-
-Non fanno ancora parte del prodotto maturo: un vero sistema di destinatari per i
-messaggi diretti (oltre menzioni), e tool avanzati di debug federazione (oltre al
-pannello code in admin).
+Le attività degli eventi usano le code di ricezione e consegna elaborate da
+`openbook:cron`. Per riprocessare attività conservate dopo un aggiornamento
+o un ripristino, segui la [procedura di recupero](../docs/maintenance.it.md#recuperare-attività-ignorate-dopo-un-aggiornamento).

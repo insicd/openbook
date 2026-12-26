@@ -89,6 +89,7 @@ final class RemoteAttachmentIngester
                         ],
                         [
                             'position' => $position,
+                            'exif' => $descriptor['exif'] ?? null,
                         ],
                     );
                 } elseif ($content instanceof Comment) {

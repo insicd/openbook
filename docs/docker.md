@@ -49,6 +49,7 @@ Edit `docker/openbook.env` before starting any services:
 | --- | --- |
 | `APP_URL` | Canonical public HTTPS URL, e.g. `https://social.example.org` |
 | `OPENBOOK_DOMAIN` | Stable federation domain matching the URL host |
+| `OPENBOOK_INSTALLED` | Set to `true` in `docker/openbook.env` to apply settings saved in the panel. Still complete first startup. |
 | `APP_KEY` | Application encryption key; generate once and preserve |
 | `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Existing database connection |
 | `DB_PORT` | Optional; default `3306` |
@@ -175,12 +176,12 @@ ordering rule: it does not stop already running workers if the web later fails.
 Run one cron service per instance; do not duplicate it with host cron or web cron.
 Keep the queue defaults supplied by the image. Inbox/delivery are processed by
 permanent workers; the existing periodic command also processes those queues.
-See [periodic tasks](configuration.md#cron-and-periodic-tasks) for additional
+See [periodic tasks](maintenance.md#cron-and-periodic-tasks) for additional
 schedules such as remote-post retention.
 
 The image includes GD with AVIF decoding and encoding. To enable libvips
 under **Admin → Images**, use a custom image with the
-[required tools](configuration.md#image-processing).
+[required tools](media.md#image-processing).
 
 For video, enable it in the administration UI first. FFmpeg and ffprobe are
 already installed; their paths can stay at the defaults. Then:

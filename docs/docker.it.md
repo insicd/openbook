@@ -48,6 +48,7 @@ Compila `docker/openbook.env` prima di avviare i servizi:
 | --- | --- |
 | `APP_URL` | URL HTTPS pubblico canonico, es. `https://social.example.org` |
 | `OPENBOOK_DOMAIN` | Dominio federato stabile, uguale all'host dell'URL |
+| `OPENBOOK_INSTALLED` | Imposta `true` in `docker/openbook.env` per applicare le preferenze salvate nel pannello. Completa comunque il primo avvio. |
 | `APP_KEY` | Chiave di cifratura applicativa, da generare una volta e conservare |
 | `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Connessione al database esistente |
 | `DB_PORT` | Opzionale; default `3306` |
@@ -175,12 +176,12 @@ ordine di avvio: non arresta worker già attivi se il web smette di funzionare.
 Avvia un solo cron per istanza, senza duplicarlo con cron dell'host o web cron.
 Mantieni le impostazioni predefinite delle code fornite dall'immagine.
 Inbox/delivery vengono elaborate dai worker permanenti; anche il comando
-periodico esistente elabora quelle code. Vedi [attività periodiche](configuration.it.md#cron-e-attivita-periodiche)
+periodico esistente elabora quelle code. Vedi [attività periodiche](maintenance.it.md#cron-e-attività-periodiche)
 per pianificazioni aggiuntive come la retention dei post remoti.
 
 L’immagine include GD con lettura e scrittura AVIF. Per attivare libvips
 in **Admin → Immagini** serve un’immagine personalizzata con gli
-[strumenti richiesti](configuration.it.md#elaborazione-delle-immagini).
+[strumenti richiesti](media.it.md#elaborazione-delle-immagini).
 
 Per i video abilitali prima nella UI amministrativa. FFmpeg e ffprobe sono già
 installati e i percorsi possono restare predefiniti. Poi:
