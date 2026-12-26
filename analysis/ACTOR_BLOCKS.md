@@ -1,22 +1,26 @@
 # Blocchi personali
 
-Obiettivo: impedire il contatto fra account personali, inclusi i bot remoti, su web e REST, indipendentemente
-dalla collaborazione del server remoto. Nessun silenziamento o motivo pubblico.
+Il blocco impedisce i contatti sul sito e via REST anche se il server remoto
+lo ignora. Si applica agli account personali e ai bot remoti. I contenuti
+pubblici restano consultabili senza autenticazione.
 
-1. Relazione direzionale fra attori, identificata anche dall’URI ActivityPub.
-   Ogni direzione si revoca separatamente. Interrompere follow e richieste in
-   entrambi i sensi. Conservare lo storico dei messaggi senza consentire l’invio.
-2. Applicare l’esclusione reciproca prima di ordinamento, cursore e limite.
-   Verificare su MySQL i rami Home, Mondo e le ricerche in entrambe le direzioni.
-   Tenere separati accessi anonimi, moderazione e contenuti personalizzati.
-3. Federare Block e Undo verso la sola inbox personale. Accettare solo attività
-   del firmatario remoto verso persone locali. Un vecchio Undo non deve poter
-   annullare un blocco successivo.
-4. Comandi dal profilo, elenco personale e API autenticate. Verificare isolamento,
-   idempotenza, visibilità, interazioni dirette e parità dei client.
+## Relazioni e visibilità
 
-Limiti: i contenuti pubblici restano consultabili da anonimi. Un altro server
-può ignorare il blocco. Verificare separatamente il costo per liste molto grandi.
+Ogni persona può revocare solo il proprio blocco. Basta un blocco in una
+delle due direzioni per interrompere follow e richieste reciproche e impedire
+nuovi messaggi. Lo storico delle chat resta leggibile. Le operazioni di
+follow e blocco ricontrollano lo stato di entrambi gli attori sotto lock
+per evitare di ricreare relazioni dopo una cancellazione.
+
+Le timeline escludono gli account prima della paginazione. La moderazione
+resta separata dalle viste personali.
+
+## Federazione
+
+OpenBook invia `Block` e `Undo` alla sola inbox personale. In ingresso verifica
+il firmatario remoto e il destinatario locale. L’URI dell’attività distingue
+blocchi successivi tra gli stessi attori, così un vecchio `Undo` non può
+annullare un blocco più recente.
 
 ## Commenti
 

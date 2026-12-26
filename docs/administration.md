@@ -65,13 +65,17 @@ remote authors separately. They do not measure installations.
 
 ## Delete a local account
 
+Only administrators can delete a local account. First, check
+[which data will be removed](usage.md#delete-your-account). If the user is an
+administrator, remove that role first. Their communities will pass to the
+remaining active administrator with the oldest account.
+
 In **Users**, choose **Delete account**, check the username and confirm with
-your own password. Only administrators can do this. Demote another administrator
-before deleting their account. The action is logged. Ownership of communities
-passes to the remaining active administrator with the oldest account.
-Review [the effects of deletion](usage.md#delete-your-account).
-Check [federated deletion delivery](federation.md#account-deletion). Backups and logs follow their
-own retention policies. Check the logs for storage cleanup failures.
+your own password. The action is permanent and logged.
+
+After confirmation, check [delivery to other servers](federation.md#account-deletion)
+and review the logs for file removal errors. Backups and logs follow their
+own retention policies.
 
 ## Assign a role from the command line
 

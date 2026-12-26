@@ -3,8 +3,6 @@
 > [English](README.md) · [Guide per amministratori](../README.it.md)
 
 Il contratto è sperimentale ed è disponibile anche in produzione.
-Le app possono segnalare post e commenti tramite le API di OpenBook.
-I moderatori esaminano le segnalazioni sul sito.
 Per configurare un’istanza leggi [Sicurezza](../security.it.md).
 
 ## Da dove iniziare
@@ -24,6 +22,7 @@ Ogni campo è facoltativo. Mostra solo le azioni per cui è disponibile un valor
 |---|---|
 | Sfogliare timeline, cercare profili e hashtag, gestire collezioni e richieste di follow | [Lettura e ricerca](discovery.it.md) |
 | Creare o modificare post, allegare file, citare, commentare e interagire | [Pubblicazione](publishing.it.md) |
+| Segnalare contenuti o bloccare una persona | [Segnalazioni](publishing.it.md#segnalare-un-post-o-un-commento) · [Blocchi](discovery.it.md#blocchi-personali) |
 | Mostrare notifiche, condividere contenuti e sincronizzare lo stato di lettura | [Messaggi](messages.it.md) |
 
 Tutte le chiamate REST richiedono Bearer OAuth, account e attore attivi e scope
@@ -101,14 +100,16 @@ amministrazione si gestiscono dal sito.
 
 ## Eliminare il proprio account
 
-Spiega che l’operazione è definitiva e chiedi conferma. Chiama
-`POST /me/delete/code` senza corpo per inviare un codice di otto cifre via email.
-Entro dieci minuti invia `{"confirmationCode":"12345678"}` in JSON a
-`POST /me/delete` con lo stesso token Bearer. Non chiedere la password.
-Se cambia l’indirizzo email o la password, il codice perde validità.
-Dopo il 204 della seconda chiamata, cancella i token e i dati locali dell’account.
-L’ultimo amministratore attivo deve prima nominarne un altro.
-Il 204 conferma la cancellazione locale. OpenBook avvisa i contatti remoti in seguito. Su altri server possono restare copie.
+L’ultimo amministratore attivo deve prima nominarne un altro. Spiega che
+l’eliminazione è definitiva e chiedi conferma senza richiedere la password.
+
+1. Chiama `POST /me/delete/code` senza corpo. L’utente riceve via email un
+   codice di otto cifre, valido dieci minuti o fino a un cambio di email o password.
+2. Invia `{"confirmationCode":"12345678"}` a `POST /me/delete` in JSON
+   con lo stesso token Bearer.
+3. Alla risposta `204`, cancella i token e i dati dell’account sul dispositivo.
+
+OpenBook avvisa poi i server dei contatti remoti, dove possono restare copie.
 
 ## HTTP, cache e sicurezza
 

@@ -263,9 +263,8 @@ password and confirm. This permanently deletes your local profile, posts,
 comments, sent messages and files and signs out connected apps. Your username
 stays reserved. Other people's replies remain in their conversations.
 Another active administrator takes over your communities. If you are the
-last active administrator, appoint another one first. OpenBook notifies remote
-contacts of the deletion. Other servers may
-retain copies of your content.
+last active administrator, appoint another one first. OpenBook notifies your
+remote contacts’ servers. Other servers may retain copies of your content.
 
 ## Blocking someone
 

@@ -270,9 +270,8 @@ password e conferma. L’operazione è definitiva. Il server elimina profilo,
 post, commenti, messaggi inviati e file e disconnette le app. Il nome utente
 resta riservato. Le risposte degli altri rimangono nella conversazione.
 Le tue community passano a un altro amministratore attivo. Se sei l’ultimo
-amministratore attivo, prima nominane un altro. OpenBook avvisa i contatti remoti
-della cancellazione. Su altri server possono
-restare copie dei contenuti.
+amministratore attivo, prima nominane un altro. OpenBook avvisa i server
+dei tuoi contatti. Su altri server possono restare copie dei contenuti.
 
 ## Bloccare una persona
 

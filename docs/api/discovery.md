@@ -89,7 +89,7 @@ a single set of results and supports private ETag revalidation.
 
 ## Personal blocks
 
-When \`commentHidden\` is true, display the localized placeholder without
+When `commentHidden` is true, display the localized placeholder without
 actions or profile links. Keep the comment and its replies in the thread.
 
 Use `GET /persons/{personId}/block` to read `blocking` and `blockedBy`.

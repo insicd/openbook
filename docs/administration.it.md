@@ -69,14 +69,17 @@ misura i post conosciuti, distinti per autori locali e remoti, non le installazi
 
 ## Eliminare un account locale
 
-In **Utenti**, scegli **Elimina account**, controlla il nome e conferma con
-la tua password. Solo gli amministratori possono farlo. Per eliminare un altro
-amministratore, rimuovi prima il suo ruolo. L’azione viene registrata.
-Le community passano all’amministratore attivo con l’account più vecchio fra
-quelli rimasti. Verifica gli [effetti della cancellazione](usage.it.md#eliminare-il-proprio-account).
-Controlla la [consegna della cancellazione](federation.it.md#eliminazione-degli-account). Backup e registri seguono
-le rispettive politiche di conservazione. Controlla i log in caso di errori
-nella rimozione dei file dallo storage.
+Solo gli amministratori possono eliminare un account. Prima di procedere,
+verifica [quali dati verranno eliminati](usage.it.md#eliminare-il-proprio-account).
+Se la persona è amministratrice, rimuovi prima il suo ruolo. Le sue community
+passeranno all’amministratore attivo con l’account più vecchio tra quelli rimasti.
+
+In **Utenti**, scegli **Elimina account**, controlla il nome utente e conferma
+con la tua password. L’operazione è definitiva e viene registrata.
+
+Dopo la conferma, verifica la [consegna agli altri server](federation.it.md#eliminazione-degli-account)
+e controlla nei log eventuali errori di rimozione dei file. Backup e registri
+seguono le rispettive politiche di conservazione.
 
 ## Assegnare un ruolo da terminale
 

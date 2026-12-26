@@ -20,22 +20,20 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
-- **Eliminazione dell’account** — Puoi eliminare il tuo account dal sito o
-  da un’app con conferma via email. Gli amministratori possono eliminare
-  account locali dal pannello. OpenBook avvisa i server dei contatti remoti,
-  che potrebbero comunque conservare copie.
-- **Blocco degli account** — Dal sito e dalle app puoi bloccare e sbloccare
-  una persona. Il blocco interrompe i follow reciproci, nasconde post e notifiche
-  e impedisce nuovi messaggi. I commenti nascosti lasciano visibili le risposte
-  degli altri. Le conversazioni precedenti restano leggibili.
-- **Avvisi sui contenuti** — Dal sito e dalle app puoi aggiungere un avviso
-  con o senza motivo, anche ai post con allegati. Sui post modificabili puoi
-  cambiarlo o rimuoverlo. Gli avvisi automatici dell’istanza restano attivi.
-- **Segnalazioni dalle app** — Puoi segnalare post e commenti anche dalle app.
-  Le segnalazioni arrivano ai moderatori della tua istanza, come sul sito.
-- **Contatti e regole nelle app** — Le app possono mostrare i contatti pubblici
-  dell’istanza e i collegamenti all’informativa sulla privacy e al regolamento
-  quando sono configurati.
+- **Eliminazione dell’account** — Puoi eliminare il tuo account dal sito
+  con la password o da un’app con un codice via email. Gli amministratori
+  possono eliminare gli account locali dal pannello. OpenBook avvisa i server
+  dei contatti remoti, dove possono restare copie.
+- **Blocco degli account** — Bloccare una persona interrompe i follow reciproci,
+  nasconde post e notifiche e impedisce nuovi messaggi. Puoi ancora leggere
+  le vecchie conversazioni e le risposte degli altri ai commenti nascosti.
+- **Avvisi sui contenuti** — Sul sito e nelle app puoi aggiungere un avviso
+  anche senza specificare il motivo. Per i post con avviso, anche da altri
+  server, scegli tu quando mostrare testo e allegati.
+- **Segnalazioni** — Dal sito e ora anche dalle app puoi segnalare ai moderatori
+  locali i post e i commenti altrui che puoi vedere. Le chat private sono escluse.
+- **Contatti e regole nelle app** — Le app possono mostrare i contatti pubblici,
+  l’informativa sulla privacy e il regolamento dell’istanza, se disponibili.
 - **Gallerie fotografiche** — Nella timeline e nel dettaglio del post puoi
   sfogliare le foto con gesti, frecce o tastiera anche nei post citati.
   Se una foto non si carica, puoi leggerne la descrizione e riprovare
@@ -50,8 +48,7 @@ la [roadmap](docs/roadmap.md).
   l’istanza può attivare libvips per preservare l’HDR delle foto supportate.
 - **Editor visuale** — Puoi applicare grassetto, corsivo, barrato e codice
   direttamente mentre scrivi post, commenti e risposte sul web.
-  Invio e Maiusc+Invio vanno a capo una sola volta. Il testo incollato
-  mantiene gli a capo.
+  Il testo mantiene gli a capo anche quando lo incolli.
 - **Citazioni tra server e app** — Mastodon e gli altri server compatibili
   con FEP-044f possono citare i tuoi post pubblici con approvazione automatica.
   Se elimini il post o lo rendi non pubblico, il permesso viene revocato.
@@ -99,8 +96,7 @@ la [roadmap](docs/roadmap.md).
 - **Composizione dei post** — Sul web trovi la visibilità sopra il testo
   e le emoji accanto alla formattazione. Puoi descrivere e rimuovere ogni
   allegato separatamente. Sondaggi e posizione occupano meno spazio.
-  Il colore delle icone distingue i pannelli aperti o compilati da quelli
-  su cui passi il puntatore.
+  Sui dispositivi touch è più chiaro quali opzioni hai attivato.
 - **Profilo e privacy** — La scheda «Account e privacy» separa le preferenze
   personali dalle scelte su chi può seguirti, scriverti e vedere i tuoi post.
   Nei profili, bio e informazioni aggiuntive compaiono solo nella scheda Post.
@@ -128,12 +124,6 @@ la [roadmap](docs/roadmap.md).
 
 ### Fixed
 
-- **Contenuti sensibili da altri server** — Testo e allegati restano coperti
-  anche quando l’autore non ha indicato un motivo. Le app ricevono lo stesso
-  avviso tramite `postCW`.
-- **Segnalazioni sul sito** — Il sito verifica che tu possa ancora vedere
-  il post quando apri e invii una segnalazione, anche per i commenti.
-  Il modulo per i post esclude i messaggi delle conversazioni private.
 - **Riservatezza delle chat** — Anche i messaggi federati e le loro modifiche
   rispettano le preferenze del destinatario. Una menzione non dà accesso
   alla chat e una modifica remota non può rendere pubblico un messaggio privato.

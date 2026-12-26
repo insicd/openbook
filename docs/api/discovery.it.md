@@ -95,7 +95,7 @@ la rivalidazione privata via ETag.
 
 ## Blocchi personali
 
-Nei thread, se \`commentHidden\` è vero, mostra il testo localizzato dal server
+Nei thread, se `commentHidden` è vero, mostra il testo localizzato dal server
 senza azioni o link al profilo. Mantieni la posizione del commento e le risposte.
 
 Usa `GET /persons/{personId}/block` per leggere `blocking` e `blockedBy`.

@@ -85,6 +85,20 @@ disponibile, e riceve entrambe le attività per gli account locali. Se un altro
 server non recepisce la modifica, controlla la coda delle consegne. Il blocco
 personale non sospende l’account e non blocca il dominio.
 
+## Eliminazione degli account
+
+La cancellazione revoca subito gli accessi e rimuove i contenuti locali.
+OpenBook invia un `Delete` alle caselle note dei follower, degli account seguiti
+e delle persone con cui l’utente ha scambiato messaggi privati su altri server.
+Esclude i domini bloccati e invia un solo avviso per ogni inbox condivisa.
+Anche dopo la consegna possono restare copie su altri server.
+
+Mantieni attivo il [cron](maintenance.it.md). Se manca un avviso, controlla
+le consegne fallite in **Code e processi**. Il cron riprova le consegne
+e rimuove la chiave di firma cifrata quando terminano i tentativi.
+Dopo sette giorni OpenBook smette di firmare gli avvisi e il primo ciclo
+utile rimuove la chiave anche se una consegna è rimasta in sospeso.
+
 ## Se un’interazione tarda ad arrivare
 
 1. Controlla se riguarda un solo dominio, verifica pubblico e blocchi.
@@ -95,18 +109,3 @@ personale non sospende l’account e non blocca il dominio.
 
 Per il trasferimento di un account e l’importazione dei seguiti consulta
 la [guida all’uso](usage.it.md#arrivare-su-openbook-da-un-altro-server).
-
-## Eliminazione degli account
-
-Dal sito, dal pannello di amministrazione o da un’app, la cancellazione revoca
-subito gli accessi e rimuove i contenuti locali. OpenBook accoda un `Delete`
-ActivityPub per le inbox note di follower, account seguiti e interlocutori
-dei messaggi privati su altri server. Ogni inbox condivisa riceve un solo
-avviso. I domini bloccati sono esclusi. Anche altri server possono avere copie.
-
-Mantieni attivo il cron ordinario. La fase `openbook:deliver` riprova le
-consegne fallite ed elimina la chiave di firma cifrata quando tutte le
-consegne sono concluse o hanno esaurito i tentativi. Dopo sette giorni
-la firma si ferma e il primo ciclo utile elimina la chiave anche se un job
-è andato perso. Se mancano avvisi, controlla le consegne fallite. La ricezione
-dell’avviso non conferma la rimozione delle copie.

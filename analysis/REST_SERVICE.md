@@ -18,15 +18,11 @@ produzione. Bootstrap registra REST/OAuth in ogni ambiente; middleware e
 impostazioni non applicano filtri su APP_ENV. Restano i controlli di installazione,
 autenticazione e autorizzazione. Le chiavi OAuth sono generate automaticamente
 al primo utilizzo e salvate cifrate in system_settings; migrazioni e config/route
-cache seguono il normale deploy. Amministrazione,
-moderazione, staff, credenziali, eliminazione account e gestione degli accessi
-rimangono nella UI nativa. Un account admin non riceve deleghe REST su altri.
-
-I client possono inviare segnalazioni ai moderatori locali con `POST /posts/{postId}/reports`
-e `POST /posts/{postId}/comments/{commentId}/reports`. Entrambe le operazioni
-usano `NewReport`, le regole del web e `ReportManager`. La visibilità del post
-è verificata anche per i commenti. Il primo invio e i duplicati restituiscono
-`204` senza esporre lo stato della pratica.
+cache seguono il normale deploy. Le app possono inviare segnalazioni e gestire
+i blocchi personali. L’eliminazione via REST riguarda solo il proprio account
+e richiede una conferma via email. Gestione delle segnalazioni, amministrazione,
+credenziali e revoca degli accessi restano sul sito. Il ruolo di amministratore
+non concede privilegi REST sugli altri account.
 
 Ogni risorsa di contenuto richiede Bearer, scope api, User e Actor attivi.
 Nessun accesso anonimo né autenticazione tramite il solo cookie Web. I controlli
@@ -53,6 +49,10 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Follow | `GET /rest/v1/hashtags/{tag}/follow` | Stato del proprio follow di un hashtag |
 | Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Segui un hashtag |
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
+| Me | `POST /rest/v1/me/delete/code`, `POST /rest/v1/me/delete` | [Conferma ed eliminazione del proprio account](ACCOUNT_DELETION.md) |
+| Block | `GET /rest/v1/me/blocks` | Elenco dei propri blocchi |
+| Block | `GET`, `PUT`, `DELETE /rest/v1/persons/{personId}/block` | [Stato reciproco e gestione del proprio blocco](ACTOR_BLOCKS.md) |
+| NewReport | `POST /rest/v1/posts/{postId}/reports`, `POST /rest/v1/posts/{postId}/comments/{commentId}/reports` | Segnalazione ai moderatori locali con gli stessi controlli di visibilità del sito. Anche i duplicati restituiscono 204. |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
 | Conversation | `GET /rest/v1/me/conversations` | Elenca le tue conversazioni private |

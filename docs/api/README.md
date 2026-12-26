@@ -2,8 +2,7 @@
 
 > [Italiano](README.it.md) · [Operator guides](../README.md)
 
-The contract is experimental and available in production. Apps use the
-OpenBook API. Apps can report posts and comments. Staff review reports on the website.
+The contract is experimental and available in production.
 For instance setup see [Security](../security.md).
 
 ## Getting started
@@ -23,6 +22,7 @@ is optional. Show only the actions for which a value is available.
 |---|---|
 | Browse timelines, find profiles and hashtags, manage collections and follow requests | [Discovery](discovery.md) |
 | Create or edit posts, attach files, quote, comment and interact | [Publishing](publishing.md) |
+| Report content or block someone | [Reports](publishing.md#report-a-post-or-comment) · [Blocks](discovery.md#personal-blocks) |
 | Display notifications, share content and synchronize read state | [Messaging](messages.md) |
 
 Every REST call requires OAuth Bearer credentials, an active user and actor,
@@ -97,14 +97,16 @@ not revoke OAuth tokens. Password/email changes and administration remain on the
 
 ## Delete your account
 
-Explain that deletion is permanent and ask for confirmation. Call
-`POST /me/delete/code` without a body to email the user an eight-digit code.
-Within ten minutes, send `{"confirmationCode":"12345678"}` as JSON to
-`POST /me/delete` using the same Bearer token. Never ask for the account password.
-An email address or password change invalidates the code.
-After a 204 response from the second call, clear tokens and local account data.
 The last active administrator must appoint another administrator first.
-The 204 confirms local deletion. OpenBook notifies remote contacts asynchronously. Other servers may retain copies.
+Explain that deletion is permanent and ask for confirmation without requesting a password.
+
+1. Call `POST /me/delete/code` without a body. The user receives an eight-digit
+   code by email. It expires after ten minutes or when the email or password changes.
+2. Send `{"confirmationCode":"12345678"}` as JSON to `POST /me/delete`
+   with the same Bearer token.
+3. On `204`, clear the account’s tokens and data from the device.
+
+OpenBook then notifies remote contacts’ servers, which may retain copies.
 
 ## HTTP, caching and security
 

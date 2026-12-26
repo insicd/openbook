@@ -169,12 +169,14 @@ Bearer attivo e scope api, senza obbligo di email verificata. Record esistenti
 restano consultabili/annullabili se la creazione video viene disabilitata.
 Risposte con Cache-Control: no-store. Nessuna delega staff o upload media indipendente.
 
-PATCH accetta un oggetto PatchPost non vuoto. Testo, visibilità e avviso sono
-facoltativi. Se presente, il testo del post non può essere vuoto. La modifica restituisce 200 con Post solo per
-propri post locali semplici. Allegati, posizione, sondaggi, community, citazioni e
-direct restano esclusi dalla modifica: 409. Titolo/CW/lingua omessi si conservano.
-DELETE /posts/{postId} elimina solo propri post locali: 204; post già eliminato
-404. Gli admin non possono modificare post altrui.
+Usa `PATCH /posts/{postId}` con un oggetto `PatchPost` non vuoto. Puoi cambiare
+testo, visibilità o avviso separatamente. Se invii il testo, non può essere vuoto.
+La risposta `200` contiene il post aggiornato. Puoi modificare solo i tuoi post
+locali semplici. I post diretti, quelli delle community e quelli con allegati,
+posizione, sondaggi o citazioni restituiscono `409`.
+
+`DELETE /posts/{postId}` elimina solo i tuoi post locali. Restituisce `204`
+o `404` se il post era già stato eliminato. Gli stessi limiti valgono per gli amministratori.
 
 | Relazione | PUT | DELETE |
 | --- | --- | --- |

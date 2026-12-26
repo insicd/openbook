@@ -162,12 +162,14 @@ Bearer account with api scope, and do not require verified email. Existing recor
 remain readable/cancellable when video creation is disabled. Responses use
 Cache-Control: no-store. There is no staff override or independent media upload.
 
-PATCH accepts a nonempty PatchPost object. Text, visibility and warning are
-optional. Supplied post text must be nonempty. Editing returns 200 with Post, only for owned,
-simple local posts. Attachments, location, polls, communities, quotes and direct
-posts remain outside editing and return 409. Omitted title/CW/language are
-preserved. DELETE /posts/{postId} removes only owned local posts: 204; already
-deleted posts return 404. Admins cannot mutate other users' posts.
+Use `PATCH /posts/{postId}` with a nonempty `PatchPost` object. You can change
+text, visibility or the warning independently. If supplied, text must be nonempty.
+A `200` response contains the updated post. You can edit only your own simple
+local posts. Direct posts, community posts and posts with attachments, a location,
+a poll or a quote return `409`.
+
+`DELETE /posts/{postId}` removes only your own local posts. It returns `204`
+or `404` if already deleted. The same restrictions apply to administrators.
 
 | Relationship | PUT | DELETE |
 | --- | --- | --- |

@@ -80,6 +80,19 @@ available. It also accepts both activities for local accounts. Check delivery
 queues if the other server has not applied a change. A personal block does
 not suspend an account or block its entire domain.
 
+## Account deletion
+
+Deletion immediately ends access and removes local content. OpenBook sends a
+`Delete` to known inboxes of remote followers, followed accounts and private
+message contacts. It skips blocked domains and sends one notice per shared
+inbox. Other servers may retain copies even after receiving the notice.
+
+Keep [cron](maintenance.md) running. If a notice is missing, check failed
+deliveries in **Queues and processes**. Cron retries deliveries and removes
+the encrypted signing key when all attempts are complete. After seven days
+OpenBook stops signing notices. The next run removes the key even if a
+delivery is still pending.
+
 ## When interactions are delayed
 
 1. Check whether only one domain is affected. Verify audience and blocks.
@@ -89,17 +102,3 @@ not suspend an account or block its entire domain.
 
 See the [user guide](usage.md#moving-to-openbook-from-another-server) for
 account moves and follow imports.
-
-## Account deletion
-
-Deletion from the website, administration panel or an app ends access and
-removes local content immediately. OpenBook queues an ActivityPub `Delete`
-for known inboxes of remote followers, followed accounts and private message
-contacts. Shared inboxes receive one notice. Blocked domains are skipped.
-A server outside this audience may still have copies.
-
-Keep the regular cron running. Its `openbook:deliver` step retries failed
-deliveries and removes the encrypted signing key after all deliveries finish
-or exhaust their retries. Signing stops after seven days. The next run clears
-any remaining key even if a job was lost. Check delivery failures if notices
-are missing. Acceptance by an inbox does not confirm removal of copies.
