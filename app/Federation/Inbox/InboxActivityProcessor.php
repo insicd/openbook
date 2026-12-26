@@ -2,6 +2,8 @@
 
 namespace App\Federation\Inbox;
 
+use App\Application\Services\ActorBlockManager;
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\AnnounceManager;
 use App\Application\Services\CommentSoftDeleter;
 use App\Application\Services\DeliveryStats;
@@ -18,6 +20,7 @@ use App\Domain\Collections\Collection;
 use App\Domain\Comments\Comment;
 use App\Domain\Events\Event;
 use App\Domain\Events\EventAnnounce;
+use App\Domain\Events\EventComment;
 use App\Domain\Events\EventParticipation;
 use App\Domain\Moderation\ReportTarget;
 use App\Domain\Posts\Post;
@@ -121,6 +124,8 @@ final class InboxActivityProcessor
         $fromRelay = $item->relay?->acceptsIncomingActivities() === true;
 
         $status = match ($item->activity_type) {
+            'Block' => app(ActorBlockManager::class)->receive($activity, $signer, $inboxTarget)
+                ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED,
             'Move' => $this->accountMoves->handle($activity, $signer),
             'Flag' => $this->handleFlag($activity, $signer),
             'Follow' => $this->handleFollow($activity, $signer),
@@ -130,7 +135,7 @@ final class InboxActivityProcessor
                 ? InboxItem::STATUS_PROCESSED : InboxItem::STATUS_IGNORED,
             'Accept' => $this->handleAccept($activity, $signer),
             'Reject' => $this->handleReject($activity, $signer),
-            'Undo' => $this->handleUndo($activity, $signer),
+            'Undo' => $this->handleUndo($activity, $signer, $inboxTarget),
             'Create' => $this->handleCreateOrUpdate($activity, $signer, $inboxTarget, $fromRelay, $item),
             'Update' => ($item->received_via['origin_post_update'] ?? false) === true
                 ? $this->handleOriginPostUpdate($activity['object'], $signer, $fromRelay)
@@ -248,7 +253,7 @@ final class InboxActivityProcessor
     {
         $target = $this->objects->resolveActor($this->objectId($activity['object'] ?? null) ?? '');
 
-        if ($target === null || ! $target->isLocal() || ! $target->isActive()) {
+        if ($target === null || ! $target->isLocal() || ! $target->isActive() || ActorBlocks::between($target, $follower)) {
             return InboxItem::STATUS_IGNORED;
         }
 
@@ -508,12 +513,17 @@ final class InboxActivityProcessor
     /**
      * @param  array<string, mixed>  $activity
      */
-    private function handleUndo(array $activity, Actor $actor): string
+    private function handleUndo(array $activity, Actor $actor, ?Actor $inbox): string
     {
         $object = $activity['object'] ?? null;
         $type = is_array($object) ? ($object['type'] ?? null) : null;
 
+        if (($type === 'Block' || is_string($object)) && app(ActorBlockManager::class)->receive($activity, $actor, $inbox)) {
+            return InboxItem::STATUS_PROCESSED;
+        }
+
         return match ($type) {
+            'Block' => InboxItem::STATUS_IGNORED,
             'Follow' => $this->handleUndoFollow($object, $actor),
             'Like' => $this->handleUndoLike($object, $actor),
             'Announce' => $this->handleUndoAnnounce($object, $actor),
@@ -522,12 +532,7 @@ final class InboxActivityProcessor
         };
     }
 
-    /**
-     * Un Undo il cui "object" e' solo un id (senza tipo incorporato): l'unico
-     * caso che possiamo comunque gestire con i dati gia' disponibili e' un
-     * Undo(Follow) in cui l'id corrisponde a quello che avevamo registrato
-     * per la richiesta di follow remota in ingresso.
-     */
+    /** Resolve remaining Undo references after checking personal blocks. */
     private function handleUndoByReference(mixed $object, Actor $actor): string
     {
         $objectId = $this->objectId($object);
@@ -700,6 +705,12 @@ final class InboxActivityProcessor
             return InboxItem::STATUS_IGNORED;
         }
 
+        if (ActorBlocks::between($target->actor, $actor)
+            || ($target instanceof Comment && ActorBlocks::between($actor, $target->post?->actor))
+            || ($target instanceof EventComment && ActorBlocks::between($actor, $target->event?->actor))) {
+            return InboxItem::STATUS_IGNORED;
+        }
+
         $this->reactionManager->like($actor, $target);
 
         return InboxItem::STATUS_PROCESSED;
@@ -830,6 +841,10 @@ final class InboxActivityProcessor
             && is_string($activity['published'])
         ) {
             $occurredAt = ActivityPubTimestamp::parse($activity['published']);
+        }
+
+        if (ActorBlocks::between($actor, $post->actor)) {
+            return InboxItem::STATUS_IGNORED;
         }
 
         $this->announceManager->announce(
@@ -1035,7 +1050,7 @@ final class InboxActivityProcessor
                     return;
                 }
                 $statsBefore = app(HashtagStats::class)->snapshot($locked);
-                $locked->update(['title' => null, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
+                $locked->update(['title' => null, 'sensitive' => false, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
                 $locked->location()->delete();
                 app(HashtagStats::class)->changed($statsBefore, null);
             });
@@ -1255,7 +1270,9 @@ final class InboxActivityProcessor
         }
 
         if ($parentEvent !== null) {
-            if (! $this->canStoreEventComment($note, $parentEvent, $inboxTarget)) {
+            if (ActorBlocks::between($author, $parentEvent->actor)
+                || ActorBlocks::between($author, $parentEventComment?->actor)
+                || ! $this->canStoreEventComment($note, $parentEvent, $inboxTarget)) {
                 return InboxItem::STATUS_IGNORED;
             }
 

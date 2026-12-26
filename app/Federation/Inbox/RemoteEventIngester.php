@@ -2,6 +2,7 @@
 
 namespace App\Federation\Inbox;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\DeliverySource;
 use App\Application\Services\DeliveryStats;
 use App\Application\Services\HashtagStats;
@@ -173,8 +174,12 @@ final class RemoteEventIngester
     }
 
     /** @param array<string, mixed> $activity */
-    public function recordAnnounce(Event $event, Actor $actor, array $activity): EventAnnounce
+    public function recordAnnounce(Event $event, Actor $actor, array $activity): ?EventAnnounce
     {
+        if (ActorBlocks::between($actor, $event->actor)) {
+            return null;
+        }
+
         $uri = isset($activity['id']) && is_string($activity['id']) ? $activity['id'] : null;
         $publishedAt = RemoteEventObject::publishedAt($activity);
 

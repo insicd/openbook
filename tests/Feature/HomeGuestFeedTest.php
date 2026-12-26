@@ -133,6 +133,7 @@ class HomeGuestFeedTest extends TestCase
 
         $remote = $this->createRemoteActor('homecw');
         $remoteOk = $this->cacheRemotePost($remote, ['body' => 'Remoto senza avviso.']);
+        $withoutSummary = $this->cacheRemotePost($remote, ['sensitive' => true]);
         $remoteSensitive = $this->cacheRemotePost($remote, [
             'body' => 'Remoto con avviso.',
             'content_warning' => 'Nudità',
@@ -143,6 +144,7 @@ class HomeGuestFeedTest extends TestCase
         $this->assertTrue($ids->contains($localSensitive->id));
         $this->assertTrue($ids->contains($remoteOk->id));
         $this->assertFalse($ids->contains($remoteSensitive->id));
+        $this->assertFalse($ids->contains($withoutSummary->id));
     }
 
     public function test_instance_public_feed_hides_remote_forced_hashtags_with_world_setting(): void

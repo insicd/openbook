@@ -55,6 +55,13 @@ final class FollowManager
         }
 
         $follow = DB::transaction(function () use ($follower, $target) {
+            // Serialize new follows with a concurrent block, even after a cached profile read.
+            if ($follower->supportsPersonalBlocks() && $target->supportsPersonalBlocks()) {
+                if (! ActorBlocks::lockPair($follower, $target) || DB::table('actor_blocks')->whereIn('blocker_id', [$follower->id, $target->id])
+                    ->whereIn('blocked_id', [$follower->id, $target->id])->lockForUpdate()->exists()) {
+                    throw new InvalidArgumentException(__('openbook.blocks.unavailable'));
+                }
+            }
             $existing = Follow::query()
                 ->where('follower_id', $follower->id)
                 ->where('following_id', $target->id)

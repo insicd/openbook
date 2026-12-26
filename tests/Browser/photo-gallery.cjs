@@ -16,7 +16,8 @@ const html = execFileSync('php', [path.join(__dirname, 'fixtures/photo-gallery.p
         const available = new Set();
         await page.route('https://photos.example/**', route => {
             if (!available.has(route.request().url())) return route.fulfill({status: 404});
-            return route.fulfill({contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"/>'});
+            const size = route.request().url().endsWith('/second.jpg') ? 'width="800" height="1200"' : 'width="1200" height="800"';
+            return route.fulfill({contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" ${size}/>`});
         });
         await page.setContent('<!doctype html>' + html);
         await page.addStyleTag({path: path.join(root, 'public/assets/css/app.css')});
@@ -55,6 +56,16 @@ const html = execFileSync('php', [path.join(__dirname, 'fixtures/photo-gallery.p
         await secondRetry.waitFor();
         assert.ok(await secondRetry.evaluate(el => el === document.activeElement));
         assert.ok(Math.abs(await height() - fullHeight) < 1);
+        // A portrait leaves gutters where a neighbouring landscape's shadow could bleed through.
+        available.add('https://photos.example/second.jpg');
+        await secondRetry.click();
+        const portrait = album.locator('ob-photo:last-child img');
+        await portrait.waitFor();
+        assert.ok((await portrait.boundingBox()).width < (await track.boundingBox()).width);
+        assert.equal(await first.evaluate(el => getComputedStyle(el).overflowX), 'clip');
+        assert.notEqual(await portrait.evaluate(el => getComputedStyle(el).boxShadow), 'none');
+        assert.ok(Math.abs(await height() - fullHeight) < 1);
+
         await page.setViewportSize({width: 375, height: 800});
         await page.waitForFunction(() => {
             const track = document.querySelector('.ob-gallery__track');

@@ -20,6 +20,31 @@ class PostControllerTest extends TestCase
 {
     use CreatesAccounts, CreatesExifPhoto, RefreshDatabase;
 
+    public function test_web_post_can_have_a_warning_without_a_reason(): void
+    {
+        $this->actingAs($this->createFullAccount('warningauthor'))->post(route('posts.store'), [
+            'body' => 'Photo', 'visibility' => 'public', 'sensitive' => '1', 'content_warning' => '',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $post = Post::sole();
+        $this->assertTrue($post->sensitive);
+        $this->assertNull($post->content_warning);
+        $note = NoteSerializer::forPost($post);
+        $this->assertTrue($note['sensitive']);
+        $this->assertArrayNotHasKey('summary', $note);
+    }
+
+    public function test_web_post_rejects_invalid_warning_settings(): void
+    {
+        $this->actingAs($this->createFullAccount('warningvalidation'));
+        $post = ['body' => 'Photo', 'visibility' => 'public'];
+        $this->post(route('posts.store'), $post + ['sensitive' => 'invalid'])
+            ->assertSessionHasErrors('sensitive');
+        $this->post(route('posts.store'), $post + ['sensitive' => '0', 'content_warning' => 'Spoiler'])
+            ->assertSessionHasErrors('content_warning');
+        $this->assertDatabaseCount('posts', 0);
+    }
+
     public function test_web_upload_reads_only_technical_tags_on_new_photos_with_consent(): void
     {
         if (! function_exists('exif_read_data')) {

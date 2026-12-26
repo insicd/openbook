@@ -77,6 +77,28 @@ rispettano i permessi di chi legge, anche per lo staff.
 OpenBook non invia segnalazioni ad altri server né sincronizza gli esiti.
 Consulta i [tempi di conservazione](maintenance.it.md#conservazione-delle-segnalazioni).
 
+## Blocchi personali
+
+I blocchi personali valgono localmente anche se il server remoto li ignora.
+OpenBook invia `Block` e `Undo` all’inbox personale dell’account remoto, se
+disponibile, e riceve entrambe le attività per gli account locali. Se un altro
+server non recepisce la modifica, controlla la coda delle consegne. Il blocco
+personale non sospende l’account e non blocca il dominio.
+
+## Eliminazione degli account
+
+La cancellazione revoca subito gli accessi e rimuove i contenuti locali.
+OpenBook invia un `Delete` alle caselle note dei follower, degli account seguiti
+e delle persone con cui l’utente ha scambiato messaggi privati su altri server.
+Esclude i domini bloccati e invia un solo avviso per ogni inbox condivisa.
+Anche dopo la consegna possono restare copie su altri server.
+
+Mantieni attivo il [cron](maintenance.it.md). Se manca un avviso, controlla
+le consegne fallite in **Code e processi**. Il cron riprova le consegne
+e rimuove la chiave di firma cifrata quando terminano i tentativi.
+Dopo sette giorni OpenBook smette di firmare gli avvisi e il primo ciclo
+utile rimuove la chiave anche se una consegna è rimasta in sospeso.
+
 ## Se un’interazione tarda ad arrivare
 
 1. Controlla se riguarda un solo dominio, verifica pubblico e blocchi.

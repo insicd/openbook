@@ -2,6 +2,7 @@
 
 namespace App\Domain\Events;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Mention;
 use App\Domain\Reactions\Like;
@@ -254,6 +255,8 @@ class Event extends Model
 
     public function scopeVisibleTo(Builder $query, ?Actor $viewer): Builder
     {
+        ActorBlocks::exclude($query, $viewer?->id, 'events.actor_id', nullable: true);
+
         return $query->where(function (Builder $query) use ($viewer): void {
             $query->whereIn('visibility', [self::VISIBILITY_PUBLIC, self::VISIBILITY_UNLISTED]);
 

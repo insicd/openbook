@@ -35,9 +35,7 @@
                     <a href="{{ $profileUser->actor->movedTo->uri }}" rel="nofollow noopener noreferrer">{{ $profileUser->actor->movedTo->uri }}</a>
                 </div>
             @endif
-            @if ($profileUser->actor?->manually_approves_followers)
-                <span class="ob-badge">{{ __('openbook.profile.protected') }}</span>
-            @endif
+            @include('profile._account_badges', ['actor' => $profileUser->actor])
 
             @if (($activeTab ?? 'posts') === 'posts' && $profileUser->profile?->bio)
                 <div class="ob-profile-bio">{{ \App\Domain\Posts\PostBodyRenderer::render($profileUser->profile->bio) }}</div>
@@ -71,6 +69,7 @@
                 @unless ($isOwnProfile)
                     <div class="ob-profile-toolbar__actions">
                         @auth
+                            @unless (\App\Application\Services\ActorBlocks::between(auth()->user()->actor, $profileUser->actor))
                             @if ($isFollowing)
                                 <form method="POST" action="{{ route('follow.destroy', $profileUser) }}" class="ob-profile-toolbar__form">
                                     @csrf
@@ -94,6 +93,7 @@
                                 title="{{ __('openbook.messages.message_aria') }}">
                                 <x-icon name="message" />
                             </a>
+                            @endunless
                             @include('profile._actions_menu', [
                                 'actor' => $profileUser->actor,
                                 'autoAnnounce' => $autoAnnounce ?? false,

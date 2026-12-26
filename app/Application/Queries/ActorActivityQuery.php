@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use App\Domain\Reactions\Announce;
@@ -24,6 +25,10 @@ final class ActorActivityQuery
 {
     public function forActor(Actor $actor, ?Actor $viewer, ?Request $request = null): ActivityPage
     {
+        if (ActorBlocks::between($viewer, $actor)) {
+            return new ActivityPage(collect(), null);
+        }
+
         $request ??= request();
         $perPage = max(1, (int) config('openbook.profile.activity_per_page', 20));
         $page = max(1, (int) $request->integer('page', 1));

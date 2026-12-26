@@ -72,6 +72,27 @@ even for staff.
 OpenBook does not send reports to other servers or synchronize outcomes.
 See [report retention](maintenance.md#report-retention).
 
+## Personal blocks
+
+Personal blocks apply locally even if the remote server ignores them.
+OpenBook sends `Block` and `Undo` to the remote actor’s personal inbox when
+available. It also accepts both activities for local accounts. Check delivery
+queues if the other server has not applied a change. A personal block does
+not suspend an account or block its entire domain.
+
+## Account deletion
+
+Deletion immediately ends access and removes local content. OpenBook sends a
+`Delete` to known inboxes of remote followers, followed accounts and private
+message contacts. It skips blocked domains and sends one notice per shared
+inbox. Other servers may retain copies even after receiving the notice.
+
+Keep [cron](maintenance.md) running. If a notice is missing, check failed
+deliveries in **Queues and processes**. Cron retries deliveries and removes
+the encrypted signing key when all attempts are complete. After seven days
+OpenBook stops signing notices. The next run removes the key even if a
+delivery is still pending.
+
 ## When interactions are delayed
 
 1. Check whether only one domain is affected. Verify audience and blocks.

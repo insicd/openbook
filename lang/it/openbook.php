@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'blocks' => [
+        'manage' => 'Gestisci',
+        'help' => 'Vedi chi hai bloccato e scegli chi sbloccare.',
+        'confirm' => 'Non potrete più seguirvi o scrivervi. Se vi seguite già, dovrete ricominciare a seguirvi dopo lo sblocco.',
+        'title' => 'Account bloccati',
+        'badge' => 'Account bloccato',
+        'block' => 'Blocca',
+        'unblock' => 'Sblocca',
+        'empty' => 'Non hai bloccato nessuno.',
+        'unavailable' => 'Interazione non disponibile.',
+    ],
 
     'language' => [
         'choose' => 'Lingua',
@@ -311,7 +322,9 @@ return [
         'quote_cancel' => 'Annulla',
         'quote_unavailable' => 'Il post da citare non esiste o non è visibile.',
         'title_label' => 'Titolo (facoltativo)',
-        'cw_label' => 'Avviso sul contenuto (facoltativo)',
+        'cw_label' => 'Avviso sul contenuto',
+        'cw_enable' => 'Mostra un avviso prima del contenuto',
+        'cw_reason' => 'Motivo (facoltativo)',
         'cw_placeholder' => 'Es. spoiler, argomento sensibile...',
         'images_label' => 'Allegati',
         'images_help' => 'Fino a :count file (JPEG, PNG, WebP, GIF, MP3, OGG, WAV, M4A, FLAC, AAC).',
@@ -445,6 +458,8 @@ return [
     ],
 
     'comments' => [
+        'hidden_author' => 'Utente nascosto',
+        'hidden' => 'Commento nascosto',
         'edit_title' => 'Modifica commento',
         'cancel_edit' => 'Annulla',
         'title' => 'Commenti (:count)',

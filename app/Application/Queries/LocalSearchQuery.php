@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Comments\Comment;
 use App\Domain\Events\Event;
 use App\Domain\Posts\Hashtag;
@@ -156,7 +157,9 @@ final class LocalSearchQuery
      */
     private function comments(string $pattern, ?Actor $viewer, int $limit): Collection
     {
-        return Comment::query()
+        $comments = ActorBlocks::exclude(Comment::query(), $viewer?->id, 'comments.actor_id');
+
+        return ActorBlocks::exclude($comments, $viewer?->id, 'posts.actor_id')
             ->select('comments.*')
             ->with(['actor.user.profile', 'post.actor.user.profile'])
             ->join('actors', 'actors.id', '=', 'comments.actor_id')

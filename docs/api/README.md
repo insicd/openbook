@@ -2,22 +2,27 @@
 
 > [Italiano](README.it.md) · [Operator guides](../README.md)
 
-The contract is experimental and available in production. Apps use the
-OpenBook API. Administration and moderation remain on the website.
+The contract is experimental and available in production.
 For instance setup see [Security](../security.md).
 
 ## Getting started
 
 1. [Connect an app](clients.md) with OAuth and PKCE.
 2. Read `GET /rest/v1/me` to identify the user and `GET /rest/v1/instance`
-   for instance limits.
+   for upload limits, public contacts and links to instance policies.
 3. See [OpenAPI](openapi.json) for paths, fields, constraints and response
    codes. Short REST paths in the guides are relative to `/rest/v1`.
+
+`GET /instance` can return a public email address (`instanceContactEmail`),
+a contact profile (`instanceContactPerson`), and absolute links to the privacy
+policy (`instancePrivacyPolicyUrl`) and rules (`instanceRulesUrl`). Each field
+is optional. Show only the actions for which a value is available.
 
 | Task | Guide |
 |---|---|
 | Browse timelines, find profiles and hashtags, manage collections and follow requests | [Discovery](discovery.md) |
 | Create or edit posts, attach files, quote, comment and interact | [Publishing](publishing.md) |
+| Report content or block someone | [Reports](publishing.md#report-a-post-or-comment) · [Blocks](discovery.md#personal-blocks) |
 | Display notifications, share content and synchronize read state | [Messaging](messages.md) |
 
 Every REST call requires OAuth Bearer credentials, an active user and actor,
@@ -88,8 +93,20 @@ Settings → Connected apps lists individual accesses and closes them with their
 refresh tokens. Other accesses and the website session remain open. Tokens
 are never displayed. If the client has already rotated an access, the list
 reports the change: reload and close the current access. Website logout does
-not revoke OAuth tokens. Password/email changes, account deletion, staff and
-administration remain in the native interface.
+not revoke OAuth tokens. Password/email changes and administration remain on the website.
+
+## Delete your account
+
+The last active administrator must appoint another administrator first.
+Explain that deletion is permanent and ask for confirmation without requesting a password.
+
+1. Call `POST /me/delete/code` without a body. The user receives an eight-digit
+   code by email. It expires after ten minutes or when the email or password changes.
+2. Send `{"confirmationCode":"12345678"}` as JSON to `POST /me/delete`
+   with the same Bearer token.
+3. On `204`, clear the account’s tokens and data from the device.
+
+OpenBook then notifies remote contacts’ servers, which may retain copies.
 
 ## HTTP, caching and security
 

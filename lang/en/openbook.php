@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'blocks' => [
+        'manage' => 'Manage',
+        'help' => 'See who you’ve blocked and choose who to unblock.',
+        'confirm' => 'You won’t be able to follow or message each other. Unblocking won’t restore previous follows.',
+        'title' => 'Blocked accounts',
+        'badge' => 'Blocked account',
+        'block' => 'Block',
+        'unblock' => 'Unblock',
+        'empty' => 'You haven’t blocked anyone.',
+        'unavailable' => 'This interaction is unavailable.',
+    ],
 
     'language' => [
         'choose' => 'Language',
@@ -311,7 +322,9 @@ return [
         'quote_cancel' => 'Cancel',
         'quote_unavailable' => 'The post to quote does not exist or is not visible.',
         'title_label' => 'Title (optional)',
-        'cw_label' => 'Content warning (optional)',
+        'cw_label' => 'Content warning',
+        'cw_enable' => 'Show a warning before revealing the post',
+        'cw_reason' => 'Reason (optional)',
         'cw_placeholder' => 'E.g. spoiler, sensitive topic...',
         'images_label' => 'Attachments',
         'images_help' => 'Up to :count files (JPEG, PNG, WebP, GIF, MP3, OGG, WAV, M4A, FLAC, AAC).',
@@ -445,6 +458,8 @@ return [
     ],
 
     'comments' => [
+        'hidden_author' => 'Hidden user',
+        'hidden' => 'Hidden comment',
         'edit_title' => 'Edit comment',
         'cancel_edit' => 'Cancel',
         'title' => 'Comments (:count)',

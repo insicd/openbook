@@ -20,7 +20,7 @@ final class PostPublicationStager
     public function __construct(private readonly VideoProbe $videoProbe, private readonly LocalPollPublisher $pollPublisher) {}
 
     /**
-     * @param  array{title?: ?string, content_warning?: ?string, body: string, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images: array<int, UploadedFile>, alt_texts?: array<int, ?string>, exif_overrides?: array<int, array<string, string>>}  $data
+     * @param  array{title?: ?string, sensitive?: bool, content_warning?: ?string, body: string, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images: array<int, UploadedFile>, alt_texts?: array<int, ?string>, exif_overrides?: array<int, array<string, string>>}  $data
      */
     public function stage(Actor $author, array $data): PendingPostPublication
     {
@@ -115,6 +115,7 @@ final class PostPublicationStager
     {
         $payload = array_intersect_key($data, array_flip([
             'title',
+            'sensitive',
             'content_warning',
             'body',
             'visibility',

@@ -71,6 +71,59 @@ class PostMutationTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_warning_can_be_set_replaced_and_cleared_without_changing_content(): void
+    {
+        $post = $this->published();
+        foreach (['Spoilers', 'Updated warning'] as $warning) {
+            $this->patchJson($this->url($post), ['postCWText' => $warning])
+                ->assertOk()->assertJsonPath('postCW', true)->assertJsonPath('postCWText', $warning)
+                ->assertJsonPath('postContent', 'Original text');
+        }
+        foreach ([false, str_repeat('x', 256)] as $invalid) {
+            $this->patchJson($this->url($post), ['postCWText' => $invalid])
+                ->assertUnprocessable()->assertJsonStructure(['errors' => ['postCWText']]);
+        }
+        $this->assertSame('Updated warning', $post->refresh()->content_warning);
+        $this->assertTrue($post->sensitive);
+        $this->patchJson($this->url($post), ['postCWText' => null])
+            ->assertOk()->assertJsonPath('postCW', true)->assertJsonMissingPath('postCWText');
+        $this->patchJson($this->url($post), ['postCW' => false])
+            ->assertOk()->assertJsonPath('postCW', false)->assertJsonMissingPath('postCWText');
+        $this->assertNull($post->refresh()->content_warning);
+        $this->assertFalse($post->sensitive);
+    }
+
+    public function test_flag_only_patch_preserves_the_warning_across_edits_and_false_clears_the_reason(): void
+    {
+        $post = $this->published();
+        $url = $this->url($post);
+        $this->patchJson($url, ['postCW' => true])->assertOk()
+            ->assertJsonPath('postCW', true)->assertJsonMissingPath('postCWText');
+        $this->patchJson($url, ['postContent' => 'Edited'])->assertOk()
+            ->assertJsonPath('postCW', true)->assertJsonMissingPath('postCWText');
+        $this->patchJson($url, ['postCW' => true, 'postCWText' => 'Warning'])->assertOk();
+        $this->patchJson($url, ['postCW' => false, 'postCWText' => 'Conflict'])->assertUnprocessable();
+        $this->patchJson($url, ['postCW' => 0])->assertUnprocessable();
+        $this->patchJson($url, ['postCW' => true])->assertOk()->assertJsonPath('postCWText', 'Warning');
+        $this->patchJson($url, ['postCW' => false])->assertOk()
+            ->assertJsonPath('postCW', false)->assertJsonMissingPath('postCWText');
+        $this->assertNull($post->refresh()->content_warning);
+        $this->assertFalse($post->sensitive);
+    }
+
+    public function test_removing_a_manual_warning_keeps_the_instance_warning(): void
+    {
+        config(['openbook.moderation.forced_content_warning_hashtags' => ['spoilers']]);
+        $post = app(PostComposer::class)->compose($this->author->actor, [
+            'body' => 'Finale #spoilers', 'visibility' => 'public', 'content_warning' => 'Manual',
+        ]);
+        $this->withHeader('Accept-Language', 'it')->patchJson($this->url($post), ['postCWText' => null, 'postCW' => false])
+            ->assertOk()->assertJsonPath('postCW', true)
+            ->assertJsonPath('postCWText', __('openbook.posts.forced_content_warning', [], 'it'));
+        $this->assertNull($post->refresh()->content_warning);
+        $this->assertFalse($post->sensitive);
+    }
+
     public function test_visibility_only_and_combined_patches_apply_only_the_supplied_values(): void
     {
         $post = $this->published();
@@ -208,7 +261,7 @@ class PostMutationTest extends TestCase
             'status' => 'accepted', 'requested_at' => now(), 'accepted_at' => now()]);
         $post = app(PostComposer::class)->compose($this->author->actor, ['body' => 'Original #old', 'visibility' => 'public']);
         Queue::fake();
-        $this->patchJson($this->url($post), ['postContent' => 'Updated #new @newmention'])->assertOk();
+        $this->patchJson($this->url($post), ['postContent' => 'Updated #new @newmention', 'postCWText' => 'Spoilers'])->assertOk();
         $this->assertSame(['new'], $post->hashtags()->pluck('name')->all());
         $this->assertSame([$mentioned->actor->id], $post->mentions()->pluck('actor_id')->all());
         $this->assertDatabaseHas('notifications', ['recipient_id' => $mentioned->id,
@@ -216,7 +269,8 @@ class PostMutationTest extends TestCase
         $this->deleteJson($this->url($post))->assertNoContent();
         $this->deleteJson($this->url($post))->assertNotFound();
         Queue::assertPushed(DeliverActivityJob::class, 2);
-        Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job) => $job->activity['type'] === 'Update');
+        Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job) => $job->activity['type'] === 'Update'
+            && $job->activity['object']['sensitive'] === true && $job->activity['object']['summary'] === 'Spoilers');
         Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job) => $job->activity['type'] === 'Delete');
         Http::assertNothingSent();
     }

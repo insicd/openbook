@@ -39,8 +39,7 @@ class CommentController extends Controller
         $post = $comment->post;
 
         abort_unless(
-            $post !== null
-            && Post::query()->whereKey($post->id)->visibleTo($viewer)->exists(),
+            $post !== null && Post::query()->whereKey($post->id)->visibleTo($viewer)->exists(),
             404,
         );
 
@@ -57,13 +56,7 @@ class CommentController extends Controller
         $post->load(Post::CARD_RELATIONS);
         Post::annotateViewerState([$post], $viewer);
 
-        $comments = Comment::query()
-            ->where('post_id', $post->id)
-            ->with(['actor.user.profile', 'media.variants', 'parent.actor.user.profile', 'mentions.actor'])
-            ->orderBy('created_at')
-            ->get();
-
-        Comment::annotateViewerState($comments, $viewer);
+        $comments = CommentThread::forPost($post, $viewer);
 
         $tree = CommentThread::tree($comments);
         $focused = CommentThread::findNode($tree, $comment->id);

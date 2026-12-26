@@ -20,9 +20,24 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
+- **Eliminazione dell’account** — Puoi eliminare il tuo account dal sito
+  con la password o da un’app con un codice via email. Gli amministratori
+  possono eliminare gli account locali dal pannello. OpenBook avvisa i server
+  dei contatti remoti, dove possono restare copie.
+- **Blocco degli account** — Bloccare una persona interrompe i follow reciproci,
+  nasconde post e notifiche e impedisce nuovi messaggi. Puoi ancora leggere
+  le vecchie conversazioni e le risposte degli altri ai commenti nascosti.
+- **Avvisi sui contenuti** — Sul sito e nelle app puoi aggiungere un avviso
+  anche senza specificare il motivo. Per i post con avviso, anche da altri
+  server, scegli tu quando mostrare testo e allegati.
+- **Segnalazioni** — Dal sito e ora anche dalle app puoi segnalare ai moderatori
+  locali i post e i commenti altrui che puoi vedere. Le chat private sono escluse.
+- **Contatti e regole nelle app** — Le app possono mostrare i contatti pubblici,
+  l’informativa sulla privacy e il regolamento dell’istanza, se disponibili.
 - **Gallerie fotografiche** — Nella timeline e nel dettaglio del post puoi
-  sfogliare le foto con gesti, frecce o tastiera. Se una foto non si carica,
-  puoi leggerne la descrizione e riprovare anche a schermo intero.
+  sfogliare le foto con gesti, frecce o tastiera anche nei post citati.
+  Se una foto non si carica, puoi leggerne la descrizione e riprovare
+  anche a schermo intero.
 - **Dati di scatto** — Nella galleria e a schermo intero puoi consultare i dati
   di scatto disponibili, anche per foto di altri server (FEP-ee3a). Puoi
   condividerli per le nuove foto attivando l’opzione in «Account e privacy».
@@ -33,6 +48,7 @@ la [roadmap](docs/roadmap.md).
   l’istanza può attivare libvips per preservare l’HDR delle foto supportate.
 - **Editor visuale** — Puoi applicare grassetto, corsivo, barrato e codice
   direttamente mentre scrivi post, commenti e risposte sul web.
+  Il testo mantiene gli a capo anche quando lo incolli.
 - **Citazioni tra server e app** — Mastodon e gli altri server compatibili
   con FEP-044f possono citare i tuoi post pubblici con approvazione automatica.
   Se elimini il post o lo rendi non pubblico, il permesso viene revocato.
@@ -80,6 +96,7 @@ la [roadmap](docs/roadmap.md).
 - **Composizione dei post** — Sul web trovi la visibilità sopra il testo
   e le emoji accanto alla formattazione. Puoi descrivere e rimuovere ogni
   allegato separatamente. Sondaggi e posizione occupano meno spazio.
+  Sui dispositivi touch è più chiaro quali opzioni hai attivato.
 - **Profilo e privacy** — La scheda «Account e privacy» separa le preferenze
   personali dalle scelte su chi può seguirti, scriverti e vedere i tuoi post.
   Nei profili, bio e informazioni aggiuntive compaiono solo nella scheda Post.

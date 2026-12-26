@@ -59,6 +59,7 @@
                                 @endif
                             @endif
                             @can('administer')
+                                <a class="ob-btn ob-btn--ghost ob-account-delete" href="{{ route('admin.users.delete', $user) }}">{{ __('deletion.title') }}</a>
                                 @if ($user->is_moderator)
                                     <form method="POST" action="{{ route('admin.users.demote_moderator', $user) }}">
                                         @csrf

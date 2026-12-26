@@ -45,7 +45,7 @@ final class NotificationCreator
             return null;
         }
 
-        if ($causedBy !== null && $causedBy->id === $recipientActor->id) {
+        if (ActorBlocks::between($causedBy, $recipientActor) || $causedBy?->id === $recipientActor->id) {
             return null;
         }
 

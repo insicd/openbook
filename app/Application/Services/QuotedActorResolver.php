@@ -17,6 +17,6 @@ final class QuotedActorResolver
             return null;
         }
 
-        return Actor::query()->shareableProfile()->with('user.profile')->find($quotedActorId);
+        return ActorBlocks::exclude(Actor::query(), $viewer->id, 'actors.id')->shareableProfile()->with('user.profile')->find($quotedActorId);
     }
 }

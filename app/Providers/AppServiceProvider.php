@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Application\Queries\SidebarSuggestionContext;
 use App\Application\Queries\SuggestedActorsByBioQuery;
 use App\Application\Queries\SuggestedLocalActorsQuery;
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\ContentCreationGuard;
 use App\Application\Services\ConversationReadTracker;
 use App\Application\Services\InstanceSettings;
+use App\Application\Services\NotificationInbox;
 use App\Application\Services\ObjectStorageSettings;
 use App\Application\Services\PollLifecycle;
 use App\Domain\Accounts\User;
@@ -52,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(ActorBlocks::class);
+
         // Implementazione reale della risoluzione DNS usata dalla protezione
         // SSRF: nei test viene sostituita con un doppio che non richiede una
         // rete o domini realmente registrati (vedi Tests\TestCase).
@@ -85,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Actor::updated(function (Actor $actor): void {
-            if (($actor->wasChanged('status') && $actor->status === Actor::STATUS_DELETED)
+            if (($actor->wasChanged('status') && $actor->isDeleted())
                 || ($actor->isLocal() && $actor->wasChanged('user_id') && $actor->user_id === null)) {
                 app(PollLifecycle::class)->detachVoter($actor->id);
             }
@@ -172,19 +176,13 @@ class AppServiceProvider extends ServiceProvider
             $viewerActor = auth()->user()->actor;
 
             $view->with([
-                'unreadNotificationsCount' => Notification::query()
-                    ->where('recipient_id', auth()->id())
-                    ->whereNull('read_at')
-                    ->count(),
+                'unreadNotificationsCount' => app(NotificationInbox::class)->unreadCount(auth()->user()),
                 'unreadMessagesCount' => $viewerActor !== null
                     ? app(ConversationReadTracker::class)->unreadCountFor($viewerActor)
                     : 0,
                 // Anteprima per il dropdown della navbar: la pagina completa
                 // resta raggiungibile dalla sidebar sinistra.
-                'headerNotifications' => Notification::query()
-                    ->where('recipient_id', auth()->id())
-                    ->with(['actor.user.profile', 'notifiable'])
-                    ->orderByDesc('created_at')
+                'headerNotifications' => app(NotificationInbox::class)->recent(auth()->user())
                     ->limit(8)
                     ->get(),
                 // Community iscrivibili nel composer del dialog "+".

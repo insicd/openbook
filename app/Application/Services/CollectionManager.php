@@ -55,6 +55,7 @@ final class CollectionManager
     private function showsActor(Collection $collection, ?Actor $viewer, Actor $actor): bool
     {
         return $actor->hasShareableProfile()
+            && ($collection->isOwnedBy($viewer) || ! ActorBlocks::between($viewer, $actor))
             && (! $actor->isLocal() || ! $actor->isPerson() || $collection->isOwnedBy($viewer)
                 || $actor->id === $collection->actor_id || CollectionFeature::allowsInclusion($actor));
     }
@@ -175,7 +176,7 @@ final class CollectionManager
     private function ensureReadableItem(Actor $viewer, Post|Actor $item): void
     {
         if ($item instanceof Actor) {
-            abort_unless($item->hasShareableProfile(), 404);
+            abort_unless($item->hasShareableProfile() && ! ActorBlocks::between($viewer, $item), 404);
 
             return;
         }

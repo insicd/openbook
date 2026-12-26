@@ -43,7 +43,7 @@ final class LocalContentDeleter
             $directTargets = [];
             if ($content instanceof Post) {
                 $statsBefore = app(HashtagStats::class)->snapshot($content);
-                $content->update(['title' => null, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
+                $content->update(['title' => null, 'sensitive' => false, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
                 $content->location()->delete();
                 app(HashtagStats::class)->changed($statsBefore, null);
             } elseif ($content instanceof Comment) {

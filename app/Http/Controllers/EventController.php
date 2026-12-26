@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\EventComposer;
 use App\Application\Services\LocalContentDeleter;
 use App\Application\Services\PublicWebVisibility;
 use App\Application\Services\QuotedEventResolver;
+use App\Domain\Comments\CommentThread;
 use App\Domain\Events\Event;
 use App\Domain\Events\EventComment;
-use App\Domain\Events\EventCommentThread;
 use App\Domain\Events\EventParticipation;
 use App\Federation\Events\RemoteEventRefresher;
 use App\Federation\Serialization\EventSerializer;
@@ -214,9 +215,9 @@ class EventController extends Controller
         $event->load([...self::CARD_RELATIONS, 'links', 'hashtags']);
 
         $comments = $event->comments()
-            ->with(['actor.user.profile', 'media.variants', 'parent.actor.user.profile'])
+            ->with(['actor.user.profile', 'media.variants'])
             ->get();
-        $commentTree = EventCommentThread::tree($comments);
+        $commentTree = CommentThread::tree($comments);
         $eventCommentsCount = $comments->where('status', EventComment::STATUS_PUBLISHED)->count();
         EventComment::annotateViewerState($comments, $viewer);
 
@@ -229,7 +230,7 @@ class EventController extends Controller
             $viewerParticipation = $event->participations()->where('actor_id', $viewer->id)->first();
 
             if (Gate::allows('update', $event)) {
-                $pendingParticipations = $event->participations()
+                $pendingParticipations = ActorBlocks::exclude($event->participations()->getQuery(), $viewer->id, 'event_participations.actor_id')
                     ->where('status', EventParticipation::STATUS_PENDING)
                     ->with('actor.user.profile')
                     ->orderBy('created_at')

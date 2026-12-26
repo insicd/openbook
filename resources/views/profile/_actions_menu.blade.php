@@ -5,7 +5,9 @@
     $shareUrl = null;
     $viewerActor = auth()->user()?->actor;
     $collectionManager = app(\App\Application\Services\CollectionManager::class);
-    $profileAvailable = $viewerActor !== null && $actor?->hasShareableProfile();
+    $canBlock = $viewerActor && $actor?->supportsPersonalBlocks() && ! $actor->isDeleted() && ! $viewerActor->is($actor);
+    $relation = $canBlock ? app(\App\Application\Services\ActorBlocks::class)->state($viewerActor, $actor) : null;
+    $profileAvailable = ! \App\Application\Services\ActorBlocks::between($viewerActor, $actor) && $viewerActor !== null && $actor?->hasShareableProfile();
     $showShareToUser = $profileAvailable && auth()->user()->can('createContent');
     $savedInCollection = $profileAvailable && $collectionManager->hasSavedActor($viewerActor, $actor);
 
@@ -16,7 +18,7 @@
     }
 @endphp
 
-@if ($actor && ($showAutoAnnounce || $profileAvailable))
+@if ($actor && ($showAutoAnnounce || $profileAvailable || $canBlock))
     <details class="ob-post__menu ob-profile-toolbar__menu">
         <summary
             class="ob-icon-btn{{ $autoAnnounce ? ' ob-icon-btn--active' : '' }}"
@@ -27,6 +29,9 @@
         </summary>
         <div class="ob-post__menu-panel">
             <div role="menu" data-profile-actions>
+                @if ($canBlock)
+                    @include('profile._block', ['blocking' => $relation['blocking'], 'menu' => true])
+                @endif
                 @if ($showAutoAnnounce)
                     @if ($autoAnnounce)
                         <form method="POST" action="{{ route('actors.auto_announce.destroy', $actor) }}">

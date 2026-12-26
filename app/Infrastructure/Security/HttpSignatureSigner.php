@@ -44,7 +44,11 @@ final class HttpSignatureSigner
         Actor $actor,
         ?string $body = null,
         bool $omitQueryString = false,
+        ?string $deletingActorUri = null,
     ): array {
+        if ($actor->isDeleted() && ($actor->status !== Actor::STATUS_PENDING_DELETE || $deletingActorUri === null)) {
+            throw new RuntimeException('Cannot sign requests for a deleted actor.');
+        }
         if ($actor->key === null || ! $actor->key->hasPrivateKey()) {
             throw new RuntimeException(
                 "Impossibile firmare la richiesta: chiave privata assente per l'Actor {$actor->id}."
@@ -77,7 +81,7 @@ final class HttpSignatureSigner
             $method,
             $target,
             $headersToSign,
-            $actor->activityPubId().'#main-key',
+            ($deletingActorUri ?? $actor->activityPubId()).'#main-key',
             $actor->key->private_key,
             $signedComponents,
         );

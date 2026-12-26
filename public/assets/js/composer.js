@@ -46,6 +46,11 @@
 
             if (field.type === 'file') {
                 filled = field.files && field.files.length > 0;
+            } else if (field.dataset.composerFill === 'cw') {
+                filled = field.checked;
+                var reason = field.form.elements.content_warning;
+                reason.disabled = !filled;
+                reason.parentElement.hidden = !filled;
             } else {
                 filled = String(field.value || '').trim() !== '';
             }

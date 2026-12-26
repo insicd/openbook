@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Rest\V1\AccountDeletionController;
 use App\Http\Controllers\Rest\V1\CollectionController;
 use App\Http\Controllers\Rest\V1\ConversationController;
 use App\Http\Controllers\Rest\V1\FollowRequestController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Rest\V1\MeController;
 use App\Http\Controllers\Rest\V1\MePostController;
 use App\Http\Controllers\Rest\V1\MessageController;
 use App\Http\Controllers\Rest\V1\NotificationController;
+use App\Http\Controllers\Rest\V1\PersonBlockController;
 use App\Http\Controllers\Rest\V1\PersonController;
 use App\Http\Controllers\Rest\V1\PersonFollowController;
 use App\Http\Controllers\Rest\V1\PersonPostController;
@@ -18,12 +20,19 @@ use App\Http\Controllers\Rest\V1\PostAnnounceController;
 use App\Http\Controllers\Rest\V1\PostCommentController;
 use App\Http\Controllers\Rest\V1\PostController;
 use App\Http\Controllers\Rest\V1\PostPublicationController;
+use App\Http\Controllers\Rest\V1\ReportController;
 use App\Http\Controllers\Rest\V1\SearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/instance', [InstanceController::class, 'show'])->name('rest.v1.instance.show');
 Route::get('/search', SearchController::class)->name('rest.v1.search');
 Route::get('/me', [MeController::class, 'show'])->name('rest.v1.me.show');
+Route::post('/me/delete/code', [AccountDeletionController::class, 'requestCode'])
+    ->middleware('throttle:2,10,delete-code:')->name('rest.v1.me.delete.code');
+Route::post('/me/delete', [AccountDeletionController::class, 'destroy'])
+    ->middleware('throttle:5,10,delete-account-rest:')->name('rest.v1.me.delete');
+Route::get('/me/blocks', [PersonBlockController::class, 'index'])->name('rest.v1.me.blocks');
+Route::match(['GET', 'PUT', 'DELETE'], '/persons/{personId}/block', [PersonBlockController::class, 'relationship'])->whereUuid('personId')->name('rest.v1.persons.block');
 Route::get('/me/posts', [MePostController::class, 'index'])->name('rest.v1.me.posts');
 Route::get('/me/conversations', [ConversationController::class, 'index'])->name('rest.v1.me.conversations.index');
 Route::get('/me/notifications', [NotificationController::class, 'index'])->name('rest.v1.me.notifications.index');
@@ -77,6 +86,10 @@ Route::get('/me/follow-requests', [FollowRequestController::class, 'index'])->na
 Route::patch('/me/follow-requests/{personId}', [FollowRequestController::class, 'update'])->name('rest.v1.me.follow-requests.update');
 Route::delete('/me/follow-requests/{personId}', [FollowRequestController::class, 'destroy'])->name('rest.v1.me.follow-requests.destroy');
 
+Route::middleware('throttle:10,1,rest-reports:')->group(function () {
+    Route::post('/posts/{postId}/reports', ReportController::class)->name('rest.v1.posts.reports.store');
+    Route::post('/posts/{postId}/comments/{commentId}/reports', ReportController::class)->name('rest.v1.comments.reports.store');
+});
 Route::get('/posts/{postId}/comments', [PostCommentController::class, 'index'])->name('rest.v1.comments.index');
 Route::post('/posts/{postId}/comments', [PostCommentController::class, 'store'])->name('rest.v1.comments.store');
 Route::get('/posts/{postId}/comments/{commentId}', [PostCommentController::class, 'show'])->name('rest.v1.comments.show');

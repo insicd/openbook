@@ -12,7 +12,7 @@ final class RemotePollInteractionPolicy
 
     public function allows(Actor $voter, Post $post): bool
     {
-        return $voter->isLocal() && $voter->isActive() && $voter->user?->isActive()
+        return ! ActorBlocks::between($voter, $post->actor) && $voter->isLocal() && $voter->isActive() && $voter->user?->isActive()
             && $post->isRemote() && $post->isPublished() && $post->actor?->isActive()
             && ! $post->actor->isRemotelySuspended()
             && ! $this->blocks->isBlockedUrl($post->uri ?? '')

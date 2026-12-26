@@ -39,19 +39,10 @@ final class ReportManager
 
         $reason = $this->validatedReason($data['reason'] ?? null);
 
-        $existing = Report::query()
-            ->where('reporter_id', $reporter->id)
-            ->where('post_id', $post->id)
-            ->first();
-
-        if ($existing !== null) {
-            return $existing;
-        }
-
-        return Report::query()->create([
+        return Report::query()->firstOrCreate([
             'reporter_id' => $reporter->id,
             'post_id' => $post->id,
-            'comment_id' => null,
+        ], [
             'reason' => $reason,
             'details' => filled($data['details'] ?? null) ? trim((string) $data['details']) : null,
             'status' => Report::STATUS_OPEN,
@@ -73,19 +64,10 @@ final class ReportManager
 
         $reason = $this->validatedReason($data['reason'] ?? null);
 
-        $existing = Report::query()
-            ->where('reporter_id', $reporter->id)
-            ->where('comment_id', $comment->id)
-            ->first();
-
-        if ($existing !== null) {
-            return $existing;
-        }
-
-        return Report::query()->create([
+        return Report::query()->firstOrCreate([
             'reporter_id' => $reporter->id,
-            'post_id' => null,
             'comment_id' => $comment->id,
+        ], [
             'reason' => $reason,
             'details' => filled($data['details'] ?? null) ? trim((string) $data['details']) : null,
             'status' => Report::STATUS_OPEN,

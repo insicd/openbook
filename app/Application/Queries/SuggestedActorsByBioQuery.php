@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Accounts\User;
 use App\Domain\Posts\Hashtag;
 use App\Domain\SocialGraph\Follow;
@@ -40,8 +41,14 @@ final class SuggestedActorsByBioQuery
             ->pluck('following_id')
             ->push($viewer->id);
 
-        $local = $this->localMatches($excludedIds, $pattern, $normalizedPattern, $limit);
-        $remote = $this->remoteMatches($excludedIds, $pattern, $normalizedPattern, $limit);
+        $candidates = ActorBlocks::exclude(Actor::query(), $viewer->id, 'actors.id')
+            ->select('actors.*')
+            ->where('actors.type', Actor::TYPE_PERSON)
+            ->where('actors.status', Actor::STATUS_ACTIVE)
+            ->whereNotIn('actors.id', $excludedIds);
+
+        $local = $this->localMatches(clone $candidates, $pattern, $normalizedPattern, $limit);
+        $remote = $this->remoteMatches($candidates, $pattern, $normalizedPattern, $limit);
 
         return $local
             ->concat($remote)
@@ -52,22 +59,18 @@ final class SuggestedActorsByBioQuery
     }
 
     /**
-     * @param  Collection<int, string|int>  $excludedIds
+     * @param  Builder<Actor>  $candidates
      * @return Collection<int, Actor>
      */
-    private function localMatches(Collection $excludedIds, string $pattern, string $normalizedPattern, int $limit): Collection
+    private function localMatches(Builder $candidates, string $pattern, string $normalizedPattern, int $limit): Collection
     {
-        return Actor::query()
-            ->select('actors.*')
+        return $candidates
             ->join('users', 'users.id', '=', 'actors.user_id')
             ->join('user_settings', 'user_settings.user_id', '=', 'users.id')
             ->leftJoin('profiles', 'profiles.user_id', '=', 'users.id')
             ->where('actors.is_local', true)
-            ->where('actors.type', Actor::TYPE_PERSON)
-            ->where('actors.status', Actor::STATUS_ACTIVE)
             ->where('users.status', User::STATUS_ACTIVE)
             ->where('user_settings.discoverable', true)
-            ->whereNotIn('actors.id', $excludedIds)
             ->where(function (Builder $query) use ($pattern, $normalizedPattern): void {
                 $this->applyProfileTextMatch($query, $pattern, $normalizedPattern);
             })
@@ -82,24 +85,20 @@ final class SuggestedActorsByBioQuery
     }
 
     /**
-     * @param  Collection<int, string|int>  $excludedIds
+     * @param  Builder<Actor>  $candidates
      * @return Collection<int, Actor>
      */
-    private function remoteMatches(Collection $excludedIds, string $pattern, string $normalizedPattern, int $limit): Collection
+    private function remoteMatches(Builder $candidates, string $pattern, string $normalizedPattern, int $limit): Collection
     {
         $localFollowersCount = DB::table('follows')
             ->selectRaw('count(*)')
             ->whereColumn('follows.following_id', 'actors.id')
             ->where('follows.status', Follow::STATUS_ACCEPTED);
 
-        return Actor::query()
-            ->select('actors.*')
+        return $candidates
             ->selectSub($localFollowersCount, 'local_followers_count')
             ->where('actors.is_local', false)
-            ->where('actors.type', Actor::TYPE_PERSON)
-            ->where('actors.status', Actor::STATUS_ACTIVE)
             ->where('actors.discoverable', true)
-            ->whereNotIn('actors.id', $excludedIds)
             ->where(function (Builder $query) use ($pattern, $normalizedPattern): void {
                 $this->whereContains($query, 'actors.summary', $pattern);
                 $query->orWhere(function (Builder $query) use ($pattern): void {

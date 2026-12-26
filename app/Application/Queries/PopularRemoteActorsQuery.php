@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
@@ -70,7 +71,7 @@ final class PopularRemoteActorsQuery
             ->selectRaw('max(last_public_post_at) as last_public_post_at')
             ->groupBy('actor_id');
 
-        return Actor::query()
+        return ActorBlocks::exclude(Actor::query(), $viewer->id, 'actors.id')
             ->select('actors.*')
             ->addSelect('signal_stats.local_followers_count', 'signal_stats.last_public_post_at')
             ->joinSub($signalStats, 'signal_stats', fn ($join) => $join->on('signal_stats.actor_id', 'actors.id'))

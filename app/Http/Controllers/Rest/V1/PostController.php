@@ -12,6 +12,7 @@ use App\Application\Services\ReactionManager;
 use App\Domain\Posts\PendingPostPublication;
 use App\Domain\Posts\Post;
 use App\Federation\Replies\RemoteRepliesFetcher;
+use App\Http\Controllers\Concerns\ResolvesRestPostContent;
 use App\Http\Controllers\Concerns\RespondsWithConditionalRest;
 use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Controllers\Controller;
@@ -30,6 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class PostController extends Controller
 {
+    use ResolvesRestPostContent;
     use RespondsWithConditionalRest;
     use ValidatesRestInput;
 
@@ -75,11 +77,14 @@ final class PostController extends Controller
                 return $post;
             }
 
+            $warning = array_key_exists('postCWText', $values) ? $values['postCWText'] : $post->content_warning;
+
             return $composer->update($request->user()->actor, $post, [
                 'body' => $values['postContent'] ?? $post->body,
                 'visibility' => $values['postVisibility'] ?? $post->visibility,
                 'title' => $post->title,
-                'content_warning' => $post->content_warning,
+                'sensitive' => $values['postCW'] ?? $post->isSensitive(),
+                'content_warning' => ($values['postCW'] ?? null) === false ? null : $warning,
                 'language' => $post->language,
             ]);
         });
@@ -128,6 +133,7 @@ final class PostController extends Controller
             $this->invalid(['body' => ['At least one property must be supplied.']]);
         }
         $validator = Validator::make($data, [
+            ...StorePostRequest::CONTENT_WARNING_RULES,
             'postContent' => ['sometimes', 'required', 'string', 'regex:/\S/u', 'max:'.(int) config('openbook.posts.max_length')],
             'postVisibility' => ['sometimes', 'required', 'string', Rule::in([Post::VISIBILITY_PUBLIC, Post::VISIBILITY_UNLISTED, Post::VISIBILITY_FOLLOWERS])],
         ]);
@@ -180,15 +186,6 @@ final class PostController extends Controller
         return response()->noContent()->header('Cache-Control', 'no-store');
     }
 
-    private function visiblePost(Request $request, string $postId): Post
-    {
-        abort_unless(Str::isUuid($postId), 404);
-        $post = Post::query()->whereKey($postId)->availableTo($request->user()->actor)->first();
-        abort_if($post === null, 404);
-
-        return $post;
-    }
-
     public function index(Request $request, FeedQuery $feeds): Response
     {
         $engine = $request->query('engine', 'world');
@@ -224,7 +221,7 @@ final class PostController extends Controller
         $limit = (int) ($values['limit'] ?? 20);
         $page = $timeline
             ? $feeds->forActor($viewer, $cursor, $limit, PostResource::RELATIONS)
-            : $feeds->world($cursor, $limit, PostResource::RELATIONS);
+            : $feeds->world($cursor, $limit, PostResource::RELATIONS, $viewer);
         PostResource::prepare($page->getCollection(), $viewer);
         $items = $page->getCollection()->map(function (Post $post) use ($request, $timeline): array {
             $resource = new PostResource($post);

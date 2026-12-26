@@ -213,6 +213,7 @@ class StatsTest extends TestCase
         Post::create($attributes);
         Post::create(array_merge($attributes, ['community_id' => $community->id]));
         Post::create(array_merge($attributes, ['content_warning' => 'Sensitive']));
+        Post::create(array_merge($attributes, ['sensitive' => true]));
         $tagged = Post::create($attributes);
         $tag = Hashtag::create(['name' => 'hidden']);
         $tagged->hashtags()->attach($tag);

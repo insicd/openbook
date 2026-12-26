@@ -2,6 +2,7 @@
 
 namespace App\Federation\Quotes;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Delivery\ActivityDelivery;
@@ -43,7 +44,7 @@ final class QuoteRequestHandler
             return false;
         }
 
-        if (! QuoteAuthorization::allows($post)) {
+        if (ActorBlocks::between($signer, $post->actor) || ! QuoteAuthorization::allows($post)) {
             // A shared inbox must not disclose a private post's author through a signed rejection.
             if ($target?->id !== $post->actor_id && ($post->visibility !== Post::VISIBILITY_UNLISTED || $post->isInPrivateCommunity())) {
                 return false;

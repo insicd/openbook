@@ -11,7 +11,11 @@
     $showReplyForm = $showReplyForm ?? true;
     $canInteract = ! $author?->isRemotelySuspended() && ! $post->actor?->isRemotelySuspended();
     $isFocused = $focusedId !== null && $focusedId === $comment->id;
+    $viewerActor = auth()->user()?->actor;
     $parent = $comment->parent;
+    if (\App\Application\Services\ActorBlocks::between($viewerActor, $parent?->actor)) {
+        $parent = null;
+    }
     $showInReplyTo = $parent !== null
         && $parent->isPublished()
         && $parent->id !== $threadParentId;
@@ -30,6 +34,9 @@
         ])
     @endforeach
 @else
+    @if (\App\Application\Services\ActorBlocks::between($viewerActor, $author))
+        <div class="ob-comment" id="commento-{{ $comment->id }}"><span class="ob-field__help">{{ __('openbook.comments.hidden') }}</span></div>
+    @else
     <div @class(['ob-comment', 'ob-comment--focused' => $isFocused]) id="commento-{{ $comment->id }}">
         <div class="ob-post__header">
             <x-avatar :actor="$author" style="width:32px;height:32px;font-size:1rem" />
@@ -164,6 +171,7 @@
             @endif
         @endauth
     </div>
+    @endif
 
     @if ($children !== [])
         @if ($depth < 1)

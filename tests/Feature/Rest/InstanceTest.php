@@ -110,12 +110,18 @@ class InstanceTest extends TestCase
         config(['app.name' => 'Bootstrap name']);
         SystemSetting::put(InstanceSettings::KEY_SITE_NAME, 'Example Social');
         SystemSetting::put(InstanceSettings::KEY_SITE_DESCRIPTION, '  A friendly instance.  ');
+        SystemSetting::put(InstanceSettings::KEY_CONTACT_EMAIL, '  contact@example.test  ');
+        SystemSetting::put(InstanceSettings::KEY_PRIVACY_POLICY, 'Privacy policy');
+        SystemSetting::put(InstanceSettings::KEY_INSTANCE_RULES, 'Rules');
         SystemSetting::put(InstanceSettings::KEY_INSTANCE_ICON_DIR, self::ICON_DIRECTORY);
         config(['filesystems.disks.public.url' => '/storage']);
         Storage::forgetDisk('public');
         $this->withHeader('Host', 'untrusted.example')->getJson('/rest/v1/instance')->assertOk()->assertExactJson([
             'instanceName' => 'Example Social', 'instanceDomain' => 'social.example',
             'instanceUrl' => 'https://social.example', 'instanceDescription' => 'A friendly instance.',
+            'instanceContactEmail' => 'contact@example.test',
+            'instancePrivacyPolicyUrl' => 'https://social.example/privacy',
+            'instanceRulesUrl' => 'https://social.example/regole',
             'instanceUploadLimits' => $this->defaultUploadLimits(),
             'instanceIcon' => 'https://social.example/storage/'.self::ICON_DIRECTORY.'/icon-512.png',
         ])->assertHeader('Content-Type', 'application/json');
@@ -125,7 +131,8 @@ class InstanceTest extends TestCase
     public function test_defaults_and_missing_icon_are_explicit_without_statistics_or_private_settings(): void
     {
         config(['app.name' => 'Fallback Social']);
-        SystemSetting::put(InstanceSettings::KEY_CONTACT_EMAIL, 'contact@example.test');
+        SystemSetting::put(InstanceSettings::KEY_CONTACT_EMAIL, '  ');
+        SystemSetting::put(InstanceSettings::KEY_PRIVACY_POLICY, '  ');
         SystemSetting::put('cron_token', 'not-a-real-secret');
         $queries = [];
         DB::listen(function ($query) use (&$queries): void {
@@ -152,6 +159,25 @@ class InstanceTest extends TestCase
             ->assertJsonPath('instanceIcon', 'https://cdn.example/assets/'.self::ICON_DIRECTORY.'/icon-512.png');
     }
 
+    public function test_public_contact_is_a_person_reference_without_private_email_and_tracks_eligibility(): void
+    {
+        $admin = $this->createFullAccount('support', ['is_admin' => true]);
+        SystemSetting::put(InstanceSettings::KEY_CONTACT_ACCOUNT_ID, $admin->id);
+        $response = $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonMissingPath('instanceContactEmail')
+            ->assertDontSee($admin->email)
+            ->assertJsonPath('instanceContactPerson.personId', $admin->actor->id)
+            ->assertJsonPath('instanceContactPerson.personUsername', 'support')
+            ->assertJsonPath('instanceContactPerson.personStatus', 'active');
+
+        $admin->actor->update(['status' => 'suspended']);
+        $this->withHeader('If-None-Match', $response->headers->get('ETag'))
+            ->getJson('/rest/v1/instance')->assertOk()->assertJsonMissingPath('instanceContactPerson');
+
+        SystemSetting::put(InstanceSettings::KEY_CONTACT_ACCOUNT_ID, $this->viewer->id);
+        $this->getJson('/rest/v1/instance')->assertOk()->assertJsonMissingPath('instanceContactPerson');
+    }
+
     public function test_private_cache_revalidation_tracks_changes_to_every_exposed_setting(): void
     {
         $first = $this->getJson('/rest/v1/instance')->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
@@ -161,6 +187,8 @@ class InstanceTest extends TestCase
         $etag = $first->headers->get('ETag');
         $this->withHeader('If-None-Match', $etag)->getJson('/rest/v1/instance')->assertStatus(304)->assertContent('');
         foreach ([InstanceSettings::KEY_SITE_NAME => 'New name', InstanceSettings::KEY_SITE_DESCRIPTION => 'New description',
+            InstanceSettings::KEY_CONTACT_EMAIL => 'help@example.test', InstanceSettings::KEY_PRIVACY_POLICY => 'Privacy',
+            InstanceSettings::KEY_INSTANCE_RULES => 'Rules',
             InstanceSettings::KEY_INSTANCE_ICON_DIR => self::ICON_DIRECTORY] as $key => $value) {
             SystemSetting::put($key, $value);
             $changed = $this->withHeader('If-None-Match', $etag)->getJson('/rest/v1/instance')->assertOk();
@@ -176,6 +204,8 @@ class InstanceTest extends TestCase
             $this->assertNotSame($etag, $changed->headers->get('ETag'));
             $etag = $changed->headers->get('ETag');
         }
+        $changed->assertJsonPath('instancePrivacyPolicyUrl', 'https://new.example/openbook/privacy')
+            ->assertJsonPath('instanceRulesUrl', 'https://new.example/openbook/regole');
     }
 
     public function test_authentication_and_scope_checks_precede_304(): void

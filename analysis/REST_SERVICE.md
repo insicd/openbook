@@ -18,9 +18,11 @@ produzione. Bootstrap registra REST/OAuth in ogni ambiente; middleware e
 impostazioni non applicano filtri su APP_ENV. Restano i controlli di installazione,
 autenticazione e autorizzazione. Le chiavi OAuth sono generate automaticamente
 al primo utilizzo e salvate cifrate in system_settings; migrazioni e config/route
-cache seguono il normale deploy. Amministrazione,
-moderazione, staff, credenziali, eliminazione account e gestione degli accessi
-rimangono nella UI nativa. Un account admin non riceve deleghe REST su altri.
+cache seguono il normale deploy. Le app possono inviare segnalazioni e gestire
+i blocchi personali. L’eliminazione via REST riguarda solo il proprio account
+e richiede una conferma via email. Gestione delle segnalazioni, amministrazione,
+credenziali e revoca degli accessi restano sul sito. Il ruolo di amministratore
+non concede privilegi REST sugli altri account.
 
 Ogni risorsa di contenuto richiede Bearer, scope api, User e Actor attivi.
 Nessun accesso anonimo né autenticazione tramite il solo cookie Web. I controlli
@@ -47,6 +49,10 @@ indiscriminata dei modelli, chiavi o campi privati.
 | Follow | `GET /rest/v1/hashtags/{tag}/follow` | Stato del proprio follow di un hashtag |
 | Follow | `PUT /rest/v1/hashtags/{tag}/follow` | Segui un hashtag |
 | Follow | `DELETE /rest/v1/hashtags/{tag}/follow` | Smetti di seguire un hashtag |
+| Me | `POST /rest/v1/me/delete/code`, `POST /rest/v1/me/delete` | [Conferma ed eliminazione del proprio account](ACCOUNT_DELETION.md) |
+| Block | `GET /rest/v1/me/blocks` | Elenco dei propri blocchi |
+| Block | `GET`, `PUT`, `DELETE /rest/v1/persons/{personId}/block` | [Stato reciproco e gestione del proprio blocco](ACTOR_BLOCKS.md) |
+| NewReport | `POST /rest/v1/posts/{postId}/reports`, `POST /rest/v1/posts/{postId}/comments/{commentId}/reports` | Segnalazione ai moderatori locali con gli stessi controlli di visibilità del sito. Anche i duplicati restituiscono 204. |
 | Me | `GET /rest/v1/me` | Identità autenticata |
 | Me | `GET /rest/v1/me/posts` | Propri post, senza rilanci altrui |
 | Conversation | `GET /rest/v1/me/conversations` | Elenca le tue conversazioni private |
@@ -95,6 +101,10 @@ Metadati da InstanceSettings e limiti effettivi di upload, senza conteggi o stat
 | `instanceUrl` | string; uri | Sì | No | URL base configurato dell’istanza, senza slash finale. |
 | `instanceDescription` | string | Sì | No | Descrizione configurata, senza rendering aggiuntivo; stringa vuota se assente. |
 | `instanceIcon` | string; uri | No | No | Icona personalizzata PNG 512; omessa se non configurata. |
+| `instanceContactEmail` | string | No | No | Solo l’indirizzo pubblico configurato per l’istanza. |
+| `instanceContactPerson` | PersonReference | No | No | Referente configurato, se ancora amministratore con account e attore attivi. |
+| `instancePrivacyPolicyUrl` | string; uri | No | No | URL assoluto dell’informativa, se presente. |
+| `instanceRulesUrl` | string; uri | No | No | URL assoluto del regolamento, se presente. |
 | `instanceUploadLimits` | object | Sì | No | Limiti pubblici per controllare l'upload prima dell'invio; dimensioni in byte. |
 | `instanceUploadLimits.maxAttachmentsPerPost` | integer | Sì | No | Minimo tra limite OpenBook e PHP `max_file_uploads`; zero se gli upload sono disabilitati. |
 | `instanceUploadLimits.maxAttachmentBytes` | integer | Sì | No | Minimo tra limite immagini/audio OpenBook e PHP `upload_max_filesize`, quando quest'ultimo è positivo. |
@@ -190,7 +200,7 @@ Rappresentazione di lettura comune a feed, dettaglio e ownership. postAnnounce �
 | `postAuthor` | PersonReference | Sì | No | Autore, con personType person/application/feed/group nel dettaglio Person. actor_id è non null. Il riferimento compatto conserva i campi già definiti. |
 | `postName` | string; max 255 | No | No | Titolo. Campo omesso se non valorizzato; non si restituisce null. |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
-| `postCW` | boolean | Sì | No | Indica il Content Warning effettivo della UI. Campo derivato, non copia nullable di content_warning. |
+| `postCW` | boolean | Sì | No | Vero per avvisi espliciti, regole locali o flag ActivityPub sensitive anche senza summary. Se manca postCWText, il client mostra un avviso generico localizzato. |
 | `postCWText` | string | No | Sì | Eventuale testo del Content Warning. content_warning è nullable; eventuali avvisi applicati dal Core vanno rispettati. La risorsa omette il campo se il testo non è valorizzato. |
 | `postLanguage` | string; max 255 | No | Sì | Lingua fornita dal Core; nessuna normalizzazione aggiuntiva nello sprint. |
 | `postVisibility` | string; enum public, unlisted, followers, direct | Sì | No | Nuova visibilità; se omessa resta quella corrente. |
@@ -227,6 +237,8 @@ di creazione dovranno essere opzionali.
 | --- | --- | --- | --- | --- |
 | `postContent` | string | Sì | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
 | `postVisibility` | string; enum public, unlisted, followers | Sì | No | Visibilità esplicita del nuovo post. |
+| `postCW` | boolean | No | No | Attiva l’avviso anche senza motivo. False con motivo non vuoto restituisce 422. |
+| `postCWText` | string | No | Sì | Motivo fino a 255 caratteri, anche in multipart. Un motivo non vuoto attiva l’avviso. |
 | `postQuotedPostId` | string; uuid | No | No | ID locale del post da citare in JSON o multipart. Solo post pubblici o non elencati fuori dalle community private. Gli altri casi restituiscono 422. |
 | `postAttributes` | object | No | No | Legge `postLocation`, facoltativo e non nullable; ignora altri campi. |
 
@@ -296,11 +308,13 @@ in lowerCamelCase. Non è prevista una migrazione al prefisso `/api/v1`.
 
 ### PatchPost
 
-Stessi nomi degli input NewPost, tutti opzionali ma il payload non può essere vuoto. I campi sconosciuti sono ignorati; una PATCH con soli campi sconosciuti restituisce il post invariato senza passare dal composer. I null nei campi riconosciuti non sono ammessi. Solo propri post locali semplici.
+Stessi nomi degli input NewPost, tutti opzionali ma il payload non può essere vuoto. I campi sconosciuti sono ignorati; una PATCH con soli campi sconosciuti restituisce il post invariato senza passare dal composer. Solo `postCWText` accetta null. Solo propri post locali semplici.
 
 | Nome campo | Tipo campo | Obbligatorio | Nullable | Descrizione |
 | --- | --- | --- | --- | --- |
 | `postContent` | string | No | No | Testo non vuoto, con gli stessi vincoli di NewPost. |
+| `postCW` | boolean | No | No | False disattiva l’avviso e cancella il motivo. Le regole automatiche restano attive. |
+| `postCWText` | string | No | Sì | Null o testo vuoto rimuovono solo il motivo. Un motivo non vuoto attiva l’avviso ed è incompatibile con postCW false. |
 | `postVisibility` | string; enum public, unlisted, followers | No | No | Nuova visibilità; se omessa resta quella corrente. |
 
 ### PatchFollowRequest

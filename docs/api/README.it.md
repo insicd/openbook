@@ -3,21 +3,26 @@
 > [English](README.md) · [Guide per amministratori](../README.it.md)
 
 Il contratto è sperimentale ed è disponibile anche in produzione.
-Le applicazioni usano le API di OpenBook. Amministrazione e moderazione
-restano sul sito. Per configurare un’istanza leggi [Sicurezza](../security.it.md).
+Per configurare un’istanza leggi [Sicurezza](../security.it.md).
 
 ## Da dove iniziare
 
 1. [Collega un’app](clients.it.md) con OAuth e PKCE.
 2. Leggi `GET /rest/v1/me` per identificare l’utente e `GET /rest/v1/instance`
-   per conoscere i limiti dell’istanza.
+   per conoscere i limiti di caricamento, i contatti pubblici e le regole dell’istanza.
 3. Consulta [OpenAPI](openapi.json) per percorsi, campi, vincoli e codici
    di risposta. Nelle guide, i percorsi REST abbreviati partono da `/rest/v1`.
+
+`GET /instance` può restituire un indirizzo email pubblico (`instanceContactEmail`),
+il profilo del referente (`instanceContactPerson`) e i link assoluti all’informativa
+sulla privacy (`instancePrivacyPolicyUrl`) e al regolamento (`instanceRulesUrl`).
+Ogni campo è facoltativo. Mostra solo le azioni per cui è disponibile un valore.
 
 | Operazione | Guida |
 |---|---|
 | Sfogliare timeline, cercare profili e hashtag, gestire collezioni e richieste di follow | [Lettura e ricerca](discovery.it.md) |
 | Creare o modificare post, allegare file, citare, commentare e interagire | [Pubblicazione](publishing.it.md) |
+| Segnalare contenuti o bloccare una persona | [Segnalazioni](publishing.it.md#segnalare-un-post-o-un-commento) · [Blocchi](discovery.it.md#blocchi-personali) |
 | Mostrare notifiche, condividere contenuti e sincronizzare lo stato di lettura | [Messaggi](messages.it.md) |
 
 Tutte le chiamate REST richiedono Bearer OAuth, account e attore attivi e scope
@@ -90,8 +95,21 @@ Nelle impostazioni, Applicazioni collegate elenca i singoli accessi e permette
 di chiuderli con i relativi refresh token. Altri accessi e sessione Web restano
 aperti. I token non sono mostrati. Se il client ha già ruotato un accesso,
 l’elenco segnala il cambiamento: ricaricare e chiudere quello corrente.
-Il logout Web non revoca automaticamente gli accessi OAuth. Password, email,
-eliminazione account, staff e amministrazione rimangono nella UI nativa.
+Il logout Web non revoca automaticamente gli accessi OAuth. Password, email e
+amministrazione si gestiscono dal sito.
+
+## Eliminare il proprio account
+
+L’ultimo amministratore attivo deve prima nominarne un altro. Spiega che
+l’eliminazione è definitiva e chiedi conferma senza richiedere la password.
+
+1. Chiama `POST /me/delete/code` senza corpo. L’utente riceve via email un
+   codice di otto cifre, valido dieci minuti o fino a un cambio di email o password.
+2. Invia `{"confirmationCode":"12345678"}` a `POST /me/delete` in JSON
+   con lo stesso token Bearer.
+3. Alla risposta `204`, cancella i token e i dati dell’account sul dispositivo.
+
+OpenBook avvisa poi i server dei contatti remoti, dove possono restare copie.
 
 ## HTTP, cache e sicurezza
 

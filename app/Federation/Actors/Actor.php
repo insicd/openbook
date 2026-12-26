@@ -83,6 +83,8 @@ class Actor extends Model
 
     public const STATUS_BLOCKED = 'blocked';
 
+    public const STATUS_PENDING_DELETE = 'pending_delete';
+
     public const STATUS_DELETED = 'deleted';
 
     /**
@@ -281,6 +283,11 @@ class Actor extends Model
         return $this->type === self::TYPE_PERSON;
     }
 
+    public function supportsPersonalBlocks(): bool
+    {
+        return $this->isPerson() || (! $this->isLocal() && $this->isApplication());
+    }
+
     public function isGroup(): bool
     {
         return $this->type === self::TYPE_GROUP;
@@ -326,7 +333,7 @@ class Actor extends Model
 
     public function isDeleted(): bool
     {
-        return $this->status === self::STATUS_DELETED;
+        return in_array($this->status, [self::STATUS_PENDING_DELETE, self::STATUS_DELETED], true);
     }
 
     /**

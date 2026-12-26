@@ -41,7 +41,7 @@ final class DirectMessagePolicy
 
     private function allows(Actor $sender, Actor $recipient, ?bool $following = null): bool
     {
-        if ($recipient->isRemotelySuspended() || $sender->id === $recipient->id) {
+        if (ActorBlocks::between($sender, $recipient) || $recipient->isRemotelySuspended() || $sender->id === $recipient->id) {
             return false;
         }
 

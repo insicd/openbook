@@ -67,9 +67,7 @@
                 <span class="ob-badge">{{ __('openbook.actors.application_badge') }}</span>
             @endif
 
-            @if ($profileActor->manually_approves_followers)
-                <span class="ob-badge">{{ __('openbook.profile.protected') }}</span>
-            @endif
+            @include('profile._account_badges', ['actor' => $profileActor])
 
             @if (($activeTab ?? 'posts') === 'posts' && $profileActor->summary)
                 <div class="ob-profile-bio">{{ \App\Domain\Posts\PostBodyRenderer::render(\App\Federation\Inbox\RemoteContentSanitizer::toPlainText($profileActor->summary), $profileActor->custom_emojis) }}</div>
@@ -110,6 +108,7 @@
 
                 <div class="ob-profile-toolbar__actions">
                     @if (auth()->check())
+                        @unless (\App\Application\Services\ActorBlocks::between(auth()->user()->actor, $profileActor))
                         @if ($isFollowing)
                             <form method="POST" action="{{ route('actors.unfollow', $profileActor) }}" class="ob-profile-toolbar__form">
                                 @csrf
@@ -157,6 +156,7 @@
                                 <x-icon name="message" />
                             </a>
                         @endif
+                        @endunless
                         @include('profile._actions_menu', [
                             'actor' => $profileActor,
                             'autoAnnounce' => $autoAnnounce ?? false,

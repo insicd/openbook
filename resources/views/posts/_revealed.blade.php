@@ -24,7 +24,7 @@
 
 @if ($post->media->isNotEmpty())
     <div class="ob-post__media" data-lightbox-group>
-        @if (! $embed && $post->media->every(fn ($item) => ! $item->isAudio() && ! $item->isVideo()))
+        @if (($showGallery ?? ! $embed) && $post->media->every(fn ($item) => ! $item->isAudio() && ! $item->isVideo()))
             @include('posts._gallery', ['photos' => $post->media])
         @else
             @foreach ($post->media as $media)
@@ -53,11 +53,12 @@
     </div>
 @endif
 
-@if ($embedDepth < 1 && $post->quotedPost?->isQuotable() && app(\App\Application\Services\PublicWebVisibility::class)->allowsContent($post->quotedPost))
+@if ($embedDepth < 1 && $post->quotedPost?->isQuotable() && ! \App\Application\Services\ActorBlocks::between(auth()->user()?->actor, $post->quotedPost->actor) && app(\App\Application\Services\PublicWebVisibility::class)->allowsContent($post->quotedPost))
     <div class="ob-post__quote">
         @include('posts._card', [
             'post' => $post->quotedPost,
             'embed' => true,
+            'showGallery' => true,
             'embedDepth' => $embedDepth + 1,
             'linkToPost' => true,
             'truncateBody' => $truncateBody,

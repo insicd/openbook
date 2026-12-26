@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\ReportManager;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
@@ -18,16 +19,7 @@ class ReportController extends Controller
 
     public function create(Post $post): View
     {
-        Gate::authorize('report', $post);
-
-        abort_unless(
-            Post::query()
-                ->whereKey($post->id)
-                ->where('status', Post::STATUS_PUBLISHED)
-                ->visibleTo(auth()->user()->actor)
-                ->exists(),
-            404,
-        );
+        $this->authorizePostReport($post);
 
         $post->loadMissing('actor.user.profile');
 
@@ -39,16 +31,7 @@ class ReportController extends Controller
 
     public function store(StoreReportRequest $request, Post $post): RedirectResponse
     {
-        Gate::authorize('report', $post);
-
-        abort_unless(
-            Post::query()
-                ->whereKey($post->id)
-                ->where('status', Post::STATUS_PUBLISHED)
-                ->visibleTo($request->user()->actor)
-                ->exists(),
-            404,
-        );
+        $this->authorizePostReport($post);
 
         $this->reportManager->reportPost($request->user(), $post, $request->validated());
 
@@ -59,11 +42,8 @@ class ReportController extends Controller
 
     public function createForComment(Comment $comment): View
     {
-        Gate::authorize('report', $comment);
-
-        $comment->loadMissing(['actor.user.profile', 'post']);
-
-        abort_unless($comment->post !== null, 404);
+        $this->authorizeCommentReport($comment);
+        $comment->loadMissing('actor.user.profile');
 
         return view('reports.create', [
             'post' => null,
@@ -73,16 +53,25 @@ class ReportController extends Controller
 
     public function storeForComment(StoreReportRequest $request, Comment $comment): RedirectResponse
     {
-        Gate::authorize('report', $comment);
-
-        $comment->loadMissing('post');
-
-        abort_unless($comment->post !== null, 404);
+        $this->authorizeCommentReport($comment);
 
         $this->reportManager->reportComment($request->user(), $comment, $request->validated());
 
         return redirect()
             ->route('posts.show', $comment->post)
             ->with('status', __('openbook.reports.submitted'));
+    }
+
+    private function authorizePostReport(Post $post): void
+    {
+        Gate::authorize('report', $post);
+        abort_unless(Post::query()->whereKey($post->id)->availableTo(auth()->user()->actor)->exists(), 404);
+    }
+
+    private function authorizeCommentReport(Comment $comment): void
+    {
+        $comment->load(['post' => fn ($query) => $query->availableTo(auth()->user()->actor)]);
+        abort_if($comment->post === null || ActorBlocks::between(auth()->user()->actor, $comment->actor), 404);
+        Gate::authorize('report', $comment);
     }
 }

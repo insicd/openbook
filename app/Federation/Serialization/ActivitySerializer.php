@@ -32,6 +32,21 @@ final class ActivitySerializer
     private const CONTEXT = 'https://www.w3.org/ns/activitystreams';
 
     /** @return array<string, mixed> */
+    public static function deleteActor(Actor $actor): array
+    {
+        $uri = $actor->activityPubId();
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => $uri.'/deletes/'.Str::uuid(),
+            'type' => 'Delete',
+            'actor' => $uri,
+            'object' => $uri,
+            'to' => [self::CONTEXT.'#Public'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
     public static function move(Actor $source, Actor $target): array
     {
         return [
@@ -43,6 +58,15 @@ final class ActivitySerializer
             'target' => $target->activityPubId(),
             'to' => [$source->activityPubId().'/followers'],
         ];
+    }
+
+    public static function block(Actor $source, Actor $target, string $uri, bool $enabled): array
+    {
+        $block = ['id' => $uri, 'type' => 'Block', 'actor' => $source->activityPubId(), 'object' => $target->activityPubId()];
+
+        return ['@context' => self::CONTEXT] + ($enabled ? $block : [
+            'id' => $uri.'/undo', 'type' => 'Undo', 'actor' => $source->activityPubId(), 'object' => $block,
+        ]);
     }
 
     public static function followActivityUri(Follow $follow): string

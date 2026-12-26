@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'blocks' => [
+        'manage' => 'Hallitse',
+        'help' => 'Katso, ketkä olet estänyt, ja poista esto halutessasi.',
+        'confirm' => 'Ette voi seurata toisianne tai lähettää toisillenne viestejä. Eston poistaminen ei palauta aiempia seurantoja.',
+        'title' => 'Estetyt tilit',
+        'badge' => 'Estetty tili',
+        'block' => 'Estä',
+        'unblock' => 'Poista esto',
+        'empty' => 'Et ole estänyt ketään.',
+        'unavailable' => 'Tämä toiminto ei ole käytettävissä.',
+    ],
     'language' => [
         'choose' => 'Kieli',
         'invalid_return' => 'Valitse Openbookin sivu, jolle palataan.',
@@ -299,7 +310,9 @@ return [
         'quote_cancel' => 'Peruuta',
         'quote_unavailable' => 'Lainattava julkaisu on poistettu tai sen näkyvyys on rajattu.',
         'title_label' => 'Otsikko (valinnainen)',
-        'cw_label' => 'Sisältövaroitus (valinnainen)',
+        'cw_label' => 'Sisältövaroitus',
+        'cw_enable' => 'Näytä varoitus ennen julkaisun sisältöä',
+        'cw_reason' => 'Syy (valinnainen)',
         'cw_placeholder' => 'Esim. juonipaljastus, arkaluonteinen aihe…',
         'images_label' => 'Liitteet',
         'images_help' => 'Enintään :count tiedostoa (JPEG, PNG, WebP, GIF, MP3, OGG, WAV, M4A, FLAC, AAC).',
@@ -427,6 +440,8 @@ return [
         'report' => 'Ilmianna',
     ],
     'comments' => [
+        'hidden_author' => 'Piilotettu käyttäjä',
+        'hidden' => 'Piilotettu kommentti',
         'edit_title' => 'Muokkaa kommenttia',
         'cancel_edit' => 'Peruuta',
         'title' => 'Kommentit (:count)',

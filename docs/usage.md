@@ -38,6 +38,9 @@ Markdown includes formatting characters in the length limit. If the editor
 cannot reproduce existing Markdown exactly, the original text stays editable
 as Markdown.
 
+In ordinary text, **Enter** and **Shift + Enter** start a new line. Press
+**Enter** twice to leave a blank line. Pasted text keeps its line breaks.
+
 Choose post visibility at the top right above the text area. **Everyone (not in World)** posts
 remain public and can appear in followers’ home feeds, but do not appear
 in World. The emoji picker sits beside the formatting controls. You can
@@ -48,13 +51,15 @@ panel preserves the values you have already entered.
 
 Attach images and audio. If video uploads are enabled, the post appears
 once processing finishes. A content warning lets readers choose when to
-reveal the text and attachments.
+reveal the text and attachments. You can turn the warning on or off when
+writing or editing a post. If you leave the reason blank, readers will see
+“Sensitive content”.
 
 ### Photos and camera details
 
-Swipe or use the arrows to browse. Open a photo to see the entire image
-and press Esc to close. If an image is unavailable, read its description
-when present or select **Try again**.
+Swipe or use the arrows to browse photos, including those in quoted posts.
+Open a photo to see the entire image and press Esc to close. If an image
+is unavailable, read its description when present or select **Try again**.
 
 The information button shows camera details when available. To share
 camera and exposure settings on new photos enable the option in **Account
@@ -250,6 +255,32 @@ see times in their browser's time zone. Detection needs no geolocation permissio
 in Automatic mode, without JavaScript, cookies or a valid detected zone,
 OpenBook uses the instance time zone. Changing your time zone does not change
 deadlines or publication instants.
+
+### Delete your account
+
+Go to **Edit profile → Account and privacy → Delete account**, enter your
+password and confirm. This permanently deletes your local profile, posts,
+comments, sent messages and files and signs out connected apps. Your username
+stays reserved. Other people's replies remain in their conversations.
+Another active administrator takes over your communities. If you are the
+last active administrator, appoint another one first. OpenBook notifies your
+remote contacts’ servers. Other servers may retain copies of your content.
+
+## Blocking someone
+
+Open the profile menu and select **Block**. To undo this, choose **Unblock**
+on the profile or under **Account and privacy → Blocked accounts**.
+
+Blocking removes follows and pending requests in both directions. On this
+instance you will no longer see each other’s posts or notifications.
+In discussions, “Hidden comment” replaces the author and text. Replies from
+other people stay in place.
+Neither account will be suggested to the other.
+You can read previous messages but cannot exchange new ones. Unblocking
+does not restore follows or remove a block imposed by the other person.
+
+The other person’s server receives the block and may disclose it to them.
+Visitors who are signed out can still read public posts.
 
 ## Notifications and messages
 

@@ -38,6 +38,10 @@ di lunghezza include i caratteri di formattazione Markdown. Se l’editor
 non riesce a riprodurre esattamente il Markdown esistente, puoi modificare
 direttamente il testo originale.
 
+Nel testo normale, **Invio** e **Maiusc + Invio** vanno a capo. Premi
+**Invio** due volte per lasciare una riga vuota. Il testo incollato mantiene
+gli a capo.
+
 Scegli la visibilità del post in alto a destra, sopra il testo. Con «Tutti
 (fuori da Mondo)» il post è pubblico e può apparire nella Home di chi ti
 segue, ma non viene elencato in Mondo. Le emoji sono accanto ai comandi di formattazione.
@@ -48,13 +52,16 @@ destra. Aprire un altro pannello conserva i valori già inseriti.
 
 Puoi allegare immagini e audio. Se il sito accetta video, il post compare
 al termine dell’elaborazione. Con un avviso sul contenuto lasci a chi legge
-la scelta di aprire il testo e gli allegati.
+la scelta di aprire il testo e gli allegati. Puoi attivare o rimuovere l’avviso
+quando scrivi o modifichi il post. Se lasci vuoto il motivo, chi legge
+vedrà «Contenuto sensibile».
 
 ### Foto e dati di scatto
 
-Sfoglia le foto con le frecce o scorrendo in orizzontale. Apri la foto per
-vederla intera e premi Esc per chiuderla. Se manca un’immagine, puoi leggere
-la descrizione disponibile o scegliere **Riprova**.
+Puoi sfogliare le foto anche nei post citati. Usa le frecce o scorri
+in orizzontale. Apri la foto per vederla intera e premi Esc per chiuderla.
+Se manca un’immagine, puoi leggere la descrizione disponibile o scegliere
+**Riprova**.
 
 Il pulsante informazioni mostra i dati di scatto quando disponibili.
 Per condividere fotocamera e impostazioni nelle nuove foto attiva la voce
@@ -255,6 +262,33 @@ Anche gli ospiti vedono gli orari nel fuso del proprio browser. Il rilevamento
 non richiede permessi di geolocalizzazione; in Automatico, senza JavaScript,
 cookie o un fuso valido si usa quello dell'istanza. Il cambio del fuso non
 modifica le scadenze o gli istanti di pubblicazione.
+
+### Eliminare il proprio account
+
+In **Modifica profilo → Account e privacy → Elimina account** inserisci la tua
+password e conferma. L’operazione è definitiva. Il server elimina profilo,
+post, commenti, messaggi inviati e file e disconnette le app. Il nome utente
+resta riservato. Le risposte degli altri rimangono nella conversazione.
+Le tue community passano a un altro amministratore attivo. Se sei l’ultimo
+amministratore attivo, prima nominane un altro. OpenBook avvisa i server
+dei tuoi contatti. Su altri server possono restare copie dei contenuti.
+
+## Bloccare una persona
+
+Apri il menu del profilo e scegli **Blocca**. Per rimuovere il blocco usa
+**Sblocca** sul profilo o in **Account e privacy → Account bloccati**.
+
+Il blocco interrompe i follow e le richieste in entrambe le direzioni.
+Su questa istanza non vedrete i rispettivi post e le notifiche reciproche.
+Nelle discussioni la dicitura «Commento nascosto» prende il posto del nome
+e del testo. Le risposte delle altre persone restano al loro posto.
+Nessuno dei due comparirà tra le persone suggerite all’altro.
+Puoi rileggere i messaggi precedenti, ma non scambiarne di nuovi.
+Sbloccare non ripristina i follow. Se anche l’altra persona ti ha bloccato,
+il suo blocco resta attivo.
+
+Il server dell’altra persona riceve il blocco e potrebbe renderlo visibile.
+Chi visita il sito senza accedere può ancora leggere i post pubblici.
 
 ## Notifiche e messaggi
 

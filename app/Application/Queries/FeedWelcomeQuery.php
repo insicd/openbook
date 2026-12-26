@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Accounts\User;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
@@ -66,12 +67,12 @@ final class FeedWelcomeQuery
 
         $staff = $this->staffQuery->all()
             ->loadMissing(['actor', 'profile'])
-            ->filter(function ($member) use ($viewerUserId, $followedIds): bool {
+            ->filter(function ($member) use ($viewer, $viewerUserId, $followedIds): bool {
                 if ($member->id === $viewerUserId || $member->actor === null) {
                     return false;
                 }
 
-                return ! $followedIds->contains($member->actor->id);
+                return ! $followedIds->contains($member->actor->id) && ! ActorBlocks::between($viewer, $member->actor);
             })
             ->values();
 

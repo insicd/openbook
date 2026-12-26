@@ -287,7 +287,7 @@ final class EventComposer
     private function syncMentions(Event $event, Actor $author): void
     {
         foreach ($this->contentParser->extractMentionedActors((string) $event->content) as $actor) {
-            if ($actor->id === $author->id) {
+            if ($actor->id === $author->id || ActorBlocks::between($author, $actor)) {
                 continue;
             }
 

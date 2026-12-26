@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Accounts\User;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
@@ -32,7 +33,7 @@ final class SuggestedLocalActorsQuery
             $excludedIds = $excludedIds->concat(collect($extraExcludedActorIds))->unique()->values();
         }
 
-        return Actor::query()
+        return ActorBlocks::exclude(Actor::query(), $viewer->id, 'actors.id')
             ->where('is_local', true)
             ->where('type', Actor::TYPE_PERSON)
             ->where('status', Actor::STATUS_ACTIVE)

@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Statistiche e pulizia sicura di tabelle operative che crescono nel tempo
@@ -368,14 +367,8 @@ final class DatabaseMaintenanceService
             ->orderBy('id')
             ->chunkById(100, function ($publications) use (&$deleted, $cutoff): void {
                 foreach ($publications as $publication) {
-                    $directory = 'post-publication/'.$publication->id;
-
                     try {
-                        $disk = Storage::disk('local');
-
-                        if ($disk->directoryExists($directory) && ! $disk->deleteDirectory($directory)) {
-                            continue;
-                        }
+                        PostPublicationCanceller::removeFiles($publication->id);
                     } catch (\Throwable $exception) {
                         report($exception);
 

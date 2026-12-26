@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Rest\V1;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\CommentComposer;
 use App\Application\Services\LocalContentDeleter;
 use App\Domain\Comments\Comment;
 use App\Domain\Posts\Post;
 use App\Federation\Replies\RemoteRepliesFetcher;
+use App\Http\Controllers\Concerns\ResolvesRestPostContent;
 use App\Http\Controllers\Concerns\RespondsWithConditionalRest;
 use App\Http\Controllers\Concerns\ValidatesRestInput;
 use App\Http\Controllers\Controller;
@@ -15,12 +17,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 final class PostCommentController extends Controller
 {
+    use ResolvesRestPostContent;
     use RespondsWithConditionalRest;
     use ValidatesRestInput;
 
@@ -40,7 +42,7 @@ final class PostCommentController extends Controller
             $this->invalid($validator->errors()->toArray());
         }
         $values = $validator->validated();
-        $query = Comment::query()->where('post_id', $post->id)->where('status', Comment::STATUS_PUBLISHED);
+        $query = $this->publishedComments($post);
         $direction = $values['direction'] ?? 'asc';
         if (isset($values['after'])) {
             $anchor = (clone $query)->find($values['after']);
@@ -74,7 +76,7 @@ final class PostCommentController extends Controller
     public function show(Request $request, string $postId, string $commentId, RemoteRepliesFetcher $replies): Response
     {
         $post = $this->readPost($request, $postId, $replies);
-        $comment = $this->comment($post, $commentId);
+        $comment = $this->comment($request, $post, $commentId);
 
         return $this->conditionalResponse($request, $this->resourceResponse($request, $comment));
     }
@@ -87,7 +89,7 @@ final class PostCommentController extends Controller
             abort_if($post->visibility === Post::VISIBILITY_DIRECT, 409);
             $parent = null;
             if (isset($values['commentParentId'])) {
-                $parent = Comment::query()->where('post_id', $post->id)->where('status', Comment::STATUS_PUBLISHED)
+                $parent = ActorBlocks::exclude($this->publishedComments($post), $request->user()->actor->id, 'comments.actor_id')
                     ->whereKey($values['commentParentId'])->lockForUpdate()->first();
                 if ($parent === null) {
                     $this->invalid(['commentParentId' => ['The parent comment is unavailable.']]);
@@ -109,7 +111,7 @@ final class PostCommentController extends Controller
         $values = $this->input($request, partial: true);
         $comment = DB::transaction(function () use ($request, $postId, $commentId, $composer, $values): Comment {
             $post = $this->visiblePost($request, $postId, lock: true);
-            $comment = $this->comment($post, $commentId, $request);
+            $comment = $this->comment($request, $post, $commentId, owned: true);
             Gate::authorize('update', $comment);
 
             return $composer->update($request->user()->actor, $comment, $values['commentContent']);
@@ -122,22 +124,12 @@ final class PostCommentController extends Controller
     {
         DB::transaction(function () use ($request, $postId, $commentId, $deleter): void {
             $post = $this->visiblePost($request, $postId, lock: true);
-            $comment = $this->comment($post, $commentId, $request);
+            $comment = $this->comment($request, $post, $commentId, owned: true);
             Gate::authorize('delete', $comment);
             $deleter->delete($request->user()->actor, $comment);
         });
 
         return response()->noContent()->header('Cache-Control', 'no-store');
-    }
-
-    private function visiblePost(Request $request, string $postId, bool $lock = false): Post
-    {
-        abort_unless(Str::isUuid($postId), 404);
-        $query = Post::query()->whereKey($postId)->availableTo($request->user()->actor);
-        $post = ($lock ? $query->lockForUpdate() : $query)->first();
-        abort_if($post === null, 404);
-
-        return $post;
     }
 
     private function readPost(Request $request, string $postId, RemoteRepliesFetcher $replies): Post
@@ -153,22 +145,6 @@ final class PostCommentController extends Controller
         }
 
         return $post;
-    }
-
-    private function comment(Post $post, string $commentId, ?Request $owner = null): Comment
-    {
-        abort_unless(Str::isUuid($commentId), 404);
-        $query = Comment::query()->where('post_id', $post->id)->whereKey($commentId)->where('status', Comment::STATUS_PUBLISHED);
-        if ($owner !== null) {
-            $query->where('actor_id', $owner->user()->actor->id)->lockForUpdate();
-        }
-        $comment = $query->with('actor')->first();
-        abort_if($comment === null, 404);
-        if ($owner !== null) {
-            abort_if($comment->isRemote() || ! $comment->actor->isLocal(), 403);
-        }
-
-        return $comment;
     }
 
     private function resourceResponse(Request $request, Comment $comment, int $status = 200): Response

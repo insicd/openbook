@@ -2,6 +2,7 @@
 
 namespace App\Federation\Inbox;
 
+use App\Application\Services\ActorBlocks;
 use App\Application\Services\DeliverySource;
 use App\Application\Services\DeliveryStats;
 use App\Application\Services\DirectMessageLinker;
@@ -182,12 +183,14 @@ final class RemoteNoteUpserter
         }
 
         $sensitive = (bool) ($note['sensitive'] ?? false);
+        $summary = $note['summary'] ?? null;
 
         $attributes = [
             'actor_id' => $actor->id,
             'title' => RemotePostObject::title($note),
             'remote_video' => $actor->isLocal() ? null : PeerTubeVideo::fromDocument($note, $noteUri, $actor->uri),
-            'content_warning' => $sensitive ? (is_string($note['summary'] ?? null) ? mb_substr($note['summary'], 0, 255) : null) : null,
+            'sensitive' => $sensitive,
+            'content_warning' => $sensitive && is_string($summary) && filled($summary) ? mb_substr($summary, 0, 255) : null,
             'body' => $body,
             'language' => RemotePostObject::language($note),
             'custom_emojis' => RemoteCustomEmoji::extract($note) ?: null,
@@ -202,7 +205,7 @@ final class RemoteNoteUpserter
             $quoteUri = RemotePostObject::quoteUri($note);
             $quotedPost = $this->resolveQuotedPost($note, $noteUri, $quoteUri);
             $attributes['quoted_post_id'] = null;
-            if ($quoteUri !== null && $quotedPost?->isQuotable() && ! $quotedPost->is($post)) {
+            if ($quoteUri !== null && $quotedPost?->isQuotable() && ! $quotedPost->is($post) && ! ActorBlocks::between($actor, $quotedPost->actor)) {
                 $attributes['quoted_post_id'] = $quotedPost->id;
                 $attributes['body'] = RemotePostObject::stripQuoteFallbackFromBody($body, $quoteUri);
             }
@@ -407,6 +410,11 @@ final class RemoteNoteUpserter
     public function upsertComment(array $note, string $noteUri, Actor $actor, string $body, ?Post $parentPost, ?Comment $parentComment, bool $notifyMentions = true): ?Comment
     {
         if (RemotePostObject::isPollVote($note)) {
+            return null;
+        }
+
+        if (ActorBlocks::between($actor, $parentPost?->actor ?? $parentComment?->post?->actor)
+            || ActorBlocks::between($actor, $parentComment?->actor)) {
             return null;
         }
 

@@ -13,6 +13,12 @@ namespace App\Federation\Actors;
  */
 final class LocalActorUrls
 {
+    // Reserve the federated handle without keeping the readable username.
+    public static function deletedUri(string $username): string
+    {
+        return 'urn:openbook:deleted-local:'.hash('sha256', strtolower($username));
+    }
+
     /**
      * @return array{uri: string, profile: string, inbox: string, outbox: string, events: string, followers: string, following: string, shared_inbox: string}
      */

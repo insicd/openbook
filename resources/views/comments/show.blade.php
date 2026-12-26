@@ -1,7 +1,9 @@
 @extends('layouts.app')
 
 @php
-    $displayName = $comment->actor->displayNameForText();
+    $displayName = \App\Application\Services\ActorBlocks::between(auth()->user()?->actor, $comment->actor)
+        ? __('openbook.comments.hidden_author')
+        : $comment->actor->displayNameForText();
 @endphp
 
 @section('title', __('openbook.comments.thread_title', ['name' => $displayName]).' - '.config('app.name'))

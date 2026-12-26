@@ -25,6 +25,21 @@ class InstanceResource extends JsonResource
             'instanceDescription' => $settings->siteDescription(),
             'instanceUploadLimits' => app(InstanceUploadLimits::class)->forInstance($settings),
         ];
+        $email = $settings->contactEmail();
+        if ($email !== '') {
+            $data['instanceContactEmail'] = $email;
+        }
+        $contact = $settings->contactAccount();
+        if ($contact?->actor && PersonResource::statusFor($contact->actor) === 'active') {
+            $contact->actor->setRelation('user', $contact);
+            $data['instanceContactPerson'] = new PersonReferenceResource($contact->actor);
+        }
+        if (trim($settings->privacyPolicy()) !== '') {
+            $data['instancePrivacyPolicyUrl'] = $baseUrl.route('instance.privacy', absolute: false);
+        }
+        if (trim($settings->instanceRules()) !== '') {
+            $data['instanceRulesUrl'] = $baseUrl.route('instance.rules', absolute: false);
+        }
         $icon = $settings->androidIconUrl(512);
         if ($icon !== null) {
             $data['instanceIcon'] = (string) UriResolver::resolve(new Uri($baseUrl.'/'), new Uri($icon));

@@ -3,6 +3,7 @@
 namespace App\Domain\Posts;
 
 use App\Application\Queries\FeedQuery;
+use App\Application\Services\ActorBlocks;
 use App\Domain\Collections\Collection;
 use App\Domain\Communities\Community;
 use App\Domain\Events\Event;
@@ -43,6 +44,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $quoted_event_id
  * @property string|null $quoted_hashtag_id
  * @property string|null $title
+ * @property bool $sensitive
  * @property string|null $content_warning
  * @property string $body
  * @property array<string, string>|null $custom_emojis
@@ -124,6 +126,7 @@ class Post extends Model
         'quoted_event_id',
         'quoted_hashtag_id',
         'title',
+        'sensitive',
         'content_warning',
         'body',
         'custom_emojis',
@@ -142,6 +145,7 @@ class Post extends Model
     protected function casts(): array
     {
         return [
+            'sensitive' => 'boolean',
             'received_via' => 'array',
             'remote_video' => 'array',
             'published_at' => 'datetime',
@@ -284,9 +288,15 @@ class Post extends Model
         return $this->uri !== null;
     }
 
+    /** The author's flag, independent of local hashtag rules. */
+    public function isSensitive(): bool
+    {
+        return $this->sensitive || filled($this->content_warning);
+    }
+
     public function hasContentWarning(): bool
     {
-        return $this->effectiveContentWarning() !== null;
+        return $this->sensitive || $this->effectiveContentWarning() !== null;
     }
 
     public function effectiveContentWarning(): ?string
@@ -393,6 +403,10 @@ class Post extends Model
      */
     public function scopeVisibleToActorId(Builder $query, string|Expression|null $viewerId): Builder
     {
+        if (is_string($viewerId)) {
+            ActorBlocks::exclude($query, $viewerId, 'posts.actor_id');
+        }
+
         return $query
             ->where(function (Builder $query) use ($viewerId) {
                 $query->where('visibility', self::VISIBILITY_PUBLIC)

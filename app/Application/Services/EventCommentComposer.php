@@ -103,7 +103,7 @@ final class EventCommentComposer
     private function attachMentions(EventComment $comment, Actor $author): void
     {
         foreach ($this->contentParser->extractMentionedActors($comment->body) as $actor) {
-            if ($actor->id === $author->id) {
+            if ($actor->id === $author->id || ActorBlocks::between($author, $actor)) {
                 continue;
             }
 

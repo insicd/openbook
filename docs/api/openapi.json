@@ -2111,7 +2111,7 @@
       "get": {
         "operationId": "getInstance",
         "summary": "Get instance metadata",
-        "description": "Returns general metadata for the OpenBook instance serving this API. The name, description and custom icon reflect the instance settings; domain and base URL identify the configured instance. Includes effective upload count, per-file image/audio and video limits, and the total multipart request-size limit for client preflight checks. Sizes are in bytes. No usage statistics, contact information or private administrative settings are included. Requires an authenticated active account and a Bearer token, even though the metadata is not specific to a user. Uses private caching with ETag and If-None-Match; changes to exposed upload limits invalidate the representation. Authentication and access checks precede HTTP 304. Last-Modified is not emitted.",
+        "description": "Returns general metadata for the OpenBook instance serving this API. The name, description and custom icon reflect the instance settings; domain and base URL identify the configured instance. Includes effective upload count, per-file image/audio and video limits, and the total multipart request-size limit for client preflight checks. Sizes are in bytes. Public contact details and links to the privacy policy and rules are included when available. Usage statistics and private administrative settings are excluded. Requires an authenticated active account and a Bearer token, even though the metadata is not specific to a user. Uses private caching with ETag and If-None-Match; changes to returned fields invalidate the representation. Authentication and access checks precede HTTP 304. Last-Modified is not emitted.",
         "tags": [
           "Instance"
         ],
@@ -2128,7 +2128,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The instance metadata. instanceIcon is omitted when no custom icon is configured.",
+            "description": "Instance metadata. Unavailable optional fields are omitted.",
             "headers": {
               "ETag": {
                 "description": "A validator for this representation. Send it in If-None-Match to revalidate a cached response.",
@@ -2163,6 +2163,16 @@
                       "instanceDomain": "social.example",
                       "instanceUrl": "https://social.example",
                       "instanceDescription": "A friendly OpenBook instance.",
+                      "instanceContactEmail": "support@social.example",
+                      "instanceContactPerson": {
+                        "personId": "01900000-0000-7000-8000-000000000001",
+                        "personUsername": "support",
+                        "personDomain": "social.example",
+                        "personName": "Support",
+                        "personStatus": "active"
+                      },
+                      "instancePrivacyPolicyUrl": "https://social.example/privacy",
+                      "instanceRulesUrl": "https://social.example/regole",
                       "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
                       "instanceUploadLimits": {
                         "maxAttachmentsPerPost": 4,
@@ -3118,6 +3128,215 @@
           "$ref": "#/components/parameters/AcceptLanguage"
         }
       ]
+    },
+    "/me/delete/code": {
+      "post": {
+        "operationId": "requestAccountDeletionCode",
+        "summary": "Request an account deletion code",
+        "description": "Sends an eight-digit code to the account email address. Use the same Bearer token to confirm deletion within ten minutes. A new code replaces the previous one for this token. Changing the account email address or password invalidates the code. Limit of two requests per ten minutes.",
+        "tags": [
+          "Me"
+        ],
+        "responses": {
+          "204": {
+            "description": "Code sent. The account is unchanged."
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/me/delete": {
+      "post": {
+        "operationId": "deleteMyAccount",
+        "summary": "Permanently delete the authenticated account",
+        "description": "Deletes only the account identified by the Bearer token, including its local profile, authored content and media. Ends access for all sessions and apps. A 204 confirms local deletion. ActivityPub deletion notices to remote contacts are asynchronous. Other servers may retain copies. The username remains reserved. Owned communities pass to another active administrator. The last active administrator cannot be deleted. Limit of five attempts per ten minutes.",
+        "tags": [
+          "Me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confirmationCode"
+                ],
+                "properties": {
+                  "confirmationCode": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$",
+                    "description": "The code sent by POST /me/delete/code."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account deleted. Discard all credentials and cached personal data."
+          },
+          "400": {
+            "description": "Malformed JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "409": {
+            "description": "The account cannot be deleted in its current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request must use JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid, expired or missing code, unsupported fields, or no other active administrator available when required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/me/blocks": {
+      "get": {
+        "operationId": "listMyBlocks",
+        "summary": "List people you have blocked",
+        "description": "Lists outgoing blocks only, ordered by ascending personId. Follow the next link to continue.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CollectionIfNoneMatch"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit"
+          },
+          {
+            "$ref": "#/components/parameters/CollectionAfter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blocked people, or an empty array.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonReference"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The authorized representation has not changed.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/CollectionETag"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/CollectionCacheControl"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/CollectionInvalidInput"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
     },
     "/me/notifications": {
       "get": {
@@ -5245,6 +5464,245 @@
           "$ref": "#/components/parameters/AcceptLanguage"
         }
       ]
+    },
+    "/persons/{personId}/block": {
+      "get": {
+        "operationId": "getPersonBlock",
+        "summary": "Read both directions of the block relationship",
+        "description": "Read both directions of the block relationship. Applies to personal accounts and remote automated accounts. No request body is required. Previous messages remain readable. Remote servers may ignore block changes.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "description": "The person identifier within this OpenBook instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current block state. Either flag prevents new interactions.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response must not be stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonBlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "description": "Person not found or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You cannot block yourself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "blockPerson",
+        "summary": "Block this person",
+        "description": "Block this person. Removes follows and pending requests in both directions. Repeating the request has no additional effect. Applies to personal accounts and remote automated accounts. No request body is required. Previous messages remain readable. Remote servers may ignore block changes.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "description": "The person identifier within this OpenBook instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current block state. Either flag prevents new interactions.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response must not be stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonBlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "description": "Person not found or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You cannot block yourself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unblockPerson",
+        "summary": "Remove your block without restoring follows or clearing the other person’s block",
+        "description": "Remove your block without restoring follows or clearing the other person’s block. Applies to personal accounts and remote automated accounts. No request body is required. Previous messages remain readable. Remote servers may ignore block changes.",
+        "tags": [
+          "Persons"
+        ],
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "description": "The person identifier within this OpenBook instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current block state. Either flag prevents new interactions.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response must not be stored.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonBlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "description": "Person not found or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "You cannot block yourself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
     },
     "/persons/{personId}/follow": {
       "get": {
@@ -8227,7 +8685,7 @@
       "patch": {
         "operationId": "patchPost",
         "summary": "Edit a simple post",
-        "description": "Partially edits a published local post owned by the authenticated user. Send a nonempty PatchPost JSON object. Recognized properties are postContent and postVisibility; unknown properties are ignored. If no recognized properties are supplied, the post is returned unchanged without marking it as edited or sending notifications or federation updates. Supplied values follow the same constraints as NewPost. Omitted properties are preserved, including any existing title, content warning and language. This initial version supports only posts without attachments, location, polls, communities or quotes, and with a public, unlisted or followers audience. Unsupported posts return 409 without changes. The response is the updated Post without feed context. Hashtags, mentions, notifications and federation follow website editing. Staff privileges do not permit editing other users' posts through this API. Requires an authenticated active account.",
+        "description": "Partially edits a published local post owned by the authenticated user. Send a nonempty PatchPost JSON object. Recognized properties are postContent, postVisibility, postCW and postCWText. Unknown properties are ignored. If no recognized properties are supplied, the post is returned unchanged without marking it as edited or sending notifications or federation updates. Supplied values follow the same constraints as NewPost. Omitted properties are preserved, including any existing title, content warning and language. This initial version supports only posts without attachments, location, polls, communities or quotes, and with a public, unlisted or followers audience. Unsupported posts return 409 without changes. The response is the updated Post without feed context. Hashtags, mentions, notifications and federation follow website editing. Staff privileges do not permit editing other users' posts through this API. Requires an authenticated active account.",
         "tags": [
           "Posts"
         ],
@@ -9662,11 +10120,155 @@
         }
       ]
     },
+    "/posts/{postId}/reports": {
+      "post": {
+        "operationId": "reportPost",
+        "summary": "Report a post",
+        "description": "Report another author\u2019s published content to the local moderation team. The post must be visible to you and outside private conversations. Local and remote content are supported. Reporting your own content returns 403. Repeating a report preserves the first submission. Both report endpoints share a limit of 10 requests per minute per account.",
+        "tags": [
+          "Posts"
+        ],
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "description": "The post identifier within this instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/ReportSubmitted"
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ReportTargetNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ReportInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/posts/{postId}/comments/{commentId}/reports": {
+      "post": {
+        "operationId": "reportPostComment",
+        "summary": "Report a comment",
+        "description": "Report another author\u2019s published content to the local moderation team. The post must be visible to you and outside private conversations. The comment must be published and belong to this post. Local and remote content are supported. Reporting your own content returns 403. Repeating a report preserves the first submission. Both report endpoints share a limit of 10 requests per minute per account.",
+        "tags": [
+          "Comments"
+        ],
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "description": "The post identifier within this instance.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commentId",
+            "in": "path",
+            "required": true,
+            "description": "The comment identifier within this instance. It must belong to the post in this path.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/ReportSubmitted"
+          },
+          "400": {
+            "$ref": "#/components/responses/CollectionInvalidJson"
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ReportTargetNotFound"
+          },
+          "415": {
+            "$ref": "#/components/responses/CollectionUnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ReportInvalidInput"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
     "/posts/{postId}/comments": {
       "get": {
         "operationId": "listPostComments",
         "summary": "List comments on a post",
-        "description": "Requires an authenticated active account. Returns only comments of a visible published post; private conversations are excluded. Remote replies use the existing refresh policy and fall back to available cached data on failure. Visibility is checked again after refresh and before HTTP 304. ETag revalidation is supported. The array includes replies at every nesting level and uses commentParentId to retain relationships. Deleted parents are omitted while their published replies remain. Federated discussions may be incomplete. Pagination is not a snapshot; page, cursor and afterAt are not supported.",
+        "description": "Requires an authenticated active account. Returns only comments of a visible published post; private conversations are excluded. Remote replies use the existing refresh policy and fall back to available cached data on failure. Visibility is checked again after refresh and before HTTP 304. ETag revalidation is supported. The array includes replies at every nesting level and uses commentParentId to retain relationships. Deleted parents are omitted while their published replies remain. Hidden comments retain their place in the thread with a localized placeholder. Federated discussions may be incomplete. Pagination is not a snapshot; page, cursor and afterAt are not supported.",
         "tags": [
           "Comments"
         ],
@@ -12386,6 +12988,27 @@
           "active"
         ]
       },
+      "PersonBlock": {
+        "type": "object",
+        "required": [
+          "blocking",
+          "blockedBy"
+        ],
+        "properties": {
+          "blocking": {
+            "type": "boolean",
+            "description": "You have blocked this person."
+          },
+          "blockedBy": {
+            "type": "boolean",
+            "description": "This person has blocked you, as known to your instance."
+          }
+        },
+        "example": {
+          "blocking": true,
+          "blockedBy": false
+        }
+      },
       "PersonReference": {
         "type": "object",
         "description": "A compact Person reference for lists and related resources. The same representation is used for individuals, applications, feeds and groups.",
@@ -12702,14 +13325,14 @@
           },
           "postCW": {
             "type": "boolean",
-            "description": "Whether OpenBook applies a content warning to the post."
+            "description": "Whether to hide the post content and attachments until the reader chooses to reveal them. This includes posts marked sensitive without a reason and automatic instance warnings. Always check this flag even when postCWText is absent."
           },
           "postCWText": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The effective warning text, when available."
+            "description": "Warning text when available, including automatic instance warnings. If postCW is true and no text is provided, display a generic warning in the reader's language."
           },
           "postLanguage": {
             "type": [
@@ -12861,6 +13484,21 @@
           "postContent",
           "postVisibility"
         ],
+        "not": {
+          "required": [
+            "postCW",
+            "postCWText"
+          ],
+          "properties": {
+            "postCW": {
+              "const": false
+            },
+            "postCWText": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
         "properties": {
           "postContent": {
             "type": "string",
@@ -12874,6 +13512,19 @@
                 "pattern": "\\S"
               }
             ]
+          },
+          "postCW": {
+            "type": "boolean",
+            "description": "Set true to mark the post sensitive with or without a reason. Defaults to false unless a nonblank reason is supplied. False with a nonblank postCWText returns 422."
+          },
+          "postCWText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255,
+            "description": "Optional reason. Nonblank text enables the warning. Leading and trailing whitespace is trimmed. Null or blank text clears only the reason.",
+            "example": "Season finale spoilers"
           },
           "postVisibility": {
             "type": "string",
@@ -12959,15 +13610,43 @@
       },
       "PatchPost": {
         "type": "object",
-        "description": "Partial input for editing a simple post. Each property is optional, but the object must not be empty. Unknown properties are ignored; an object containing only unknown properties leaves the post unchanged. Omitted properties retain their values; null values are not accepted for recognized properties.",
+        "description": "Partial input for editing a simple post. Each property is optional, but the object must not be empty. Unknown properties are ignored; an object containing only unknown properties leaves the post unchanged. Omitted properties retain their values. Only postCWText accepts null.",
         "minProperties": 1,
         "additionalProperties": true,
+        "not": {
+          "required": [
+            "postCW",
+            "postCWText"
+          ],
+          "properties": {
+            "postCW": {
+              "const": false
+            },
+            "postCWText": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
         "properties": {
           "postContent": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
             "description": "The post text, which may contain Markdown, hashtags and mentions. Must contain non-whitespace text and respect the instance's configured post length limit."
+          },
+          "postCW": {
+            "type": "boolean",
+            "description": "True enables a warning without requiring a reason. False removes the manual warning and its reason. Omit to keep the current flag unless adding a reason. Automatic instance warnings still apply. False with a nonblank postCWText returns 422."
+          },
+          "postCWText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255,
+            "description": "Optional reason. Nonblank text enables the warning. Leading and trailing whitespace is trimmed. Null or blank text clears only the reason. Omit to keep the reason unless disabling the warning.",
+            "example": "Season finale spoilers"
           },
           "postVisibility": {
             "type": "string",
@@ -13010,6 +13689,25 @@
           "instanceDescription": {
             "type": "string",
             "description": "The configured instance description, without additional rendering. An empty string when no description is configured."
+          },
+          "instanceContactEmail": {
+            "type": "string",
+            "format": "email",
+            "description": "Public contact email configured for this instance. Omitted when unset."
+          },
+          "instanceContactPerson": {
+            "$ref": "#/components/schemas/PersonReference",
+            "description": "Designated public contact. Omitted when no eligible active contact is available."
+          },
+          "instancePrivacyPolicyUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute URL of the public privacy policy. Omitted when the policy is empty."
+          },
+          "instanceRulesUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Absolute URL of the public instance rules. Omitted when the rules are empty."
           },
           "instanceIcon": {
             "type": "string",
@@ -13061,6 +13759,16 @@
           "instanceDomain": "social.example",
           "instanceUrl": "https://social.example",
           "instanceDescription": "A friendly OpenBook instance.",
+          "instanceContactEmail": "support@social.example",
+          "instanceContactPerson": {
+            "personId": "01900000-0000-7000-8000-000000000001",
+            "personUsername": "support",
+            "personDomain": "social.example",
+            "personName": "Support",
+            "personStatus": "active"
+          },
+          "instancePrivacyPolicyUrl": "https://social.example/privacy",
+          "instanceRulesUrl": "https://social.example/regole",
           "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
           "instanceUploadLimits": {
             "maxAttachmentsPerPost": 4,
@@ -13294,9 +14002,13 @@
             "description": "The comment identifier within this instance.",
             "format": "uuid"
           },
+          "commentHidden": {
+            "type": "boolean",
+            "description": "True for a placeholder when either account has blocked the other. Omitted otherwise. Keep the comment in the thread and hide profile links and actions. The author uses the nil UUID, inactive status, empty username and domain, and no avatar. The name and content are localized using Accept-Language. Counters are zero and attachments are omitted."
+          },
           "commentUri": {
             "type": "string",
-            "description": "The canonical comment URI.",
+            "description": "The canonical comment URI, or a local thread URL for a hidden comment.",
             "format": "uri"
           },
           "commentPostId": {
@@ -13410,6 +14122,38 @@
           "commentMyInteractions": {
             "commentLiked": false
           }
+        }
+      },
+      "NewReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "hate",
+              "illegal",
+              "other"
+            ],
+            "description": "Reason for reporting this content."
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "description": "Optional context for the local moderation team."
+          }
+        },
+        "example": {
+          "reason": "harassment",
+          "details": "Repeated unwanted replies."
         }
       },
       "NewComment": {
@@ -13733,6 +14477,47 @@
       }
     },
     "responses": {
+      "ReportSubmitted": {
+        "description": "The report was submitted or the same account already reported this target. No response body.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          },
+          "Content-Language": {
+            "$ref": "#/components/headers/ContentLanguage"
+          }
+        }
+      },
+      "ReportTargetNotFound": {
+        "description": "The post or comment is unavailable, or the comment does not belong to this post.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "ReportInvalidInput": {
+        "description": "The body must be an object with a supported reason, optional details and no other fields.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/RestNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/BodyValidationProblemDetails"
+            }
+          }
+        }
+      },
       "MessageCreated": {
         "description": "The message was saved locally. Delivery to a remote recipient may still be pending.",
         "headers": {

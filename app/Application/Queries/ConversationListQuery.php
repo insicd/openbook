@@ -2,6 +2,7 @@
 
 namespace App\Application\Queries;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Events\Event;
 use App\Domain\Messaging\Conversation;
 use App\Domain\Posts\Post;
@@ -159,7 +160,7 @@ final class ConversationListQuery
         return [
             'quotedHashtag',
             'quotedPost' => fn ($query) => $query->availableTo($viewer),
-            'quotedActor' => fn ($query) => $query->shareableProfile(),
+            'quotedActor' => fn ($query) => ActorBlocks::exclude($query->getQuery(), $viewer->id, 'actors.id')->shareableProfile(),
             'quotedEvent' => fn ($query) => $query->where('status', '!=', Event::STATUS_DELETED)->visibleTo($viewer),
         ];
     }

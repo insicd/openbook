@@ -18,6 +18,11 @@ final class StorePostRequest extends FormRequest
 {
     use ValidatesRestInput;
 
+    public const CONTENT_WARNING_RULES = [
+        'postCW' => ['sometimes', 'required', 'boolean:strict'],
+        'postCWText' => ['nullable', 'string', 'max:255', 'prohibited_if:postCW,false'],
+    ];
+
     private array $postData = [];
 
     private \stdClass $payload;
@@ -53,7 +58,11 @@ final class StorePostRequest extends FormRequest
         }
 
         $this->postData = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-        // The multipart JSON part bypasses Laravel's TrimStrings middleware.
+        // The multipart JSON part bypasses Laravel's string normalization.
+        if (is_string($this->postData['postCWText'] ?? null)) {
+            $warning = Str::trim($this->postData['postCWText']);
+            $this->postData['postCWText'] = $warning === '' ? null : $warning;
+        }
         if (is_array($this->postData['postGenerator'] ?? null)) {
             $this->postData['postGenerator'] = array_map(
                 static fn ($value) => is_string($value) ? Str::trim($value) : $value,
@@ -72,6 +81,7 @@ final class StorePostRequest extends FormRequest
         $withAttachments = $this->multipart && is_array($this->payload->postAttachments ?? null)
             && count($this->payload->postAttachments) > 0;
         $rules = [
+            ...self::CONTENT_WARNING_RULES,
             'postContent' => [$withAttachments ? 'present' : 'required', 'string',
                 'regex:/\S/u',
                 'max:'.(int) config('openbook.posts.max_length')],
@@ -175,6 +185,8 @@ final class StorePostRequest extends FormRequest
         }
 
         return ['body' => $values['postContent'], 'visibility' => $values['postVisibility'],
+            'sensitive' => $values['postCW'] ?? false,
+            'content_warning' => $values['postCWText'] ?? null,
             'quoted_post_id' => $values['postQuotedPostId'] ?? null,
             'generator' => $values['postGenerator'] ?? null,
             'images' => $files, 'alt_texts' => $altTexts, 'exif_overrides' => $exif, 'location_id' => $city?->geoname_id];

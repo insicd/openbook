@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Rest\V1;
 
+use App\Application\Services\ActorBlocks;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Serialization\NoteSerializer;
@@ -24,7 +25,7 @@ class PostResource extends JsonResource
         $posts = collect($posts);
         $ids = $posts->pluck('quoted_post_id')->filter()->unique();
         if ($ids->isNotEmpty()) {
-            $quotes = Post::query()->whereKey($ids->all())->with(['actor', 'community'])->get()
+            $quotes = ActorBlocks::exclude(Post::query(), $viewer->id, 'posts.actor_id')->whereKey($ids->all())->with(['actor', 'community'])->get()
                 ->filter->isQuotable()->loadMissing(self::RELATIONS)->keyBy('id');
             foreach ($posts as $post) {
                 $post->setRelation('visibleQuotedPost', $quotes->get($post->quoted_post_id));
@@ -51,7 +52,7 @@ class PostResource extends JsonResource
             'postUri' => NoteSerializer::postUri($post),
             'postAuthor' => (new PersonReferenceResource($post->actor))->resolve($request),
             'postContent' => $post->body,
-            'postCW' => $warning !== null,
+            'postCW' => $post->sensitive || $warning !== null,
             'postVisibility' => $post->visibility,
             'postPublishedAt' => $post->published_at->toISOString(),
             'postAttributes' => ['postLocation' => $post->location === null ? null : (new LocationResource($post->location))->resolve($request)],

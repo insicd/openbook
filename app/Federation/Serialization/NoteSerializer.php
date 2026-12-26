@@ -79,7 +79,7 @@ final class NoteSerializer
             'content' => $content,
             'url' => $uri,
             'published' => $post->published_at->toAtomString(),
-            'sensitive' => filled($post->content_warning),
+            'sensitive' => $post->isSensitive(),
         ];
 
         if (filled($post->title)) {

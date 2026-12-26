@@ -12,7 +12,7 @@
     </a>
 
     @auth
-        @unless ($isSelf)
+        @unless ($isSelf || \App\Application\Services\ActorBlocks::between($viewerActor, $rowActor))
             @if ($status['following'] ?? false)
                 <form method="POST" action="{{ route('actors.unfollow', $rowActor) }}">
                     @csrf

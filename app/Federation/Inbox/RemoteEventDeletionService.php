@@ -4,6 +4,9 @@ namespace App\Federation\Inbox;
 
 use App\Application\Services\HashtagStats;
 use App\Domain\Events\Event;
+use App\Domain\Events\EventComment;
+use App\Domain\Posts\Mention;
+use App\Domain\Reactions\Like;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\Media;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +60,12 @@ final class RemoteEventDeletionService
         $event->announces()->delete();
         $event->participations()->delete();
         $event->likes()->delete();
+        $event->mentions()->delete();
+        // Polymorphic references cannot cascade when the comments are removed.
+        $commentIds = EventComment::where('event_id', $event->id)->select('id');
+        $type = (new EventComment)->getMorphClass();
+        Mention::where('mentionable_type', $type)->whereIn('mentionable_id', $commentIds)->delete();
+        Like::where('likeable_type', $type)->whereIn('likeable_id', $commentIds)->delete();
         $event->comments()->delete();
 
         if ($mediaIds->isNotEmpty()) {

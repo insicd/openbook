@@ -88,6 +88,18 @@ class WorldTest extends TestCase
         $this->assertFalse($ids->contains($sensitive->id));
     }
 
+    public function test_sensitive_post_without_a_summary_is_collapsed_with_a_localized_label(): void
+    {
+        $viewer = $this->createFullAccount('warningviewer');
+        $post = $this->cacheRemotePost($this->createRemoteActor('warningauthor'), ['sensitive' => true]);
+        $this->assertTrue($post->hasContentWarning());
+        foreach (['it' => 'Contenuto sensibile', 'en' => 'Sensitive content', 'fi' => 'Arkaluonteista sisältöä'] as $locale => $label) {
+            app()->setLocale($locale);
+            $this->actingAs($viewer)->view('posts._card', ['post' => $post])
+                ->assertSeeInOrder(['<details class="ob-post__cw">', '<summary>'.$label.'</summary>', $post->body, '</details>'], false);
+        }
+    }
+
     public function test_forced_hashtags_apply_a_local_warning_and_follow_the_world_setting(): void
     {
         config()->set('openbook.moderation.hide_content_warnings_from_world', false);

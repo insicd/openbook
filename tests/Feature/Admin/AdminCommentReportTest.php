@@ -15,6 +15,24 @@ class AdminCommentReportTest extends TestCase
 {
     use CreatesAccounts, RefreshDatabase;
 
+    public function test_comment_report_form_and_submission_require_current_access_to_the_post(): void
+    {
+        $author = $this->createFullAccount('commentauthor');
+        $viewer = $this->createFullAccount('commentviewer');
+        $post = app(PostComposer::class)->compose($author->actor, [
+            'body' => 'Original', 'visibility' => Post::VISIBILITY_PUBLIC,
+        ]);
+        $comment = app(CommentComposer::class)->compose($author->actor, $post, 'Visible reply');
+        $form = route('comments.report.create', $comment);
+        $this->actingAs($viewer)->get($form)->assertOk()->assertSee('Visible reply');
+
+        $post->update(['visibility' => Post::VISIBILITY_FOLLOWERS]);
+        $this->get($form)->assertNotFound()->assertDontSee('Visible reply');
+        $this->post(route('comments.report.store', $comment), ['reason' => Report::REASON_SPAM])
+            ->assertNotFound();
+        $this->assertDatabaseCount('reports', 0);
+    }
+
     public function test_a_user_can_report_a_comment_and_staff_can_action_it(): void
     {
         $author = $this->createFullAccount('autorecommento');

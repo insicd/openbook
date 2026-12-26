@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Events;
 
+use App\Application\Services\ActorBlockManager;
+use App\Application\Services\EventCommentComposer;
 use App\Application\Services\EventParticipationManager;
 use App\Domain\Events\Event;
 use App\Domain\Events\EventComment;
@@ -271,6 +273,42 @@ class EventInteractionTest extends TestCase
         Queue::assertPushed(DeliverActivityJob::class, fn (DeliverActivityJob $job): bool => $job->activity['type'] === 'Accept'
             && ($job->activity['object']['id'] ?? null) === $participation->activity_uri
         );
+    }
+
+    public function test_hidden_event_comment_preserves_replies_without_revealing_the_parent_author(): void
+    {
+        Queue::fake();
+        $owner = $this->createFullAccount('organizer');
+        $other = $this->createFullAccount('hiddenperson');
+        $friend = $this->createFullAccount('friend');
+        $event = $this->localEvent($owner->actor);
+        $composer = app(EventCommentComposer::class);
+        $parent = $composer->compose($other->actor, $event, 'Hidden event text');
+        $composer->compose($friend->actor, $event, 'Visible event reply', $parent);
+        app(ActorBlockManager::class)->set($owner->actor, $other->actor, true);
+        $this->actingAs($owner)->get(route('events.show', $event))->assertOk()
+            ->assertSeeTextInOrder([__('openbook.comments.hidden'), 'Visible event reply'])
+            ->assertDontSee('Hidden event text')->assertDontSee('hiddenperson')
+            ->assertDontSee(route('event-comments.like', $parent), false);
+    }
+
+    public function test_block_prevents_pending_event_decisions_and_new_remote_shares(): void
+    {
+        Queue::fake();
+        $owner = $this->createFullAccount('organizer');
+        $guest = $this->createRemoteActor('blockedguest');
+        $event = $this->localEvent($owner->actor, ['join_mode' => 'restricted']);
+        $pending = app(EventParticipationManager::class)->receiveJoin($guest, $event, $guest->uri.'/join');
+        $this->assertNotNull($pending);
+        app(ActorBlockManager::class)->set($owner->actor, $guest, true);
+        $this->actingAs($owner)->get(route('events.show', $event))->assertOk()->assertDontSee($guest->handle());
+        $this->post(route('events.participations.accept', [$event, $pending]))->assertForbidden();
+        $this->assertSame(EventParticipation::STATUS_PENDING, $pending->fresh()->status);
+        $this->process([
+            'id' => $guest->uri.'/announce', 'actor' => $guest->uri,
+            'type' => 'Announce', 'object' => $event->uri,
+        ], $guest);
+        $this->assertDatabaseCount('event_announces', 0);
     }
 
     public function test_restricted_local_event_request_can_be_rejected(): void
