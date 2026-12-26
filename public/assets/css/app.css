@@ -2879,6 +2879,7 @@ body.ob-guest-home--has-bg::before {
   column-gap: .5rem;
 }
 .ob-composer__panel .ob-field.ob-poll-composer__settings { margin-top: .65rem; }
+.ob-composer__panel .ob-field .ob-composer__cw-toggle,
 .ob-composer__panel .ob-poll-composer__settings label {
   display: flex;
   align-items: center;
@@ -2889,6 +2890,8 @@ body.ob-guest-home--has-bg::before {
 }
 
 .ob-poll-composer__settings select { width: auto; }
+.ob-composer__cw-reason { margin-top: .5rem; }
+.ob-composer__cw-toggle input,
 .ob-poll-composer__multiple input { width: 1rem; height: 1rem; accent-color: var(--ob-color-primary); }
 .ob-poll-composer__footer { padding-top: .4rem; border-top: 1px solid var(--ob-color-border); }
 .ob-composer__panel .ob-poll-composer__footer p { flex: 1 1 14rem; margin: 0; }

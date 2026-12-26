@@ -52,8 +52,9 @@ destra. Aprire un altro pannello conserva i valori già inseriti.
 
 Puoi allegare immagini e audio. Se il sito accetta video, il post compare
 al termine dell’elaborazione. Con un avviso sul contenuto lasci a chi legge
-la scelta di aprire il testo e gli allegati. Se un altro server contrassegna
-un post come sensibile senza specificare il motivo, vedrai «Contenuto sensibile».
+la scelta di aprire il testo e gli allegati. Puoi attivare o rimuovere l’avviso
+quando scrivi o modifichi il post. Se lasci vuoto il motivo, chi legge
+vedrà «Contenuto sensibile».
 
 ### Foto e dati di scatto
 

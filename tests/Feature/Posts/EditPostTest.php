@@ -19,6 +19,45 @@ class EditPostTest extends TestCase
 {
     use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
 
+    public function test_web_editor_can_enable_a_warning_clear_its_reason_and_disable_it(): void
+    {
+        $author = $this->createFullAccount('editwarning');
+        $post = $this->publish($author, 'Original');
+        $url = route('posts.update', $post);
+        $data = ['body' => 'Original', 'visibility' => Post::VISIBILITY_PUBLIC];
+        $this->actingAs($author)->put($url, $data + ['sensitive' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($post->refresh()->sensitive);
+        $this->get(route('posts.show', $post))->assertOk()->assertSee('data-edit-sensitive="1"', false);
+        $html = $this->get(route('posts.edit', $post))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<input[^>]*data-composer-fill="cw"[^>]*checked/', $html);
+
+        $this->put($url, $data + ['sensitive' => '1', 'content_warning' => 'Spoiler'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Spoiler', $post->refresh()->content_warning);
+        $this->put($url, $data + ['sensitive' => '1', 'content_warning' => ''])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($post->refresh()->sensitive);
+        $this->assertNull($post->content_warning);
+
+        $this->put($url, $data + ['sensitive' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($post->refresh()->isSensitive());
+    }
+
+    public function test_failed_edit_restores_the_warning_without_echoing_an_invalid_reason(): void
+    {
+        $author = $this->createFullAccount('warningdraft');
+        $post = $this->publish($author, 'Original');
+        $edit = route('posts.edit', $post);
+        $this->actingAs($author)->from($edit)->put(route('posts.update', $post), [
+            'body' => 'Draft', 'visibility' => 'public', 'sensitive' => '1', 'content_warning' => ['invalid'],
+        ])->assertRedirect($edit)->assertSessionHasErrors('content_warning');
+
+        $html = $this->get($edit)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<input[^>]*data-composer-fill="cw"[^>]*checked/', $html);
+        $this->assertFalse($post->refresh()->isSensitive());
+    }
+
     public function test_the_author_can_open_the_edit_page(): void
     {
         $author = $this->createFullAccount('autoremodifica');

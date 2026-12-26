@@ -51,8 +51,9 @@ panel preserves the values you have already entered.
 
 Attach images and audio. If video uploads are enabled, the post appears
 once processing finishes. A content warning lets readers choose when to
-reveal the text and attachments. If another server marks a post as sensitive
-without giving a reason, you’ll see “Sensitive content”.
+reveal the text and attachments. You can turn the warning on or off when
+writing or editing a post. If you leave the reason blank, readers will see
+“Sensitive content”.
 
 ### Photos and camera details
 

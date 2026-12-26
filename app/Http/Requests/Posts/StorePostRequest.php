@@ -39,7 +39,8 @@ class StorePostRequest extends FormRequest
 
         return array_merge(LocalPollDefinition::rules(), [
             'title' => ['nullable', 'string', 'max:255'],
-            'content_warning' => ['nullable', 'string', 'max:255'],
+            'sensitive' => ['sometimes', 'boolean'],
+            'content_warning' => ['nullable', 'string', 'max:255', 'prohibited_if:sensitive,0,false'],
             'body' => ['required', 'string', 'max:'.(int) config('openbook.posts.max_length')],
             'visibility' => ['required', 'in:'.implode(',', [
                 Post::VISIBILITY_PUBLIC,
@@ -95,7 +96,8 @@ class StorePostRequest extends FormRequest
         return [
             'body' => 'testo del post',
             'title' => 'titolo',
-            'content_warning' => 'avviso sul contenuto',
+            'sensitive' => __('openbook.composer.cw_label'),
+            'content_warning' => __('openbook.composer.cw_reason'),
             'images' => 'allegati',
             'images.*' => 'allegato',
             'quoted_post_id' => 'post citato',

@@ -179,8 +179,9 @@
         ensureMethodField(form, 'POST');
         form.reset();
         // Native reset restores the rejected draft when the server rendered it as the default.
-        form.querySelectorAll('[data-composer-body], [data-composer-fill]:not([type="file"]), [data-location-search]').forEach(field => {
-            field.value = '';
+        form.querySelectorAll('[data-composer-body], [data-composer-fill]:not([type="file"]), [name="content_warning"], [data-location-search]').forEach(field => {
+            if (field.type === 'checkbox') field.checked = false;
+            else field.value = '';
         });
         const visibility = form.querySelector('[data-default-visibility]');
         if (visibility) visibility.value = visibility.dataset.defaultVisibility;
@@ -234,7 +235,8 @@
             title.value = titleValue;
         }
         if (cw) {
-            cw.value = cwValue;
+            cw.checked = link.dataset.editSensitive === '1';
+            form.elements.content_warning.value = cwValue;
         }
         if (visibility && visibilityValue) {
             visibility.value = visibilityValue;
@@ -258,7 +260,7 @@
         setCreateControls(composer, false);
         setModalChrome(true);
         composer.obSetPanel('title', titleValue.trim() !== '');
-        composer.obSetPanel('cw', cwValue.trim() !== '');
+        composer.obSetPanel('cw', cw && cw.checked);
         composer.obSetPanel('media', mediaHelpText !== null);
         composer.obSetPanel('location', locationIdValue !== '');
         refreshComposerUi(composer);

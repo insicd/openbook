@@ -49,7 +49,7 @@ const server = http.createServer((request, response) => {
     }
     const poll = url.pathname === '/poll-voted' ? fixture.confirmed : (url.searchParams.has('poll_results') ? fixture.results : fixture.poll);
     const modal = url.pathname === '/modal' ? `<a href="/home" data-compose-trigger data-compose-home="0">New post</a>
-        <a href="/posts/plain/modifica" data-edit-post data-edit-action="/posts/plain" data-edit-body="Plain text" data-edit-visibility="followers" data-edit-location-id="1234" data-edit-location-label="Test City">Edit plain</a>
+        <a href="/posts/plain/modifica" data-edit-post data-edit-action="/posts/plain" data-edit-body="Plain text" data-edit-sensitive="1" data-edit-visibility="followers" data-edit-location-id="1234" data-edit-location-label="Test City">Edit plain</a>
         <div id="ob-compose-modal" class="ob-compose-modal" role="dialog" hidden><div class="ob-compose-modal__dialog"><button data-compose-modal-close>Close</button>
         ${fixture.composer.replaceAll('browser', 'modal_composer')}
         </div></div>` : '';
@@ -108,7 +108,27 @@ const server = http.createServer((request, response) => {
             assert.equal(await togglePoll.getAttribute('aria-expanded'), 'true');
             const fields = composer.locator('[data-poll-option-input]');
             await fields.first().fill('Preserved');
-            await page.locator('[data-composer-toggle="browser-panel-cw"]').click();
+            const toggleWarning = page.locator('[data-composer-toggle="browser-panel-cw"]');
+            const warning = page.locator('[data-composer-fill="cw"]');
+            const reason = page.locator('[name="content_warning"]');
+            const warningFields = () => warning.evaluate(box => {
+                const data = new FormData(box.form);
+                return [data.getAll('sensitive').at(-1), data.get('content_warning')];
+            });
+            await toggleWarning.click();
+            assert.deepEqual(await warningFields(), ['0', null]);
+            await warning.check();
+            assert.deepEqual(await warningFields(), ['1', '']);
+            await toggleWarning.click();
+            assert.equal(await toggleWarning.evaluate(node => node.classList.contains('is-filled')), true);
+            await toggleWarning.click();
+            await reason.fill('Spoiler');
+            await warning.uncheck();
+            assert.equal(await reason.isHidden(), true);
+            assert.deepEqual(await warningFields(), ['0', null]);
+            await warning.check();
+            assert.deepEqual(await warningFields(), ['1', 'Spoiler']);
+            await warning.uncheck();
             assert.equal(await composer.isHidden(), true);
             assert.equal(await togglePoll.getAttribute('aria-expanded'), 'false');
             await togglePoll.click();
@@ -200,6 +220,12 @@ const server = http.createServer((request, response) => {
         await page.keyboard.press('Escape');
         await page.locator('[data-edit-post]').click();
         assert.equal(await modal.locator('[data-poll-composer]').isHidden(), true);
+        const editWarning = modal.locator('[data-composer-fill="cw"]');
+        const editReason = modal.locator('[name="content_warning"]');
+        assert.equal(await editWarning.isChecked(), true);
+        assert.equal(await editReason.isVisible(), true);
+        assert.equal(await editReason.inputValue(), '');
+        await editReason.fill('Spoiler');
         const editNames = await modal.locator('form').evaluate(form => Array.from(new FormData(form).keys()));
         assert.equal(editNames.some(name => name.startsWith('poll')), false);
         const body = modal.locator('[data-composer-body]');
@@ -213,6 +239,9 @@ const server = http.createServer((request, response) => {
         await modal.locator('[data-location-current]').click();
         await page.keyboard.press('Escape');
         await page.locator('[data-compose-trigger]').click();
+        assert.equal(await editWarning.isChecked(), false);
+        assert.equal(await editReason.isDisabled(), true);
+        assert.equal(await editReason.inputValue(), '');
         assert.equal(await modal.locator('[data-composer-toggle$="panel-poll"]').isVisible(), true);
         assert.equal(await modal.locator('[data-poll-composer]').isHidden(), true);
         assert.equal(await modal.locator('[data-poll-option-input]').count(), 2);

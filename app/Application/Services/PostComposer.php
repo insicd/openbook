@@ -213,7 +213,7 @@ final class PostComposer
             $this->pollPublisher->recordPostUpdate($post, $data);
             $post->update([
                 'title' => $data['title'] ?? null,
-                // The web editor only submits the text. Preserve a flag-only warning on unrelated edits.
+                // Preserve flag-only warnings when the caller omits the flag.
                 'sensitive' => ($data['sensitive'] ?? ($post->sensitive && blank($post->content_warning)))
                     || filled($data['content_warning'] ?? null),
                 'content_warning' => $data['content_warning'] ?? null,

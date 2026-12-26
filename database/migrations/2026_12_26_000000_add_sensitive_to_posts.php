@@ -10,7 +10,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('posts', function (Blueprint $table) {
-            $table->boolean('sensitive')->default(false);
+            $table->boolean('sensitive')->default(false)->after('title');
         });
 
         DB::table('posts')->whereRaw("TRIM(content_warning) <> ''")->update(['sensitive' => true]);

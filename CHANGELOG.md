@@ -20,7 +20,7 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
-- **Avvisi sui contenuti dalle app** — Le app possono aggiungere un avviso
+- **Avvisi sui contenuti** — Dal sito e dalle app puoi aggiungere un avviso
   con o senza motivo, anche ai post con allegati. Sui post modificabili puoi
   cambiarlo o rimuoverlo. Gli avvisi automatici dell’istanza restano attivi.
 - **Segnalazioni dalle app** — Puoi segnalare post e commenti anche dalle app.

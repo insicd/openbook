@@ -14,6 +14,10 @@ unrelated refactors.
 - Check authorization, visibility, and federation boundaries when changing
   posts, actors, events, inbox processing, or delivery. Do not expose private
   content through a new route, query, or ActivityPub representation.
+- Always place new columns next to the fields they logically belong with.
+  Keep audit timestamps such as `created_at`, `updated_at` and `deleted_at`
+  together at the end of the table. When adding columns to existing tables,
+  use Laravel's `->after(...)` or `->first()` to set their position on MySQL/MariaDB.
 - When changing migrations or nontrivial queries, account for both MySQL/MariaDB
   and the SQLite test suite. For MySQL queries that scan, filter, join, sort,
   or paginate nontrivial data sets, verify the indexes used by the actual query

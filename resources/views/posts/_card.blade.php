@@ -94,6 +94,7 @@
                             data-edit-action="{{ route('posts.update', $post) }}"
                             data-edit-body="{{ $post->body }}"
                             data-edit-title="{{ $post->title }}"
+                            data-edit-sensitive="{{ $post->isSensitive() ? '1' : '0' }}"
                             data-edit-cw="{{ $post->content_warning }}"
                             data-edit-visibility="{{ $post->visibility }}"
                             data-edit-location-id="{{ $post->location?->geo_city_id }}"

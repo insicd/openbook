@@ -66,6 +66,7 @@
 
     $titleValue = $previous('title', $isEditing ? $editingPost->title : '');
     $cwValue = $previous('content_warning', $isEditing ? $editingPost->content_warning : '');
+    $cwValue = is_string($cwValue) ? $cwValue : '';
     $bodyValue = $previous('body', $isEditing ? $editingPost->body : ($editingComment?->body ?? ($initialBody ?? '')));
     $visibilityValue = $previous('visibility', $isEditing ? $editingPost->visibility : $defaultVisibility);
     $locationIdValue = $previous('location_id', $isEditing ? $editingPost->location?->geo_city_id : null);
@@ -86,14 +87,14 @@
     );
 
     $titleOpen = $isPost && (filled($titleValue) || $errors->has('title'));
-    $cwOpen = $isPost && (filled($cwValue) || $errors->has('content_warning'));
+    $cwFilled = $isPost && (bool) $previous('sensitive', filled($cwValue) || ($isEditing && $editingPost->isSensitive()));
+    $cwOpen = $cwFilled || ($isPost && $errors->hasAny(['sensitive', 'content_warning']));
     $mediaOpen = $previous('alt_texts') || $errors->has('images') || $errors->has('images.*') || $errors->has('alt_texts.*')
         || ($isEditing && $existingMediaCount > 0);
     $locationOpen = $isPost && (filled($locationIdValue) || $errors->has('location_id') || $errors->has('location_label'));
     $communityOpen = $isPost && ! $isEditing && $composerCommunities->isNotEmpty() && ($selectedCommunityId || $errors->has('community_id'));
 
     $titleFilled = $isPost && filled($titleValue);
-    $cwFilled = $isPost && filled($cwValue);
     $locationFilled = $isPost && filled($locationIdValue);
     $locationsEnabled = $isPost && (bool) config('openbook.locations.catalog_ready', false);
     $communityFilled = $isPost && ! $isEditing && filled($selectedCommunityId);
@@ -226,9 +227,17 @@
 
                 <div class="ob-composer__panel" id="{{ $prefix }}-panel-cw" data-composer-panel @unless($cwOpen) hidden @endunless>
                     <div class="ob-field">
-                        <label for="{{ $prefix }}-cw">{{ __('openbook.composer.cw_label') }}</label>
-                        <input type="text" id="{{ $prefix }}-cw" name="content_warning" maxlength="255" value="{{ $cwValue }}"
-                            placeholder="{{ __('openbook.composer.cw_placeholder') }}" data-composer-fill="cw">
+                        <input type="hidden" name="sensitive" value="0">
+                        <label class="ob-composer__cw-toggle">
+                            <input type="checkbox" name="sensitive" value="1" data-composer-fill="cw"
+                                aria-controls="{{ $prefix }}-cw-reason" @checked($cwFilled)>
+                            {{ __('openbook.composer.cw_enable') }}
+                        </label>
+                        <div id="{{ $prefix }}-cw-reason" class="ob-composer__cw-reason" @unless($cwFilled) hidden @endunless>
+                            <label for="{{ $prefix }}-cw">{{ __('openbook.composer.cw_reason') }}</label>
+                            <input type="text" id="{{ $prefix }}-cw" name="content_warning" maxlength="255" value="{{ $cwValue }}"
+                                placeholder="{{ __('openbook.composer.cw_placeholder') }}" @disabled(! $cwFilled)>
+                        </div>
                     </div>
                 </div>
             @endif
