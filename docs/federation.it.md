@@ -95,3 +95,18 @@ personale non sospende l’account e non blocca il dominio.
 
 Per il trasferimento di un account e l’importazione dei seguiti consulta
 la [guida all’uso](usage.it.md#arrivare-su-openbook-da-un-altro-server).
+
+## Eliminazione degli account
+
+Dal sito, dal pannello di amministrazione o da un’app, la cancellazione revoca
+subito gli accessi e rimuove i contenuti locali. OpenBook accoda un `Delete`
+ActivityPub per le inbox note di follower, account seguiti e interlocutori
+dei messaggi privati su altri server. Ogni inbox condivisa riceve un solo
+avviso. I domini bloccati sono esclusi. Anche altri server possono avere copie.
+
+Mantieni attivo il cron ordinario. La fase `openbook:deliver` riprova le
+consegne fallite ed elimina la chiave di firma cifrata quando tutte le
+consegne sono concluse o hanno esaurito i tentativi. Dopo sette giorni
+la firma si ferma e il primo ciclo utile elimina la chiave anche se un job
+è andato perso. Se mancano avvisi, controlla le consegne fallite. La ricezione
+dell’avviso non conferma la rimozione delle copie.

@@ -3129,6 +3129,127 @@
         }
       ]
     },
+    "/me/delete/code": {
+      "post": {
+        "operationId": "requestAccountDeletionCode",
+        "summary": "Request an account deletion code",
+        "description": "Sends an eight-digit code to the account email address. Use the same Bearer token to confirm deletion within ten minutes. A new code replaces the previous one for this token. Changing the account email address or password invalidates the code. Limit of two requests per ten minutes.",
+        "tags": [
+          "Me"
+        ],
+        "responses": {
+          "204": {
+            "description": "Code sent. The account is unchanged."
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
+    "/me/delete": {
+      "post": {
+        "operationId": "deleteMyAccount",
+        "summary": "Permanently delete the authenticated account",
+        "description": "Deletes only the account identified by the Bearer token, including its local profile, authored content and media. Ends access for all sessions and apps. A 204 confirms local deletion. ActivityPub deletion notices to remote contacts are asynchronous. Other servers may retain copies. The username remains reserved. Owned communities pass to another active administrator. The last active administrator cannot be deleted. Limit of five attempts per ten minutes.",
+        "tags": [
+          "Me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confirmationCode"
+                ],
+                "properties": {
+                  "confirmationCode": {
+                    "type": "string",
+                    "pattern": "^[0-9]{8}$",
+                    "description": "The code sent by POST /me/delete/code."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account deleted. Discard all credentials and cached personal data."
+          },
+          "400": {
+            "description": "Malformed JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/RestUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RestForbidden"
+          },
+          "409": {
+            "description": "The account cannot be deleted in its current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request must use JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid, expired or missing code, unsupported fields, or no other active administrator available when required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RestRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/RestInternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/RestUnavailable"
+          }
+        }
+      }
+    },
     "/me/blocks": {
       "get": {
         "operationId": "listMyBlocks",

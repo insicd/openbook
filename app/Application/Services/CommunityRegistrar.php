@@ -92,7 +92,7 @@ final class CommunityRegistrar
 
     private function assertSlugAvailable(string $slug): void
     {
-        if (User::query()->where('username', $slug)->exists()) {
+        if (User::query()->where('username', $slug)->exists() || Actor::where('uri', LocalActorUrls::deletedUri($slug))->exists()) {
             throw ValidationException::withMessages([
                 'slug' => __('openbook.communities.errors.slug_taken'),
             ]);

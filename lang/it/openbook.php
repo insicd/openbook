@@ -2,6 +2,8 @@
 
 return [
     'blocks' => [
+        'manage' => 'Gestisci',
+        'help' => 'Vedi chi hai bloccato e scegli chi sbloccare.',
         'confirm' => 'Non potrete più seguirvi o scrivervi. Se vi seguite già, dovrete ricominciare a seguirvi dopo lo sblocco.',
         'title' => 'Account bloccati',
         'badge' => 'Account bloccato',

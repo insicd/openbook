@@ -11,6 +11,7 @@ use App\Federation\Actors\ActorKey;
 use App\Federation\Actors\LocalActorUrls;
 use App\Infrastructure\Security\RsaKeyPairGenerator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Servizio applicativo che orchestra la creazione di un account locale
@@ -33,6 +34,10 @@ final class AccountRegistrar
         return DB::transaction(function () use ($data): User {
             $username = $data['username'];
             $domain = (string) config('openbook.domain');
+
+            if (Actor::where('uri', LocalActorUrls::deletedUri($username))->exists()) {
+                throw ValidationException::withMessages(['username' => __('validation.unique', ['attribute' => __('openbook.auth.username')])]);
+            }
 
             $user = User::query()->create([
                 'username' => $username,

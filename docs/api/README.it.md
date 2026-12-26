@@ -96,8 +96,19 @@ Nelle impostazioni, Applicazioni collegate elenca i singoli accessi e permette
 di chiuderli con i relativi refresh token. Altri accessi e sessione Web restano
 aperti. I token non sono mostrati. Se il client ha già ruotato un accesso,
 l’elenco segnala il cambiamento: ricaricare e chiudere quello corrente.
-Il logout Web non revoca automaticamente gli accessi OAuth. Password, email,
-eliminazione account, staff e amministrazione rimangono nella UI nativa.
+Il logout Web non revoca automaticamente gli accessi OAuth. Password, email e
+amministrazione si gestiscono dal sito.
+
+## Eliminare il proprio account
+
+Spiega che l’operazione è definitiva e chiedi conferma. Chiama
+`POST /me/delete/code` senza corpo per inviare un codice di otto cifre via email.
+Entro dieci minuti invia `{"confirmationCode":"12345678"}` in JSON a
+`POST /me/delete` con lo stesso token Bearer. Non chiedere la password.
+Se cambia l’indirizzo email o la password, il codice perde validità.
+Dopo il 204 della seconda chiamata, cancella i token e i dati locali dell’account.
+L’ultimo amministratore attivo deve prima nominarne un altro.
+Il 204 conferma la cancellazione locale. OpenBook avvisa i contatti remoti in seguito. Su altri server possono restare copie.
 
 ## HTTP, cache e sicurezza
 

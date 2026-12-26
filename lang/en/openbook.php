@@ -2,6 +2,8 @@
 
 return [
     'blocks' => [
+        'manage' => 'Manage',
+        'help' => 'See who you’ve blocked and choose who to unblock.',
         'confirm' => 'You won’t be able to follow or message each other. Unblocking won’t restore previous follows.',
         'title' => 'Blocked accounts',
         'badge' => 'Blocked account',

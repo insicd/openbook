@@ -67,6 +67,17 @@ In **Applicazioni** confronta i post pubblici degli ultimi 7, 30 o 90 giorni
 per app, piattaforma o versione. I valori sono dichiarati dalle app. Il totale
 misura i post conosciuti, distinti per autori locali e remoti, non le installazioni.
 
+## Eliminare un account locale
+
+In **Utenti**, scegli **Elimina account**, controlla il nome e conferma con
+la tua password. Solo gli amministratori possono farlo. Per eliminare un altro
+amministratore, rimuovi prima il suo ruolo. L’azione viene registrata.
+Le community passano all’amministratore attivo con l’account più vecchio fra
+quelli rimasti. Verifica gli [effetti della cancellazione](usage.it.md#eliminare-il-proprio-account).
+Controlla la [consegna della cancellazione](federation.it.md#eliminazione-degli-account). Backup e registri seguono
+le rispettive politiche di conservazione. Controlla i log in caso di errori
+nella rimozione dei file dallo storage.
+
 ## Assegnare un ruolo da terminale
 
 Usa un solo comando, in base ai permessi necessari per l’account locale.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Rest\V1\AccountDeletionController;
 use App\Http\Controllers\Rest\V1\CollectionController;
 use App\Http\Controllers\Rest\V1\ConversationController;
 use App\Http\Controllers\Rest\V1\FollowRequestController;
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/instance', [InstanceController::class, 'show'])->name('rest.v1.instance.show');
 Route::get('/search', SearchController::class)->name('rest.v1.search');
 Route::get('/me', [MeController::class, 'show'])->name('rest.v1.me.show');
+Route::post('/me/delete/code', [AccountDeletionController::class, 'requestCode'])
+    ->middleware('throttle:2,10,delete-code:')->name('rest.v1.me.delete.code');
+Route::post('/me/delete', [AccountDeletionController::class, 'destroy'])
+    ->middleware('throttle:5,10,delete-account-rest:')->name('rest.v1.me.delete');
 Route::get('/me/blocks', [PersonBlockController::class, 'index'])->name('rest.v1.me.blocks');
 Route::match(['GET', 'PUT', 'DELETE'], '/persons/{personId}/block', [PersonBlockController::class, 'relationship'])->whereUuid('personId')->name('rest.v1.persons.block');
 Route::get('/me/posts', [MePostController::class, 'index'])->name('rest.v1.me.posts');

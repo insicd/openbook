@@ -20,6 +20,10 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
+- **Eliminazione dell’account** — Puoi eliminare il tuo account dal sito o
+  da un’app con conferma via email. Gli amministratori possono eliminare
+  account locali dal pannello. OpenBook avvisa i server dei contatti remoti,
+  che potrebbero comunque conservare copie.
 - **Blocco degli account** — Dal sito e dalle app puoi bloccare e sbloccare
   una persona. Il blocco interrompe i follow reciproci, nasconde post e notifiche
   e impedisce nuovi messaggi. I commenti nascosti lasciano visibili le risposte

@@ -36,6 +36,14 @@
             @enderror
         </div>
 
+        <div class="ob-account__choice">
+            <div>
+                <strong id="settings-delete-title">{{ __('deletion.title') }}</strong>
+                <p class="ob-field__help" id="settings-delete-help">{{ __('deletion.help') }}</p>
+            </div>
+            <a class="ob-btn ob-btn--ghost ob-account-delete" href="{{ route('settings.account.delete') }}"
+               id="settings-delete" aria-labelledby="settings-delete settings-delete-title" aria-describedby="settings-delete-help">{{ __('deletion.continue') }}</a>
+        </div>
     </section>
 
     <section class="ob-card" aria-labelledby="settings-privacy-title">
@@ -89,7 +97,15 @@
                     @checked(in_array(old($field, $current), [true, 1, '1'], true))>
             </div>
         @endforeach
-        <a href="{{ route('blocks.index') }}">{{ __('openbook.blocks.title') }}</a>
+
+        <div class="ob-account__choice">
+            <div>
+                <strong id="settings-blocks-title">{{ __('openbook.blocks.title') }}</strong>
+                <p class="ob-field__help" id="settings-blocks-help">{{ __('openbook.blocks.help') }}</p>
+            </div>
+            <a class="ob-btn ob-btn--ghost" href="{{ route('blocks.index') }}"
+               id="settings-blocks" aria-labelledby="settings-blocks settings-blocks-title" aria-describedby="settings-blocks-help">{{ __('openbook.blocks.manage') }}</a>
+        </div>
     </section>
 
     <div class="ob-settings-actions">

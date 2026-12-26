@@ -2,6 +2,8 @@
 
 return [
     'blocks' => [
+        'manage' => 'Hallitse',
+        'help' => 'Katso, ketkä olet estänyt, ja poista esto halutessasi.',
         'confirm' => 'Ette voi seurata toisianne tai lähettää toisillenne viestejä. Eston poistaminen ei palauta aiempia seurantoja.',
         'title' => 'Estetyt tilit',
         'badge' => 'Estetty tili',

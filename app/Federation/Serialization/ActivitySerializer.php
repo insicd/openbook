@@ -32,6 +32,21 @@ final class ActivitySerializer
     private const CONTEXT = 'https://www.w3.org/ns/activitystreams';
 
     /** @return array<string, mixed> */
+    public static function deleteActor(Actor $actor): array
+    {
+        $uri = $actor->activityPubId();
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => $uri.'/deletes/'.Str::uuid(),
+            'type' => 'Delete',
+            'actor' => $uri,
+            'object' => $uri,
+            'to' => [self::CONTEXT.'#Public'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
     public static function move(Actor $source, Actor $target): array
     {
         return [

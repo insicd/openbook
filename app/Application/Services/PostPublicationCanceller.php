@@ -21,14 +21,19 @@ final class PostPublicationCanceller
                 return 'processing';
             }
 
-            $disk = Storage::disk('local');
-            $directory = 'post-publication/'.$publication->id;
-            if ($disk->directoryExists($directory) && ! $disk->deleteDirectory($directory)) {
-                throw new \RuntimeException('Unable to remove staged publication files.');
-            }
+            self::removeFiles($publication->id);
             $publication->delete();
 
             return 'deleted';
         });
+    }
+
+    public static function removeFiles(string $id): void
+    {
+        $disk = Storage::disk('local');
+        $directory = 'post-publication/'.$id;
+        if ($disk->directoryExists($directory) && ! $disk->deleteDirectory($directory)) {
+            throw new \RuntimeException('Unable to remove staged publication files.');
+        }
     }
 }

@@ -63,6 +63,16 @@ In Applications compare public posts over 7, 30 or 90 days by app, platform
 or version. Apps supply the values. Counts cover known posts by local and
 remote authors separately. They do not measure installations.
 
+## Delete a local account
+
+In **Users**, choose **Delete account**, check the username and confirm with
+your own password. Only administrators can do this. Demote another administrator
+before deleting their account. The action is logged. Ownership of communities
+passes to the remaining active administrator with the oldest account.
+Review [the effects of deletion](usage.md#delete-your-account).
+Check [federated deletion delivery](federation.md#account-deletion). Backups and logs follow their
+own retention policies. Check the logs for storage cleanup failures.
+
 ## Assign a role from the command line
 
 Choose one command according to the permissions the local account needs.

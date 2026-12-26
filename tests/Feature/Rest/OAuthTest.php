@@ -3,10 +3,13 @@
 namespace Tests\Feature\Rest;
 
 use App\Domain\Accounts\User;
+use App\Domain\SocialGraph\Follow;
 use App\Http\Middleware\EnsureRestOAuthRequest;
+use App\Infrastructure\Auth\AccountDeletionCode;
 use App\Providers\RestAuthServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Bridge\AccessToken;
@@ -16,12 +19,13 @@ use Laravel\Passport\Token;
 use League\OAuth2\Server\CryptKey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesRemoteActors;
 use Tests\Concerns\UsesPassportKeys;
 use Tests\TestCase;
 
 class OAuthTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase, UsesPassportKeys;
+    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase, UsesPassportKeys;
 
     private Client $client;
 
@@ -159,6 +163,53 @@ class OAuthTest extends TestCase
         $this->get('/rest/v1/persons/'.$user->actor->id)->assertUnauthorized();
         $this->withToken('invalid')->get('/rest/v1/persons/'.$user->actor->id)->assertUnauthorized();
         $this->get('/rest/v1/me')->assertUnauthorized();
+    }
+
+    public function test_deletion_code_is_bound_to_the_bearer_and_cannot_remove_the_last_admin(): void
+    {
+        Notification::fake();
+        $user = $this->createFullAccount('soleadmin', ['is_admin' => true]);
+        $token = $this->exchange($this->code($user))->assertOk()->json('access_token');
+        $this->withToken($token)->postJson('/rest/v1/me/delete/code')->assertNoContent();
+        $payload = ['confirmationCode' => Notification::sent($user, AccountDeletionCode::class)->first()->code];
+        $this->post(route('logout'));
+        $other = $this->exchange($this->code($user))->assertOk()->json('access_token');
+        $this->withToken($other)->postJson('/rest/v1/me/delete', $payload)
+            ->assertStatus(422)->assertJsonStructure(['errors' => ['confirmationCode']]);
+        $this->withToken($token)->postJson('/rest/v1/me/delete', $payload)
+            ->assertStatus(422)->assertJsonStructure(['errors' => ['account']]);
+        $user->update(['password' => 'NewPassword123']);
+        $this->withToken($token)->postJson('/rest/v1/me/delete', $payload)
+            ->assertStatus(422)->assertJsonStructure(['errors' => ['confirmationCode']]);
+        $this->assertModelExists($user);
+    }
+
+    public function test_deletion_requires_a_fresh_emailed_code_and_invalidates_access(): void
+    {
+        Notification::fake();
+        $url = '/rest/v1/me/delete';
+        $this->postJson($url.'/code')->assertUnauthorized();
+        $user = $this->createFullAccount('removeme');
+        Follow::create([
+            'follower_id' => $this->createRemoteActor('follower')->id, 'following_id' => $user->actor->id,
+            'status' => 'accepted', 'requested_at' => now(), 'accepted_at' => now(),
+        ]);
+        $tokens = $this->exchange($this->code($user))->assertOk()->json();
+        $this->withToken($tokens['access_token'])->postJson($url.'/code')->assertNoContent();
+        $code = Notification::sent($user, AccountDeletionCode::class)->first()->code;
+        $this->postJson($url, ['confirmationCode' => '00000000'])->assertStatus(422);
+        $this->postJson($url, ['confirmationCode' => $code, 'personId' => $user->actor->id])->assertStatus(422);
+        $this->travel(11)->minutes();
+        $this->postJson($url, ['confirmationCode' => $code])->assertStatus(422);
+        $this->assertModelExists($user);
+        $this->postJson($url.'/code')->assertNoContent();
+        $code = Notification::sent($user, AccountDeletionCode::class)->last()->code;
+        $this->postJson($url, ['confirmationCode' => $code])->assertNoContent();
+        $this->assertModelMissing($user);
+        $this->get('/rest/v1/me')->assertUnauthorized();
+        $this->assertDatabaseMissing('oauth_access_tokens', ['user_id' => $user->id]);
+        $this->assertDatabaseCount('oauth_refresh_tokens', 0);
+        $this->assertDatabaseHas('actor_deletion_deliveries', ['actor_id' => $user->actor->id]);
     }
 
     public function test_me_checks_revocation_and_account_status_before_cache_revalidation(): void

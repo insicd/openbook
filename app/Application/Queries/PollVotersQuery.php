@@ -16,7 +16,7 @@ final class PollVotersQuery
     {
         return $this->choices($option)
             ->join('actors as voters', 'voters.id', '=', 'ballots.actor_id')
-            ->where('voters.status', '!=', Actor::STATUS_DELETED)
+            ->whereNotIn('voters.status', [Actor::STATUS_PENDING_DELETE, Actor::STATUS_DELETED])
             ->where(fn (Builder $query): Builder => $query->where('voters.is_local', false)->orWhereNotNull('voters.user_id'))
             ->select('poll_vote_choices.*')->with('vote.actor.user.profile')
             ->orderBy('poll_vote_choices.id');

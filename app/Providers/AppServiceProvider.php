@@ -89,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Actor::updated(function (Actor $actor): void {
-            if (($actor->wasChanged('status') && $actor->status === Actor::STATUS_DELETED)
+            if (($actor->wasChanged('status') && $actor->isDeleted())
                 || ($actor->isLocal() && $actor->wasChanged('user_id') && $actor->user_id === null)) {
                 app(PollLifecycle::class)->detachVoter($actor->id);
             }

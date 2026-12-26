@@ -113,6 +113,11 @@ class SettingsTest extends TestCase
         $this->assertCount(1, $form->querySelectorAll('button[type="submit"]'));
         $this->assertNotNull($form->querySelector('[aria-labelledby="settings-account-title"] #settings-timezone'));
         $this->assertNotNull($form->querySelector('[aria-labelledby="settings-privacy-title"] #settings-visibility'));
+        foreach (['account' => ['delete', 'settings.account.delete'], 'privacy' => ['blocks', 'blocks.index']] as $section => [$id, $route]) {
+            $link = $form->querySelector('[aria-labelledby="settings-'.$section.'-title"] #settings-'.$id);
+            $this->assertSame(route($route), $link->getAttribute('href'));
+            $this->assertSame('settings-'.$id.'-help', $link->getAttribute('aria-describedby'));
+        }
         foreach ($form->querySelectorAll('input[type="checkbox"]') as $choice) {
             $this->assertNotNull($form->querySelector('label[for="'.$choice->id.'"]'));
         }

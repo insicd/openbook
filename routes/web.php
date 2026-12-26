@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountAliasController;
+use App\Http\Controllers\AccountDeletionController;
 use App\Http\Controllers\AccountMigrationController;
 use App\Http\Controllers\ActorBlockController;
 use App\Http\Controllers\ActorProfileController;
@@ -274,6 +275,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/impostazioni/account/alias', [AccountAliasController::class, 'destroy'])
         ->middleware('throttle:10,1')->name('settings.aliases.destroy');
     Route::put('/impostazioni/profilo', [SettingsController::class, 'updateProfile'])->name('settings.profile.update');
+    Route::get('/impostazioni/account/elimina', [AccountDeletionController::class, 'confirm'])->name('settings.account.delete');
+    Route::delete('/impostazioni/account', [AccountDeletionController::class, 'destroy'])
+        ->middleware('throttle:5,1,delete-account:')->name('settings.account.destroy');
     Route::put('/impostazioni/account', [SettingsController::class, 'updateAccount'])->name('settings.account.update');
     Route::post('/impostazioni/notifiche-push', [PushSubscriptionController::class, 'store'])
         ->name('settings.push_subscriptions.store');
@@ -312,6 +316,9 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin')->group(function () {
             Route::get('/applicazioni', PostGeneratorController::class)->name('generators.index');
 
+            Route::get('/utenti/{user}/elimina', [AccountDeletionController::class, 'confirm'])->name('users.delete');
+            Route::delete('/utenti/{user}', [AccountDeletionController::class, 'destroy'])
+                ->middleware('throttle:5,1,delete-account:')->name('users.destroy');
             Route::post('/utenti/{user}/promuovi-moderatore', [AdminUserController::class, 'promoteModerator'])->name('users.promote_moderator');
             Route::post('/utenti/{user}/rimuovi-moderatore', [AdminUserController::class, 'demoteModerator'])->name('users.demote_moderator');
             Route::post('/utenti/{user}/promuovi-admin', [AdminUserController::class, 'promoteAdmin'])->name('users.promote_admin');

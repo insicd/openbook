@@ -256,6 +256,17 @@ in Automatic mode, without JavaScript, cookies or a valid detected zone,
 OpenBook uses the instance time zone. Changing your time zone does not change
 deadlines or publication instants.
 
+### Delete your account
+
+Go to **Edit profile → Account and privacy → Delete account**, enter your
+password and confirm. This permanently deletes your local profile, posts,
+comments, sent messages and files and signs out connected apps. Your username
+stays reserved. Other people's replies remain in their conversations.
+Another active administrator takes over your communities. If you are the
+last active administrator, appoint another one first. OpenBook notifies remote
+contacts of the deletion. Other servers may
+retain copies of your content.
+
 ## Blocking someone
 
 Open the profile menu and select **Block**. To undo this, choose **Unblock**

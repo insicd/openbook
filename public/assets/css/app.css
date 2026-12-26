@@ -681,6 +681,10 @@ html.ob-compose-modal-open {
   border-color: var(--ob-color-border);
 }
 
+.ob-btn.ob-account-delete {
+  color: var(--ob-color-danger);
+}
+
 .ob-btn--block {
   width: 100%;
 }
@@ -1560,7 +1564,8 @@ html.ob-compose-modal-open {
 }
 
 .ob-account .ob-card > :last-child { padding-bottom: 0; }
-.ob-account label { margin: 0; font-weight: 600; }
+.ob-account label,
+.ob-account__choice strong { margin: 0; font-weight: 600; }
 .ob-account .ob-field__help { margin: .2rem 0 0; line-height: 1.4; }
 .ob-account .ob-field__error { grid-column: 1 / -1; }
 .ob-account .ob-field select {

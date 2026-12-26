@@ -262,6 +262,17 @@ non richiede permessi di geolocalizzazione; in Automatico, senza JavaScript,
 cookie o un fuso valido si usa quello dell'istanza. Il cambio del fuso non
 modifica le scadenze o gli istanti di pubblicazione.
 
+### Eliminare il proprio account
+
+In **Modifica profilo → Account e privacy → Elimina account** inserisci la tua
+password e conferma. L’operazione è definitiva. Il server elimina profilo,
+post, commenti, messaggi inviati e file e disconnette le app. Il nome utente
+resta riservato. Le risposte degli altri rimangono nella conversazione.
+Le tue community passano a un altro amministratore attivo. Se sei l’ultimo
+amministratore attivo, prima nominane un altro. OpenBook avvisa i contatti remoti
+della cancellazione. Su altri server possono
+restare copie dei contenuti.
+
 ## Bloccare una persona
 
 Apri il menu del profilo e scegli **Blocca**. Per rimuovere il blocco usa

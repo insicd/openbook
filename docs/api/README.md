@@ -93,8 +93,18 @@ Settings → Connected apps lists individual accesses and closes them with their
 refresh tokens. Other accesses and the website session remain open. Tokens
 are never displayed. If the client has already rotated an access, the list
 reports the change: reload and close the current access. Website logout does
-not revoke OAuth tokens. Password/email changes, account deletion, staff and
-administration remain in the native interface.
+not revoke OAuth tokens. Password/email changes and administration remain on the website.
+
+## Delete your account
+
+Explain that deletion is permanent and ask for confirmation. Call
+`POST /me/delete/code` without a body to email the user an eight-digit code.
+Within ten minutes, send `{"confirmationCode":"12345678"}` as JSON to
+`POST /me/delete` using the same Bearer token. Never ask for the account password.
+An email address or password change invalidates the code.
+After a 204 response from the second call, clear tokens and local account data.
+The last active administrator must appoint another administrator first.
+The 204 confirms local deletion. OpenBook notifies remote contacts asynchronously. Other servers may retain copies.
 
 ## HTTP, caching and security
 

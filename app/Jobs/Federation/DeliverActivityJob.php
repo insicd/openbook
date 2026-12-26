@@ -8,6 +8,7 @@ use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Federation\Collections\CollectionFeatureFederation;
 use App\Federation\Delivery\ActivityDelivery;
+use App\Federation\Delivery\ActorDeletionDelivery;
 use App\Federation\Polls\PollResultsDeliveryGuard;
 use App\Federation\Polls\PollVoteDeliveryGuard;
 use App\Federation\Quotes\QuoteAuthorization;
@@ -99,6 +100,22 @@ final class DeliverActivityJob implements ShouldQueue
 
         $actor = Actor::query()->with('key')->find($this->signingActorId);
 
+        $deletingActorUri = null;
+        if ($actor?->status === Actor::STATUS_PENDING_DELETE) {
+            if (! $this->isActorDelete() || ActorDeletionDelivery::expired($actor)
+                || ! ActorDeletionDelivery::pending($actor->id, $this->inboxUrl, $this->activity)->exists()) {
+                return;
+            }
+            if ($domainBlocks->isBlockedUrl($this->inboxUrl)) {
+                $this->finishActorDelete();
+
+                return;
+            }
+            $deletingActorUri = $this->activity['actor'];
+        } elseif ($actor?->isDeleted() || $this->isActorDelete()) {
+            return;
+        }
+
         if (($this->localPollPostId ?? null) !== null
             && ($actor === null || ! $actor->isActive() || ($actor->isPerson() && ! $actor->user?->isActive()))) {
             return;
@@ -170,6 +187,7 @@ final class DeliverActivityJob implements ShouldQueue
             $inboxUrl,
             $actor,
             $body,
+            deletingActorUri: $deletingActorUri,
         );
 
         try {
@@ -203,6 +221,7 @@ final class DeliverActivityJob implements ShouldQueue
             'http_status' => $response->status,
         ]);
 
+        $this->finishActorDelete();
         $this->markRelayDeliverySucceeded();
 
         $this->scheduleOutgoingFollowConfirmation();
@@ -235,6 +254,7 @@ final class DeliverActivityJob implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        $this->finishActorDelete();
         Log::channel('single')->warning('federation.delivery_failed', [
             'inbox' => $this->inboxUrl,
             'activity_type' => $this->activity['type'] ?? null,
@@ -271,6 +291,20 @@ final class DeliverActivityJob implements ShouldQueue
             'last_failure_at' => null,
             'last_error' => null,
         ]);
+    }
+
+    private function isActorDelete(): bool
+    {
+        return ($this->activity['type'] ?? null) === 'Delete'
+            && is_string($this->activity['actor'] ?? null)
+            && $this->activity['actor'] === ($this->activity['object'] ?? null);
+    }
+
+    private function finishActorDelete(): void
+    {
+        if ($this->isActorDelete()) {
+            ActorDeletionDelivery::pending($this->signingActorId, $this->inboxUrl, $this->activity)->delete();
+        }
     }
 
     private function shouldSkipRelayDelivery(DomainBlockManager $domainBlocks): bool

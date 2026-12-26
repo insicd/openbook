@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Federation\Delivery\ActorDeletionDelivery;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 
@@ -53,6 +54,8 @@ class DeliverActivitiesCommand extends Command
             ], $this->output);
             $status = max($status, $result);
         }
+
+        ActorDeletionDelivery::finalize();
 
         return $status;
     }
