@@ -58,9 +58,10 @@ vedrà «Contenuto sensibile».
 
 ### Foto e dati di scatto
 
-Sfoglia le foto con le frecce o scorrendo in orizzontale. Apri la foto per
-vederla intera e premi Esc per chiuderla. Se manca un’immagine, puoi leggere
-la descrizione disponibile o scegliere **Riprova**.
+Puoi sfogliare le foto anche nei post citati. Usa le frecce o scorri
+in orizzontale. Apri la foto per vederla intera e premi Esc per chiuderla.
+Se manca un’immagine, puoi leggere la descrizione disponibile o scegliere
+**Riprova**.
 
 Il pulsante informazioni mostra i dati di scatto quando disponibili.
 Per condividere fotocamera e impostazioni nelle nuove foto attiva la voce

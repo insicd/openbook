@@ -24,7 +24,7 @@
 
 @if ($post->media->isNotEmpty())
     <div class="ob-post__media" data-lightbox-group>
-        @if (! $embed && $post->media->every(fn ($item) => ! $item->isAudio() && ! $item->isVideo()))
+        @if (($showGallery ?? ! $embed) && $post->media->every(fn ($item) => ! $item->isAudio() && ! $item->isVideo()))
             @include('posts._gallery', ['photos' => $post->media])
         @else
             @foreach ($post->media as $media)
@@ -58,6 +58,7 @@
         @include('posts._card', [
             'post' => $post->quotedPost,
             'embed' => true,
+            'showGallery' => true,
             'embedDepth' => $embedDepth + 1,
             'linkToPost' => true,
             'truncateBody' => $truncateBody,

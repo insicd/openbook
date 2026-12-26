@@ -57,9 +57,9 @@ writing or editing a post. If you leave the reason blank, readers will see
 
 ### Photos and camera details
 
-Swipe or use the arrows to browse. Open a photo to see the entire image
-and press Esc to close. If an image is unavailable, read its description
-when present or select **Try again**.
+Swipe or use the arrows to browse photos, including those in quoted posts.
+Open a photo to see the entire image and press Esc to close. If an image
+is unavailable, read its description when present or select **Try again**.
 
 The information button shows camera details when available. To share
 camera and exposure settings on new photos enable the option in **Account

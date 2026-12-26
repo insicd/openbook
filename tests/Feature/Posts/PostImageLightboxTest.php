@@ -70,6 +70,17 @@ class PostImageLightboxTest extends TestCase
         $this->view('posts._card', ['post' => $post, 'embed' => true])
             ->assertDontSee('<ob-gallery', false)
             ->assertSee('alt="Tall portrait"', false);
+
+        $this->post(route('posts.store'), [
+            'body' => 'Quoted album',
+            'visibility' => Post::VISIBILITY_PUBLIC,
+            'quoted_post_id' => $post->id,
+        ])->assertSessionHasNoErrors();
+        $quote = Post::where('quoted_post_id', $post->id)->sole();
+        $this->get(route('posts.show', $quote))->assertOk()->assertSeeInOrder([
+            'class="ob-post__quote"', '<ob-gallery', 'alt="Wide landscape"',
+            'alt="Tall portrait"', 'class="ob-gallery__controls"',
+        ], false);
     }
 
     public function test_photo_errors_and_retry_are_localized_without_fallback(): void

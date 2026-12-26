@@ -20,6 +20,7 @@
   --ob-color-danger: #b3261e;
   --ob-color-success: #1e6b3e;
   --ob-radius: 10px;
+  --ob-shadow-media: 0 2px 6px rgb(20 24 34 / 10%);
   --ob-shadow: 0 1px 2px rgba(20, 24, 34, 0.06), 0 1px 8px rgba(20, 24, 34, 0.05);
   --ob-max-width: 680px;
   --ob-max-width-wide: 1600px;
@@ -3595,10 +3596,18 @@ a.ob-post__menu-item {
 .ob-post__quote > .ob-post--embed,
 .ob-composer__quote > .ob-post--embed {
   margin: 0;
-  box-shadow: none;
   border: 1px solid var(--ob-color-border);
   background: var(--ob-color-bg);
   padding: 0.85rem 1rem;
+}
+
+.ob-post__quote > .ob-post--embed,
+.ob-post__link-preview {
+  box-shadow: var(--ob-shadow-media);
+}
+
+.ob-composer__quote > .ob-post--embed {
+  box-shadow: none;
 }
 
 .ob-composer__quote-banner {
@@ -4301,6 +4310,14 @@ a.ob-post__menu-item {
   margin: 0.75rem 0;
 }
 
+.ob-post__media:not(.ob-comment__media) > ob-photo:not([data-state]) > img {
+  height: auto;
+  max-height: 320px;
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
 .ob-post__media img {
   display: block;
   border-radius: var(--ob-radius);
@@ -4444,6 +4461,10 @@ ob-photo[data-state="loading"] .ob-photo-status > :not(.ob-icon) { display: none
 .ob-gallery__track {
   grid-area: 1 / 1;
   display: flex;
+  /* Let the shadow fit inside the scrollport without moving the slides. */
+  box-sizing: content-box;
+  padding-block: 4px 8px;
+  margin-block: -4px -8px;
   width: 100%;
   aspect-ratio: 1.5;
   --gallery-height: 65svh;
@@ -4469,6 +4490,8 @@ ob-photo[data-state="loading"] .ob-photo-status > :not(.ob-icon) { display: none
 
 .ob-gallery__slide {
   flex: 0 0 100%;
+  /* Keep neighbouring shadows out of the gutters around portrait photos. */
+  overflow-x: clip;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   display: grid;
@@ -4490,6 +4513,12 @@ ob-gallery :where(button) {
   height: min(100cqh, calc(100cqw / var(--photo-ratio, 1.5)));
   border-radius: var(--ob-radius);
   outline-offset: -3px;
+}
+
+:where(.ob-post__media:not(.ob-comment__media) :is(img, video:not(:fullscreen)), .ob-post__video) {
+  outline: 1px solid var(--ob-color-border);
+  outline-offset: -1px;
+  box-shadow: var(--ob-shadow-media);
 }
 
 .ob-post__media ob-gallery img {

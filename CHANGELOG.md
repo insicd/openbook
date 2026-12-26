@@ -37,8 +37,9 @@ la [roadmap](docs/roadmap.md).
   dell’istanza e i collegamenti all’informativa sulla privacy e al regolamento
   quando sono configurati.
 - **Gallerie fotografiche** — Nella timeline e nel dettaglio del post puoi
-  sfogliare le foto con gesti, frecce o tastiera. Se una foto non si carica,
-  puoi leggerne la descrizione e riprovare anche a schermo intero.
+  sfogliare le foto con gesti, frecce o tastiera anche nei post citati.
+  Se una foto non si carica, puoi leggerne la descrizione e riprovare
+  anche a schermo intero.
 - **Dati di scatto** — Nella galleria e a schermo intero puoi consultare i dati
   di scatto disponibili, anche per foto di altri server (FEP-ee3a). Puoi
   condividerli per le nuove foto attivando l’opzione in «Account e privacy».
