@@ -3,16 +3,22 @@
 > [English](README.md) · [Guide per amministratori](../README.it.md)
 
 Il contratto è sperimentale ed è disponibile anche in produzione.
-Le applicazioni usano le API di OpenBook. Amministrazione e moderazione
-restano sul sito. Per configurare un’istanza leggi [Sicurezza](../security.it.md).
+Le app possono segnalare post e commenti tramite le API di OpenBook.
+I moderatori esaminano le segnalazioni sul sito.
+Per configurare un’istanza leggi [Sicurezza](../security.it.md).
 
 ## Da dove iniziare
 
 1. [Collega un’app](clients.it.md) con OAuth e PKCE.
 2. Leggi `GET /rest/v1/me` per identificare l’utente e `GET /rest/v1/instance`
-   per conoscere i limiti dell’istanza.
+   per conoscere i limiti di caricamento, i contatti pubblici e le regole dell’istanza.
 3. Consulta [OpenAPI](openapi.json) per percorsi, campi, vincoli e codici
    di risposta. Nelle guide, i percorsi REST abbreviati partono da `/rest/v1`.
+
+`GET /instance` può restituire un indirizzo email pubblico (`instanceContactEmail`),
+il profilo del referente (`instanceContactPerson`) e i link assoluti all’informativa
+sulla privacy (`instancePrivacyPolicyUrl`) e al regolamento (`instanceRulesUrl`).
+Ogni campo è facoltativo. Mostra solo le azioni per cui è disponibile un valore.
 
 | Operazione | Guida |
 |---|---|

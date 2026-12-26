@@ -365,9 +365,8 @@ final class FeedQuery
             ->whereHas('actor', fn ($query) => $query->where('is_local', false));
 
         if ((bool) config('openbook.moderation.hide_content_warnings_from_world', false)) {
-            $query->where(fn ($query) => $query
-                ->whereNull('content_warning')
-                ->orWhere('content_warning', ''));
+            $query->where('sensitive', false)
+                ->where(fn ($query) => $query->whereNull('content_warning')->orWhere('content_warning', ''));
 
             $forcedHashtags = config('openbook.moderation.forced_content_warning_hashtags', []);
 
@@ -413,6 +412,7 @@ final class FeedQuery
                 $visible->whereHas('actor', fn ($actor) => $actor->where('is_local', true))
                     ->orWhere(function ($remote) use ($forcedHashtags): void {
                         $remote->whereHas('actor', fn ($actor) => $actor->where('is_local', false))
+                            ->where('sensitive', false)
                             ->where(fn ($warning) => $warning
                                 ->whereNull('content_warning')
                                 ->orWhere('content_warning', ''));

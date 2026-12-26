@@ -38,6 +38,10 @@ di lunghezza include i caratteri di formattazione Markdown. Se l’editor
 non riesce a riprodurre esattamente il Markdown esistente, puoi modificare
 direttamente il testo originale.
 
+Nel testo normale, **Invio** e **Maiusc + Invio** vanno a capo. Premi
+**Invio** due volte per lasciare una riga vuota. Il testo incollato mantiene
+gli a capo.
+
 Scegli la visibilità del post in alto a destra, sopra il testo. Con «Tutti
 (fuori da Mondo)» il post è pubblico e può apparire nella Home di chi ti
 segue, ma non viene elencato in Mondo. Le emoji sono accanto ai comandi di formattazione.
@@ -48,7 +52,8 @@ destra. Aprire un altro pannello conserva i valori già inseriti.
 
 Puoi allegare immagini e audio. Se il sito accetta video, il post compare
 al termine dell’elaborazione. Con un avviso sul contenuto lasci a chi legge
-la scelta di aprire il testo e gli allegati.
+la scelta di aprire il testo e gli allegati. Se un altro server contrassegna
+un post come sensibile senza specificare il motivo, vedrai «Contenuto sensibile».
 
 ### Foto e dati di scatto
 

@@ -234,9 +234,19 @@ class PostTest extends TestCase
         $this->assertSame($expected, array_merge($first->json('*.postId'), $second->json('*.postId')));
     }
 
+    public function test_sensitive_remote_post_without_summary_has_a_flag_but_no_invented_text(): void
+    {
+        $post = $this->cachePost();
+        $etag = $this->get('/rest/v1/posts')->assertJsonPath('0.postCW', false)->headers->get('ETag');
+        $post->update(['sensitive' => true]);
+        $this->withHeader('If-None-Match', $etag)->get('/rest/v1/posts')->assertOk()
+            ->assertJsonPath('0.postCW', true)->assertJsonMissingPath('0.postCWText');
+    }
+
     public function test_world_moderation_and_current_user_interactions_reuse_existing_core_rules(): void
     {
         $this->cachePost(['content_warning' => 'Hidden']);
+        $this->cachePost(['sensitive' => true]);
         $visible = $this->cachePost();
         $visible->likes()->create(['actor_id' => $this->viewer->actor->id]);
         config(['openbook.moderation.hide_content_warnings_from_world' => true]);

@@ -137,9 +137,9 @@
         @endif
 
         @php($contentWarning = $post->effectiveContentWarning())
-        @if ($contentWarning !== null)
+        @if ($post->sensitive || $contentWarning !== null)
             <details class="ob-post__cw">
-                <summary>{{ __('openbook.posts.content_warning_label') }}: {{ $contentWarning }}</summary>
+                <summary>{{ $contentWarning === null ? __('openbook.posts.forced_content_warning') : __('openbook.posts.content_warning_label').': '.$contentWarning }}</summary>
                 @include('posts._revealed', [
                     'post' => $post,
                     'embedDepth' => $embedDepth,

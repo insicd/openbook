@@ -475,8 +475,7 @@ html.ob-compose-modal-open {
   flex-shrink: 0;
 }
 
-.ob-icon-btn:hover,
-.ob-icon-btn:focus-visible,
+.ob-icon-btn:where(:not(.ob-composer__toggle)):is(:hover, :focus-visible),
 .ob-icon-btn--active {
   background: var(--ob-color-primary-soft);
   color: var(--ob-color-primary);
@@ -2686,7 +2685,6 @@ body.ob-guest-home--has-bg::before {
 }
 
 .ob-composer__main .ProseMirror p { margin: 0; }
-.ob-composer__main .ProseMirror p + p { margin-top: 0.65em; }
 .ob-composer__main .ProseMirror code {
   background: var(--ob-color-primary-soft);
   padding: 0.08em 0.25em;
@@ -3014,6 +3012,12 @@ body.ob-guest-home--has-bg::before {
   width: 100%;
   height: 0.5rem;
   accent-color: var(--ob-color-primary);
+}
+
+@media (hover: hover) {
+  .ob-composer__toggle:hover {
+    background: var(--ob-color-border);
+  }
 }
 
 .ob-composer__toggle.is-active,

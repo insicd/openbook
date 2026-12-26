@@ -1035,7 +1035,7 @@ final class InboxActivityProcessor
                     return;
                 }
                 $statsBefore = app(HashtagStats::class)->snapshot($locked);
-                $locked->update(['title' => null, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
+                $locked->update(['title' => null, 'sensitive' => false, 'content_warning' => null, 'body' => '', 'status' => Post::STATUS_DELETED]);
                 $locked->location()->delete();
                 app(HashtagStats::class)->changed($statsBefore, null);
             });

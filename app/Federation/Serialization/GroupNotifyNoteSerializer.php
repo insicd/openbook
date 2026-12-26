@@ -50,6 +50,8 @@ final class GroupNotifyNoteSerializer
 
         if (filled($post->content_warning)) {
             $note['summary'] = e((string) $post->content_warning);
+        }
+        if ($post->isSensitive()) {
             $note['sensitive'] = true;
         }
 

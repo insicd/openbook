@@ -1,4 +1,4 @@
-import { Schema } from 'prosemirror-model';
+import { Fragment, Schema, Slice } from 'prosemirror-model';
 import { EditorState, Selection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
@@ -29,7 +29,28 @@ const serializer = new MarkdownSerializer({
     escapeExtraCharacters: /<(?=[a-zA-Z/!?])|&(?=(?:[a-zA-Z][a-zA-Z0-9]+|#[0-9]+|#[xX][0-9a-fA-F]+);)/g,
 });
 const commands = Object.fromEntries(['strong', 'em', 'strike', 'code'].map(name => [name, toggleMark(schema.marks[name])]));
+
+function lineBreak(state, dispatch) {
+    if (state.selection.$from.parent.type !== schema.nodes.paragraph) return false;
+    // Close inline formatting before the break, even across consecutive empty lines.
+    dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break.create(), false).scrollIntoView());
+    return true;
+}
+
+// Keep blank lines and avoid creating a Markdown paragraph for each pasted line.
+function clipboardTextParser(text, context) {
+    if (context.parent.type !== schema.nodes.paragraph) return null;
+    const nodes = [];
+    const marks = context.marks();
+    for (const [index, line] of text.split(/\r\n?|\n/).entries()) {
+        if (index) nodes.push(schema.nodes.hard_break.create());
+        if (line) nodes.push(schema.text(line, marks));
+    }
+    return new Slice(Fragment.from(nodes), 0, 0);
+}
+
 const plugins = [history(), keymap({
+    Enter: lineBreak, 'Shift-Enter': lineBreak,
     'Mod-b': commands.strong, 'Mod-i': commands.em, 'Mod-Shift-s': commands.strike,
     'Mod-`': commands.code, 'Mod-z': undo, 'Shift-Mod-z': redo, 'Mod-y': redo,
 }), keymap(baseKeymap)];
@@ -111,6 +132,7 @@ function createEditor(field) {
                     'aria-label': field.labels[0].textContent.trim(),
                     'data-placeholder': state.doc.childCount === 1 && !state.doc.firstChild.content.size ? field.placeholder : '',
                 }),
+                clipboardTextParser,
                 handleDOMEvents: { paste: insertPlainText, drop: insertPlainText },
                 dispatchTransaction(transaction) {
                     view.updateState(view.state.apply(transaction));

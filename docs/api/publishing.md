@@ -29,6 +29,20 @@ not remaining account quota or a guarantee that a particular upload will succeed
 
 POST /posts accepts NewPost with required `postContent` and `postVisibility`.
 
+Set `postCW` to `true` for a warning without a reason. This works in JSON
+and in the multipart `post` object. A nonblank `postCWText` (up to 255
+characters) also enables the warning. Combining it with `postCW: false`
+returns `422`.
+
+On PATCH, omit both fields to keep the current warning. Send
+`{"postCWText": null}` to clear only the reason or `{"postCW": false}`
+to remove the manual warning and its reason. Blank text counts as `null`.
+
+When `postCW` is true, hide the text and attachments until the reader chooses
+to reveal them. If `postCWText` is missing, display a localized label such as
+“Sensitive content”. Automatic warnings can still apply after removing a
+manual warning.
+
 To quote a post, set `postQuotedPostId` to the original's `postId` on this
 instance, even for a remote author. JSON and multipart requests both accept it.
 Only public and unlisted posts outside private communities can be quoted.
@@ -148,8 +162,8 @@ Bearer account with api scope, and do not require verified email. Existing recor
 remain readable/cancellable when video creation is disabled. Responses use
 Cache-Control: no-store. There is no staff override or independent media upload.
 
-PATCH accepts a nonempty PatchPost object with text and visibility optional;
-when supplied, text must be nonempty. Editing returns 200 with Post, only for owned,
+PATCH accepts a nonempty PatchPost object. Text, visibility and warning are
+optional. Supplied post text must be nonempty. Editing returns 200 with Post, only for owned,
 simple local posts. Attachments, location, polls, communities, quotes and direct
 posts remain outside editing and return 409. Omitted title/CW/language are
 preserved. DELETE /posts/{postId} removes only owned local posts: 204; already
@@ -223,3 +237,19 @@ page, cursor and afterAt are unsupported. Remote reads use the existing reply
 refresh policy, retain available cached data on remote failure, and recheck
 visibility before data or 304. Remote discussions may be incomplete. Reads
 support private ETag revalidation; writes and errors use no-store.
+
+## Report a post or comment
+
+- `POST /posts/{postId}/reports`
+- `POST /posts/{postId}/comments/{commentId}/reports`
+
+Both endpoints send a report to the local moderation team, including for
+remote content. The post must be visible to you and outside private conversations.
+You can report another person's comment on your own post. Reporting your own
+content returns `403`. Inaccessible content and mismatched IDs return `404`.
+
+Send a JSON object with a required `reason` (`spam`, `harassment`, `hate`,
+`illegal` or `other`) and optional `details` (up to 1,000 characters).
+A successful request returns `204` with no body. Repeating a report keeps
+the first submission. Both endpoints share a limit of 10 requests per minute
+per account. On `429`, respect `Retry-After`.

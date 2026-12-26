@@ -38,6 +38,9 @@ Markdown includes formatting characters in the length limit. If the editor
 cannot reproduce existing Markdown exactly, the original text stays editable
 as Markdown.
 
+In ordinary text, **Enter** and **Shift + Enter** start a new line. Press
+**Enter** twice to leave a blank line. Pasted text keeps its line breaks.
+
 Choose post visibility at the top right above the text area. **Everyone (not in World)** posts
 remain public and can appear in followers’ home feeds, but do not appear
 in World. The emoji picker sits beside the formatting controls. You can
@@ -48,7 +51,8 @@ panel preserves the values you have already entered.
 
 Attach images and audio. If video uploads are enabled, the post appears
 once processing finishes. A content warning lets readers choose when to
-reveal the text and attachments.
+reveal the text and attachments. If another server marks a post as sensitive
+without giving a reason, you’ll see “Sensitive content”.
 
 ### Photos and camera details
 

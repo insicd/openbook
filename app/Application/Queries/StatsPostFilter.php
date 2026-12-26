@@ -20,7 +20,8 @@ final class StatsPostFilter
                 });
             });
         if (config('openbook.moderation.hide_content_warnings_from_world', false)) {
-            $query->where(fn (Builder $query) => $query->whereNull('p.content_warning')->orWhere('p.content_warning', ''));
+            $query->where('p.sensitive', false)
+                ->where(fn (Builder $query) => $query->whereNull('p.content_warning')->orWhere('p.content_warning', ''));
             $this->excludeForcedTags($query, 'post_hashtags', 'post_id', 'p.id');
         }
 

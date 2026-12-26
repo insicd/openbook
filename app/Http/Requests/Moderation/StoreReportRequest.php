@@ -17,8 +17,13 @@ class StoreReportRequest extends FormRequest
      */
     public function rules(): array
     {
+        return self::reportRules();
+    }
+
+    public static function reportRules(): array
+    {
         return [
-            'reason' => ['required', 'in:'.implode(',', Report::reasons())],
+            'reason' => ['required', 'string', 'in:'.implode(',', Report::reasons())],
             'details' => ['nullable', 'string', 'max:1000'],
         ];
     }

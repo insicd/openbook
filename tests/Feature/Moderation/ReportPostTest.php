@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Application\Services\MessageComposer;
 use App\Application\Services\PostComposer;
 use App\Domain\Moderation\Report;
 use App\Domain\Posts\Post;
@@ -92,6 +93,17 @@ class ReportPostTest extends TestCase
 
         $this->assertSame(1, Report::query()->where('post_id', $post->id)->count());
         $this->assertSame(Report::REASON_HARASSMENT, Report::query()->where('post_id', $post->id)->value('reason'));
+    }
+
+    public function test_a_private_message_is_not_a_post_report_target_even_for_the_recipient(): void
+    {
+        $sender = $this->createFullAccount('privatesender');
+        $recipient = $this->createFullAccount('privaterecipient');
+        $message = app(MessageComposer::class)->send($sender->actor, $recipient->actor, 'Private message');
+
+        $this->actingAs($recipient)->get(route('posts.report.create', $message))->assertNotFound();
+        $this->post(route('posts.report.store', $message), ['reason' => Report::REASON_SPAM])->assertNotFound();
+        $this->assertDatabaseCount('reports', 0);
     }
 
     public function test_a_user_cannot_report_their_own_post(): void

@@ -18,6 +18,7 @@ use App\Http\Controllers\Rest\V1\PostAnnounceController;
 use App\Http\Controllers\Rest\V1\PostCommentController;
 use App\Http\Controllers\Rest\V1\PostController;
 use App\Http\Controllers\Rest\V1\PostPublicationController;
+use App\Http\Controllers\Rest\V1\ReportController;
 use App\Http\Controllers\Rest\V1\SearchController;
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +78,10 @@ Route::get('/me/follow-requests', [FollowRequestController::class, 'index'])->na
 Route::patch('/me/follow-requests/{personId}', [FollowRequestController::class, 'update'])->name('rest.v1.me.follow-requests.update');
 Route::delete('/me/follow-requests/{personId}', [FollowRequestController::class, 'destroy'])->name('rest.v1.me.follow-requests.destroy');
 
+Route::middleware('throttle:10,1,rest-reports:')->group(function () {
+    Route::post('/posts/{postId}/reports', ReportController::class)->name('rest.v1.posts.reports.store');
+    Route::post('/posts/{postId}/comments/{commentId}/reports', ReportController::class)->name('rest.v1.comments.reports.store');
+});
 Route::get('/posts/{postId}/comments', [PostCommentController::class, 'index'])->name('rest.v1.comments.index');
 Route::post('/posts/{postId}/comments', [PostCommentController::class, 'store'])->name('rest.v1.comments.store');
 Route::get('/posts/{postId}/comments/{commentId}', [PostCommentController::class, 'show'])->name('rest.v1.comments.show');

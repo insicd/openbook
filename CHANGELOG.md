@@ -20,6 +20,14 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
+- **Avvisi sui contenuti dalle app** — Le app possono aggiungere un avviso
+  con o senza motivo, anche ai post con allegati. Sui post modificabili puoi
+  cambiarlo o rimuoverlo. Gli avvisi automatici dell’istanza restano attivi.
+- **Segnalazioni dalle app** — Puoi segnalare post e commenti anche dalle app.
+  Le segnalazioni arrivano ai moderatori della tua istanza, come sul sito.
+- **Contatti e regole nelle app** — Le app possono mostrare i contatti pubblici
+  dell’istanza e i collegamenti all’informativa sulla privacy e al regolamento
+  quando sono configurati.
 - **Gallerie fotografiche** — Nella timeline e nel dettaglio del post puoi
   sfogliare le foto con gesti, frecce o tastiera. Se una foto non si carica,
   puoi leggerne la descrizione e riprovare anche a schermo intero.
@@ -33,6 +41,8 @@ la [roadmap](docs/roadmap.md).
   l’istanza può attivare libvips per preservare l’HDR delle foto supportate.
 - **Editor visuale** — Puoi applicare grassetto, corsivo, barrato e codice
   direttamente mentre scrivi post, commenti e risposte sul web.
+  Invio e Maiusc+Invio vanno a capo una sola volta. Il testo incollato
+  mantiene gli a capo.
 - **Citazioni tra server e app** — Mastodon e gli altri server compatibili
   con FEP-044f possono citare i tuoi post pubblici con approvazione automatica.
   Se elimini il post o lo rendi non pubblico, il permesso viene revocato.
@@ -80,6 +90,8 @@ la [roadmap](docs/roadmap.md).
 - **Composizione dei post** — Sul web trovi la visibilità sopra il testo
   e le emoji accanto alla formattazione. Puoi descrivere e rimuovere ogni
   allegato separatamente. Sondaggi e posizione occupano meno spazio.
+  Il colore delle icone distingue i pannelli aperti o compilati da quelli
+  su cui passi il puntatore.
 - **Profilo e privacy** — La scheda «Account e privacy» separa le preferenze
   personali dalle scelte su chi può seguirti, scriverti e vedere i tuoi post.
   Nei profili, bio e informazioni aggiuntive compaiono solo nella scheda Post.
@@ -107,6 +119,12 @@ la [roadmap](docs/roadmap.md).
 
 ### Fixed
 
+- **Contenuti sensibili da altri server** — Testo e allegati restano coperti
+  anche quando l’autore non ha indicato un motivo. Le app ricevono lo stesso
+  avviso tramite `postCW`.
+- **Segnalazioni sul sito** — Il sito verifica che tu possa ancora vedere
+  il post quando apri e invii una segnalazione, anche per i commenti.
+  Il modulo per i post esclude i messaggi delle conversazioni private.
 - **Riservatezza delle chat** — Anche i messaggi federati e le loro modifiche
   rispettano le preferenze del destinatario. Una menzione non dà accesso
   alla chat e una modifica remota non può rendere pubblico un messaggio privato.

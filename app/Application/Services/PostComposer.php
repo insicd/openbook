@@ -54,7 +54,7 @@ final class PostComposer
     ) {}
 
     /**
-     * @param  array{title?: ?string, content_warning?: ?string, body: string, generator?: array{name?: ?string, platform?: ?string, version?: ?string}, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images?: array<int, UploadedFile>, prepared_media?: array<int, PreparedMedia>, prepared_exif?: array<int, array<string, string>>, alt_texts?: array<int, ?string>, exif_overrides?: array<int, array<string, string>>}  $data
+     * @param  array{title?: ?string, sensitive?: bool, content_warning?: ?string, body: string, generator?: array{name?: ?string, platform?: ?string, version?: ?string}, visibility?: string, language?: ?string, quoted_post_id?: ?string, community_id?: ?string, addressed_group_actor_id?: ?string, images?: array<int, UploadedFile>, prepared_media?: array<int, PreparedMedia>, prepared_exif?: array<int, array<string, string>>, alt_texts?: array<int, ?string>, exif_overrides?: array<int, array<string, string>>}  $data
      */
     public function compose(Actor $author, array $data): Post
     {
@@ -83,6 +83,7 @@ final class PostComposer
                 'community_id' => $community?->id,
                 'quoted_post_id' => $quotedPost?->id,
                 'title' => $data['title'] ?? null,
+                'sensitive' => ($data['sensitive'] ?? false) || filled($data['content_warning'] ?? null),
                 'content_warning' => $data['content_warning'] ?? null,
                 'body' => $data['body'],
                 'language' => $data['language'] ?? null,
@@ -179,7 +180,7 @@ final class PostComposer
      * e conversazione non si cambiano. Dopo il salvataggio si federa un
      * Update verso la stessa audience del Create.
      *
-     * @param  array{title?: ?string, content_warning?: ?string, body: string, visibility?: string, language?: ?string, images?: array<int, UploadedFile>, alt_texts?: array<int, ?string>}  $data
+     * @param  array{title?: ?string, sensitive?: bool, content_warning?: ?string, body: string, visibility?: string, language?: ?string, images?: array<int, UploadedFile>, alt_texts?: array<int, ?string>}  $data
      */
     public function update(Actor $author, Post $post, array $data): Post
     {
@@ -212,6 +213,9 @@ final class PostComposer
             $this->pollPublisher->recordPostUpdate($post, $data);
             $post->update([
                 'title' => $data['title'] ?? null,
+                // The web editor only submits the text. Preserve a flag-only warning on unrelated edits.
+                'sensitive' => ($data['sensitive'] ?? ($post->sensitive && blank($post->content_warning)))
+                    || filled($data['content_warning'] ?? null),
                 'content_warning' => $data['content_warning'] ?? null,
                 'body' => $data['body'],
                 'language' => $data['language'] ?? $post->language,

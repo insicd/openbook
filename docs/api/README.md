@@ -3,16 +3,21 @@
 > [Italiano](README.it.md) · [Operator guides](../README.md)
 
 The contract is experimental and available in production. Apps use the
-OpenBook API. Administration and moderation remain on the website.
+OpenBook API. Apps can report posts and comments. Staff review reports on the website.
 For instance setup see [Security](../security.md).
 
 ## Getting started
 
 1. [Connect an app](clients.md) with OAuth and PKCE.
 2. Read `GET /rest/v1/me` to identify the user and `GET /rest/v1/instance`
-   for instance limits.
+   for upload limits, public contacts and links to instance policies.
 3. See [OpenAPI](openapi.json) for paths, fields, constraints and response
    codes. Short REST paths in the guides are relative to `/rest/v1`.
+
+`GET /instance` can return a public email address (`instanceContactEmail`),
+a contact profile (`instanceContactPerson`), and absolute links to the privacy
+policy (`instancePrivacyPolicyUrl`) and rules (`instanceRulesUrl`). Each field
+is optional. Show only the actions for which a value is available.
 
 | Task | Guide |
 |---|---|

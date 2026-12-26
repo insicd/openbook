@@ -33,6 +33,18 @@ class EditPostTest extends TestCase
             ->assertSee('name="_method"', false);
     }
 
+    public function test_editing_text_keeps_an_app_warning_without_a_reason(): void
+    {
+        $author = $this->createFullAccount('warningeditor');
+        $post = $this->publish($author, 'Original');
+        $post->update(['sensitive' => true]);
+        $this->actingAs($author)->put(route('posts.update', $post), [
+            'body' => 'Updated', 'visibility' => Post::VISIBILITY_PUBLIC, 'content_warning' => '',
+        ])->assertRedirect(route('posts.show', $post));
+        $this->assertTrue($post->refresh()->sensitive);
+        $this->assertNull($post->content_warning);
+    }
+
     public function test_a_guest_is_sent_to_login(): void
     {
         $author = $this->createFullAccount('ospitemodifica');

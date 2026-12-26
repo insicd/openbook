@@ -51,7 +51,7 @@ class PostResource extends JsonResource
             'postUri' => NoteSerializer::postUri($post),
             'postAuthor' => (new PersonReferenceResource($post->actor))->resolve($request),
             'postContent' => $post->body,
-            'postCW' => $warning !== null,
+            'postCW' => $post->sensitive || $warning !== null,
             'postVisibility' => $post->visibility,
             'postPublishedAt' => $post->published_at->toISOString(),
             'postAttributes' => ['postLocation' => $post->location === null ? null : (new LocationResource($post->location))->resolve($request)],

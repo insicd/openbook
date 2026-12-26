@@ -7,6 +7,9 @@ const {execFileSync} = require('node:child_process');
 const playwright = require('playwright');
 const root = path.resolve(__dirname, '../..');
 const fixture = JSON.parse(execFileSync('php', [path.join(__dirname, 'fixtures/polls.php')], {cwd: root, encoding: 'utf8'}));
+const files = ['first', 'second', 'third'].map(name => ({
+    name: name + '.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
+}));
 let votes = 0;
 const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
@@ -80,9 +83,6 @@ const server = http.createServer((request, response) => {
             const upload = page.locator('input[type=file]');
             const descriptions = page.locator('textarea[name="alt_texts[]"]');
             assert.equal(await descriptions.count(), 0);
-            const files = ['first', 'second', 'third'].map(name => ({
-                name: name + '.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
-            }));
             await upload.setInputFiles(files.slice(0, 2));
             await descriptions.nth(1).fill('Second');
             await upload.setInputFiles(files.slice(2));
@@ -101,6 +101,9 @@ const server = http.createServer((request, response) => {
             const composer = page.locator('[data-poll-composer]');
             const togglePoll = page.locator('[data-composer-toggle="browser-panel-poll"]');
             assert.equal(await composer.isHidden(), true);
+            const idleColor = await togglePoll.evaluate(node => getComputedStyle(node).color);
+            await togglePoll.hover();
+            assert.equal(await togglePoll.evaluate(node => getComputedStyle(node).color), idleColor);
             await togglePoll.click();
             assert.equal(await togglePoll.getAttribute('aria-expanded'), 'true');
             const fields = composer.locator('[data-poll-option-input]');
@@ -235,6 +238,34 @@ const server = http.createServer((request, response) => {
         assert.equal(await page.locator('.ob-emoji-picker').isHidden(), true);
         await page.keyboard.press('Escape');
         await page.locator('[data-compose-trigger]').click();
+        await editor.click();
+        await page.keyboard.type('One');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('Two');
+        await page.keyboard.press('Shift+Enter');
+        await page.keyboard.type('Three');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('Four');
+        assert.equal(await body.inputValue(), 'One\nTwo\nThree\n\nFour');
+        assert.equal(await editor.locator('p').count(), 1);
+        await editor.fill('');
+        await editor.click();
+        await editor.evaluate(element => {
+            const data = new DataTransfer();
+            data.setData('text/plain', 'One\r\nTwo\n\nThree');
+            data.setData('text/html', '<b>Ignored</b>');
+            element.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
+        });
+        assert.equal(await body.inputValue(), 'One\nTwo\n\nThree');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ControlOrMeta+b');
+        await page.keyboard.type('Bold');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await page.keyboard.type('Plain');
+        assert.equal(await body.inputValue(), 'One\nTwo\n\nThree\n**Bold**\n\nPlain');
+        await editor.fill('');
         await editor.scrollIntoViewIfNeeded();
         await editor.evaluate(element => {
             const transfer = new DataTransfer();
@@ -275,6 +306,27 @@ const server = http.createServer((request, response) => {
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         }
         const touch = await browser.newPage({viewport: {width: 375, height: 812}, hasTouch: true, isMobile: true});
+        await touch.goto(origin);
+        const pollButton = touch.locator('[data-composer-toggle$="-panel-poll"]');
+        const color = button => button.evaluate(node => getComputedStyle(node).color);
+        const idle = await color(pollButton);
+        await pollButton.tap();
+        assert.notEqual(await color(pollButton), idle);
+        await pollButton.tap();
+        assert.equal(await color(pollButton), idle);
+        await touch.locator('[data-composer-toggle$="-panel-media"]').tap();
+        await touch.locator('input[type=file]').setInputFiles(files.slice(0, 1));
+        await touch.locator('[data-composer-toggle$="-panel-location"]').tap();
+        await touch.evaluate(() => {
+            navigator.geolocation.getCurrentPosition = success => success({coords: {latitude: 1, longitude: 2}});
+            window.fetch = async () => ({ok: true, json: async () => ({location: {id: 123, label: 'Test City'}})});
+        });
+        await touch.locator('[data-location-current]').tap();
+        await touch.waitForFunction(() => document.querySelector('[data-location-id]').value === '123');
+        assert.equal(await color(pollButton), idle);
+        assert.equal(await pollButton.getAttribute('aria-expanded'), 'false');
+        assert.equal(await touch.locator('[data-poll-option-input]:required').count(), 0);
+        assert.deepEqual(await pollButton.evaluate(button => new FormData(button.form).getAll('poll[options][]')), ['', '']);
         await touch.goto(origin + '/poll');
         await touch.locator('.ob-poll__info summary').tap();
         assert.equal(await touch.locator('.ob-poll__info-panel').isVisible(), true);

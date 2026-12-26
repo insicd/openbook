@@ -182,12 +182,14 @@ final class RemoteNoteUpserter
         }
 
         $sensitive = (bool) ($note['sensitive'] ?? false);
+        $summary = $note['summary'] ?? null;
 
         $attributes = [
             'actor_id' => $actor->id,
             'title' => RemotePostObject::title($note),
             'remote_video' => $actor->isLocal() ? null : PeerTubeVideo::fromDocument($note, $noteUri, $actor->uri),
-            'content_warning' => $sensitive ? (is_string($note['summary'] ?? null) ? mb_substr($note['summary'], 0, 255) : null) : null,
+            'sensitive' => $sensitive,
+            'content_warning' => $sensitive && is_string($summary) && filled($summary) ? mb_substr($summary, 0, 255) : null,
             'body' => $body,
             'language' => RemotePostObject::language($note),
             'custom_emojis' => RemoteCustomEmoji::extract($note) ?: null,

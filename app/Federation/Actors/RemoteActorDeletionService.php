@@ -65,6 +65,7 @@ final class RemoteActorDeletionService
             Post::query()->where('actor_id', $lockedActor->id)->update([
                 'uri' => null,
                 'title' => null,
+                'sensitive' => false,
                 'content_warning' => null,
                 'body' => '',
                 'language' => null,

@@ -142,6 +142,32 @@ class RemoteNoteUpserterTest extends TestCase
         $this->assertSame('https://www.w3.org/ns/activitystreams', $note['@context']);
     }
 
+    public function test_remote_sensitivity_survives_without_summary_and_follows_subsequent_updates(): void
+    {
+        $author = $this->createRemoteActor('sensitiveauthor');
+        $uri = $author->uri.'/statuses/1';
+        $base = ['id' => $uri, 'type' => 'Note', 'attributedTo' => $author->uri, 'to' => [NoteSerializer::PUBLIC_STREAM]];
+        foreach ([
+            [['sensitive' => true], true, null],
+            [['sensitive' => true, 'summary' => 'Spoilers'], true, 'Spoilers'],
+            [['sensitive' => true, 'summary' => '   '], true, null],
+            [['sensitive' => true, 'summary' => null], true, null],
+            [['sensitive' => false, 'summary' => 'Ordinary summary'], false, null],
+        ] as [$fields, $sensitive, $warning]) {
+            $post = app(RemoteNoteUpserter::class)->upsertPost($base + $fields, $uri, $author, 'Example', now())->fresh();
+            $this->assertSame($sensitive, $post->sensitive);
+            $this->assertSame($warning, $post->content_warning);
+            $note = NoteSerializer::forPost($post);
+            $this->assertSame($sensitive, $note['sensitive']);
+            if ($warning === null) {
+                $this->assertArrayNotHasKey('summary', $note);
+            } else {
+                $this->assertSame($warning, $note['summary']);
+            }
+        }
+        $this->assertDatabaseCount('posts', 1);
+    }
+
     private function savePost(string $published, ?Post $post = null, string $body = 'Post remoto', ?string $updatedAt = null): Post
     {
         $author = $post?->actor ?? $this->createRemoteActor('futurepost');

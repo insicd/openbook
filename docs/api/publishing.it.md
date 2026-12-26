@@ -30,6 +30,20 @@ non quote residue dell'account o garanzie di successo di un particolare upload.
 
 POST /posts accetta NewPost con `postContent` e `postVisibility` obbligatori.
 
+Imposta `postCW` a `true` per un avviso senza motivo, in JSON o nell’oggetto
+`post` del multipart. Anche un `postCWText` non vuoto (massimo 255 caratteri)
+attiva l’avviso. Inviarlo insieme a `postCW: false` restituisce `422`.
+
+In PATCH, ometti entrambi i campi per mantenere l’avviso attuale. Invia
+`{"postCWText": null}` per togliere solo il motivo o `{"postCW": false}`
+per rimuovere sia l’avviso manuale sia il motivo. Il testo vuoto o di soli
+spazi equivale a `null`.
+
+Se `postCW` è vero, nascondi testo e allegati
+finché chi legge decide di aprirli. Se manca `postCWText`, mostra «Contenuto
+sensibile» nella lingua di chi legge. Dopo la rimozione dell’avviso manuale
+può restare attivo un avviso automatico.
+
 Per citare un post, impostare `postQuotedPostId` al `postId` dell’originale
 su questa istanza, anche per autori remoti. Il campo è facoltativo sia in JSON
 sia in multipart. Si possono citare solo post pubblici o non elencati al di
@@ -155,8 +169,8 @@ Bearer attivo e scope api, senza obbligo di email verificata. Record esistenti
 restano consultabili/annullabili se la creazione video viene disabilitata.
 Risposte con Cache-Control: no-store. Nessuna delega staff o upload media indipendente.
 
-PATCH accetta un oggetto PatchPost non vuoto con testo e visibilità opzionali;
-quando presente, il testo non può essere vuoto. La modifica restituisce 200 con Post solo per
+PATCH accetta un oggetto PatchPost non vuoto. Testo, visibilità e avviso sono
+facoltativi. Se presente, il testo del post non può essere vuoto. La modifica restituisce 200 con Post solo per
 propri post locali semplici. Allegati, posizione, sondaggi, community, citazioni e
 direct restano esclusi dalla modifica: 409. Titolo/CW/lingua omessi si conservano.
 DELETE /posts/{postId} elimina solo propri post locali: 204; post già eliminato
@@ -233,3 +247,20 @@ supportati. Le letture remote riusano il refresh delle risposte esistente,
 conservano i dati disponibili in cache in caso di errore remoto e ricontrollano
 la visibilità prima dei dati o del 304. Le discussioni remote possono essere
 incomplete. Le letture supportano ETag privato; scritture ed errori usano no-store.
+
+## Segnalare un post o un commento
+
+- `POST /posts/{postId}/reports`
+- `POST /posts/{postId}/comments/{commentId}/reports`
+
+La segnalazione arriva ai moderatori locali anche per i contenuti remoti.
+Il post deve essere visibile a chi segnala e fuori dalle conversazioni private.
+Puoi segnalare un commento altrui sotto un tuo post. Segnalare un tuo contenuto
+restituisce `403`. Se il contenuto è inaccessibile o il commento appartiene
+a un altro post, la risposta è `404`.
+
+Invia un oggetto JSON con il campo obbligatorio `reason` (`spam`, `harassment`,
+`hate`, `illegal` oppure `other`) e il campo facoltativo `details` (massimo
+1.000 caratteri). La risposta è `204` senza corpo anche per gli invii ripetuti,
+che lasciano invariata la prima segnalazione. I due endpoint condividono un
+limite di 10 richieste al minuto per account. In caso di `429`, rispetta `Retry-After`.

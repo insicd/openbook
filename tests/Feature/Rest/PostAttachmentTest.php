@@ -173,6 +173,51 @@ SH;
             ->assertCreated()->assertJsonPath('postContent', 'Lake walk')->assertJsonPath('postVisibility', 'public');
     }
 
+    public function test_json_and_multipart_accept_optional_warning_text(): void
+    {
+        $warning = str_repeat('è', 255);
+        foreach ([[" $warning ", $warning], ['   ', null], [null, null], ['0', '0']] as [$input, $expected]) {
+            $data = ['postContent' => 'Test', 'postVisibility' => 'public',
+                'postCWText' => $input];
+            foreach ([$this->postJson('/rest/v1/posts', $data), $this->upload($data)] as $response) {
+                $response->assertCreated()->assertJsonPath('postCW', $expected !== null);
+                if ($expected === null) {
+                    $response->assertJsonMissingPath('postCWText');
+                } else {
+                    $response->assertJsonPath('postCWText', $expected);
+                }
+            }
+        }
+    }
+
+    public function test_json_and_multipart_allow_a_flag_without_text_and_reject_contradictory_inputs(): void
+    {
+        $base = ['postContent' => 'Test', 'postVisibility' => 'public'];
+        foreach ([true, false] as $flag) {
+            $data = $base + ['postCW' => $flag];
+            foreach ([$this->postJson('/rest/v1/posts', $data), $this->upload($data)] as $response) {
+                $response->assertCreated()->assertJsonPath('postCW', $flag)->assertJsonMissingPath('postCWText');
+                $this->assertDatabaseHas('posts', ['id' => $response->json('postId'), 'sensitive' => $flag, 'content_warning' => null]);
+            }
+        }
+        foreach ([['postCW' => 'true'], ['postCW' => 1], ['postCW' => null], ['postCW' => false, 'postCWText' => 'Spoiler']] as $fields) {
+            $this->postJson('/rest/v1/posts', $base + $fields)->assertUnprocessable();
+            $this->upload($base + $fields)->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('posts', 4);
+    }
+
+    public function test_invalid_warnings_are_rejected_before_publication(): void
+    {
+        foreach ([true, ['warning'], str_repeat('x', 256)] as $warning) {
+            $data = ['postContent' => 'Test', 'postVisibility' => 'public', 'postCWText' => $warning];
+            foreach ([$this->postJson('/rest/v1/posts', $data), $this->upload($data)] as $response) {
+                $response->assertUnprocessable()->assertJsonStructure(['errors' => ['postCWText']]);
+            }
+        }
+        $this->assertDatabaseCount('posts', 0);
+    }
+
     public function test_json_and_multipart_trim_generator_fields_before_checking_limits(): void
     {
         $name = str_repeat('a', 64);
@@ -399,6 +444,7 @@ SH;
             'feature_code' => 'PPLC', 'population' => 658864, 'catalog_batch' => 'test',
         ]);
         $response = $this->upload(['postContent' => '', 'postVisibility' => 'followers',
+            'postCW' => true,
             'postGenerator' => ['name' => ' Video app ', 'version' => ' 2.0 '],
             'postAttributes' => ['postLocation' => ['locationLatitude' => 60.1708, 'locationLongitude' => 24.9375]], 'postAttachments' => [
                 ['filePart' => 'image', 'mediaAltText' => 'A lake', 'mediaExif' => ['iso' => '250']], ['filePart' => 'video', 'mediaAltText' => 'Waves'],
@@ -425,6 +471,7 @@ SH;
         $this->assertDatabaseHas('post_generators', ['post_id' => $publication->post_id, 'version' => '2.0']);
         $this->getJson('/rest/v1/posts/'.$publication->post_id)->assertOk()->assertJsonPath('postContent', '')
             ->assertJsonPath('postGenerator', ['name' => 'Video app'])
+            ->assertJsonPath('postCW', true)->assertJsonMissingPath('postCWText')
             ->assertJsonPath('postAttributes.postLocation.locationName', 'Helsinki')
             ->assertJsonPath('postAttributes.postLocation.locationLatitude', 60.1695)
             ->assertJsonPath('postAttributes.postLocation.locationLongitude', 24.9354)
