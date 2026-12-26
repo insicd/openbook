@@ -20,12 +20,13 @@ final class ActorBlockManager
     public function set(Actor $source, Actor $target, bool $enabled, ?string $remoteUri = null): void
     {
         abort_if($source->is($target) || ! $source->supportsPersonalBlocks() || ! $target->supportsPersonalBlocks(), 422);
-        abort_if($enabled && $target->isDeleted(), 404);
         abort_unless($source->isLocal() ? $remoteUri === null : ($target->isLocal() && $remoteUri !== null), 403);
 
         DB::transaction(function () use ($source, $target, $enabled, $remoteUri) {
             $pair = ['blocker_id' => $source->id, 'blocked_id' => $target->id];
-            ActorBlocks::lockPair($source, $target);
+            $available = ActorBlocks::lockPair($source, $target);
+            abort_if($enabled && ! $available, 404);
+
             $query = DB::table('actor_blocks')->where($pair);
             $previous = $query->lockForUpdate()->value('activity_uri');
             if ($enabled) {
@@ -55,7 +56,7 @@ final class ActorBlockManager
                     $actor->user?->bumpNotificationsRevision();
                 }
             }
-            if ($source->isLocal() && ! $target->isLocal() && filled($target->endpoints?->inbox)) {
+            if ($available && $source->isLocal() && ! $target->isLocal() && filled($target->endpoints?->inbox)) {
                 $this->delivery->deliverToInbox($source, $target->endpoints->inbox,
                     ActivitySerializer::block($source, $target, $uri, $enabled));
             }

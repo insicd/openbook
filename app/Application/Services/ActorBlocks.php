@@ -12,10 +12,12 @@ final class ActorBlocks
     /** @var array<string, array{out: array<string, int>, in: array<string, int>}> */
     private array $relations = [];
 
-    /** Serialize changes to follows and blocks in a consistent order. */
-    public static function lockPair(Actor $first, Actor $second): void
+    /** Lock in a consistent order and check for deletion since the initial profile read. */
+    public static function lockPair(Actor $first, Actor $second): bool
     {
-        Actor::whereKey([$first->id, $second->id])->orderBy('id')->lockForUpdate()->get(['id']);
+        $actors = Actor::whereKey([$first->id, $second->id])->orderBy('id')->lockForUpdate()->get(['id', 'status']);
+
+        return $actors->count() === 2 && ! $actors->contains(fn (Actor $actor) => $actor->isDeleted());
     }
 
     public function forget(string $first, string $second): void
@@ -72,8 +74,14 @@ final class ActorBlocks
             return $query;
         }
         if ($nullable) {
-            return $query->where(fn (Builder $nested) => self::exclude($nested, $viewer, $column)->orWhereNull($column));
+            return $query->where(fn (Builder $nested) => self::excludeIds($nested, $viewer, $column, $ids)->orWhereNull($column));
         }
+
+        return self::excludeIds($query, $viewer, $column, $ids);
+    }
+
+    private static function excludeIds(Builder $query, string $viewer, string $column, array $ids): Builder
+    {
         // Bound parameter counts even when Home repeats the filter across UNION branches.
         if (count($ids) > 64) {
             return $query->whereNotIn($column, DB::table('actor_blocks')->select('blocked_id')->where('blocker_id', $viewer))

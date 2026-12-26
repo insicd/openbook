@@ -24,6 +24,7 @@ use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Passport\Passport;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
 use Tests\Concerns\ReceivesSignedActivities;
@@ -33,6 +34,30 @@ use Tests\TestCase;
 class ActorBlockTest extends TestCase
 {
     use CreatesAccounts, CreatesRemoteActors, ReceivesSignedActivities, RefreshDatabase, UsesPassportKeys;
+
+    public function test_a_stale_profile_cannot_be_followed_after_deletion_starts(): void
+    {
+        $viewer = $this->createFullAccount('alice')->actor;
+        $target = $this->createFullAccount('bob')->actor;
+        Actor::whereKey($target->id)->update(['status' => Actor::STATUS_PENDING_DELETE]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        app(FollowManager::class)->follow($viewer, $target);
+    }
+
+    public function test_a_deleted_profile_can_be_unblocked_but_not_blocked_again_from_a_stale_profile(): void
+    {
+        $viewer = $this->createFullAccount('alice')->actor;
+        $target = $this->createFullAccount('bob')->actor;
+        $manager = app(ActorBlockManager::class);
+        $manager->set($viewer, $target, true);
+        Actor::whereKey($target->id)->update(['status' => Actor::STATUS_DELETED]);
+
+        $manager->set($viewer, $target, false);
+        $this->assertDatabaseCount('actor_blocks', 0);
+        $this->expectException(NotFoundHttpException::class);
+        $manager->set($viewer, $target, true);
+    }
 
     public function test_both_directions_are_independent_and_unblocking_never_restores_follows(): void
     {
