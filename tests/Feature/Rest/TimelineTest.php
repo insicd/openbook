@@ -204,7 +204,7 @@ class TimelineTest extends TestCase
         ] as $query) {
             $this->get('/rest/v1/posts?engine=timeline&'.$query)->assertStatus(422);
         }
-        $first = $this->get('/rest/v1/posts?engine=timeline')->assertOk()->assertHeader('Vary', 'Authorization');
+        $first = $this->get('/rest/v1/posts?engine=timeline')->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->withHeader('If-None-Match', $first->headers->get('ETag'))->get('/rest/v1/posts?engine=timeline')->assertStatus(304);
         $this->withoutHeader('Authorization')->get('/rest/v1/posts?engine=timeline')->assertUnauthorized();
     }

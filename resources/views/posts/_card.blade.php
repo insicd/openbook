@@ -99,6 +99,7 @@
                             data-edit-location-id="{{ $post->location?->geo_city_id }}"
                             data-edit-location-label="{{ $post->location?->label() }}"
                             @if ($existingMedia > 0)
+                                data-edit-media-remaining="{{ max(0, $maxAttachments - $existingMedia) }}"
                                 data-edit-media-help="{{ __('openbook.composer.existing_media_help', ['count' => $existingMedia, 'remaining' => max(0, $maxAttachments - $existingMedia)]) }}"
                             @endif
                             @endif

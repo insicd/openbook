@@ -91,6 +91,20 @@ requests. Admin/moderator roles grant no additional REST privileges.
 - Federated data reflects this instance's knowledge. Remote lists and histories
   may be partial rather than complete global inventories.
 
+## Response language
+
+Send `Accept-Language: fi-FI, en;q=0.8` to prefer Finnish, then English.
+OpenBook supports English (`en`), Finnish (`fi`) and Italian (`it`). Regional
+tags use the base language. With no supported preference, OpenBook uses the
+account language, then the instance default. A weight of zero excludes that
+language when another language is available.
+
+Successful REST responses include `Content-Language`. This applies to
+server-generated text such as notification messages, automatic content warnings
+and deleted account labels. User content, API identifiers and account settings
+remain unchanged.
+Cache responses separately by authorization and language preference.
+
 ## Upload limits
 
 GET /instance includes `instanceUploadLimits` with all sizes in bytes:
@@ -520,7 +534,7 @@ administration remain in the native interface.
 
 ## HTTP, caching and security
 
-Reads use `Cache-Control: private, no-cache`, ETag and Vary Authorization.
+Reads use `Cache-Control: private, no-cache`, ETag and `Vary: Authorization, Accept-Language`.
 Send If-None-Match for 304 only after authentication and current accessibility
 checks. Key client caches by user and URL; invalidate/revalidate affected
 entries after writes. Writes and errors use no-store.

@@ -103,6 +103,9 @@
             "type": "string",
             "format": "uuid"
           }
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "get": {
@@ -138,6 +141,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -243,6 +249,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -292,7 +301,12 @@
             "$ref": "#/components/responses/CollectionInvalidInput"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/collections": {
       "post": {
@@ -315,6 +329,9 @@
                   "type": "string",
                   "format": "uri"
                 }
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -367,12 +384,20 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/collections/{collectionId}": {
       "parameters": [
         {
           "$ref": "#/components/parameters/CollectionId"
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "get": {
@@ -399,6 +424,9 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -456,6 +484,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -513,6 +544,9 @@
       "parameters": [
         {
           "$ref": "#/components/parameters/CollectionId"
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "get": {
@@ -548,6 +582,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -603,6 +640,9 @@
       "parameters": [
         {
           "$ref": "#/components/parameters/CollectionId"
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "get": {
@@ -638,6 +678,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -703,6 +746,9 @@
             "type": "string",
             "format": "uuid"
           }
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "put": {
@@ -718,6 +764,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -754,6 +803,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -792,6 +844,9 @@
             "type": "string",
             "format": "uuid"
           }
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "put": {
@@ -807,6 +862,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -843,6 +901,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -927,11 +988,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1004,11 +1064,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -1078,7 +1134,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/hashtags": {
       "get": {
@@ -1156,6 +1217,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1223,7 +1287,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/hashtags/trending": {
       "get": {
@@ -1256,6 +1325,9 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1306,7 +1378,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/hashtags/{tag}": {
       "get": {
@@ -1349,6 +1426,9 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1417,7 +1497,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/hashtags/{tag}/follow": {
       "get": {
@@ -1466,11 +1551,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1512,11 +1596,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -1589,6 +1669,9 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1612,6 +1695,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1692,6 +1778,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -1731,7 +1820,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/hashtags/{tag}/posts": {
       "get": {
@@ -1824,11 +1918,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL, when more posts are available. Contains after, limit, sort and direction.",
@@ -1836,6 +1926,9 @@
                   "type": "string"
                 },
                 "example": "<https://example.org/rest/v1/hashtags/photography/posts?limit=20&sort=postPublishedAt&direction=desc&after=01900000-0000-7000-8000-000000000002>; rel=\"next\""
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -1907,11 +2000,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -2011,7 +2100,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/instance": {
       "get": {
@@ -2050,11 +2144,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -2115,11 +2208,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -2266,7 +2355,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me": {
       "get": {
@@ -2305,11 +2399,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -2337,11 +2430,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -2513,7 +2602,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/persons/{personId}/messages": {
       "post": {
@@ -2570,7 +2664,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/conversations": {
       "get": {
@@ -2606,6 +2705,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -2656,7 +2758,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/conversations/{conversationId}": {
       "get": {
@@ -2692,6 +2799,9 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -2771,6 +2881,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -2822,7 +2935,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/conversations/{conversationId}/messages": {
       "get": {
@@ -2882,6 +3000,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -2991,7 +3112,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/notifications": {
       "get": {
@@ -3027,6 +3153,9 @@
               },
               "Link": {
                 "$ref": "#/components/headers/CollectionNextLink"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -3121,6 +3250,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -3149,7 +3281,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/notifications/unread-count": {
       "get": {
@@ -3176,6 +3313,9 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -3228,7 +3368,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/notifications/{notificationId}": {
       "patch": {
@@ -3259,6 +3404,9 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/RestNoStore"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -3302,7 +3450,12 @@
             "$ref": "#/components/responses/RestUnavailable"
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/follow-requests": {
       "get": {
@@ -3390,11 +3543,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -3402,6 +3551,9 @@
                   "type": "string"
                 },
                 "example": "<https://example.org/rest/v1/me/follow-requests?after=01900000-0000-7000-8000-000000000001&limit=20&sort=personId&direction=asc>; rel=\"next\""
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -3438,11 +3590,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -3624,7 +3772,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/follow-requests/{personId}": {
       "patch": {
@@ -3656,6 +3809,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -3946,6 +4102,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -4116,7 +4275,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/me/posts": {
       "get": {
@@ -4199,11 +4363,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL, when more posts are available. Contains after, limit, sort and direction.",
@@ -4211,6 +4371,9 @@
                   "type": "string"
                 },
                 "example": "<https://example.org/rest/v1/me/posts?limit=20&sort=postPublishedAt&direction=desc&after=01900000-0000-7000-8000-000000000002>; rel=\"next\""
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -4282,11 +4445,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -4468,7 +4627,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/oauth/register": {
       "servers": [
@@ -4872,11 +5036,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -4904,11 +5067,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -5080,7 +5239,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/persons/{personId}/follow": {
       "get": {
@@ -5129,11 +5293,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -5181,11 +5344,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -5393,6 +5552,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -5616,6 +5778,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -5671,6 +5836,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -5865,7 +6033,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/persons/{personId}/followers": {
       "get": {
@@ -5963,17 +6136,16 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -6014,11 +6186,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -6225,7 +6393,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/persons/{personId}/following": {
       "get": {
@@ -6323,17 +6496,16 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -6374,11 +6546,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -6585,7 +6753,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/persons/{personId}/posts": {
       "get": {
@@ -6678,17 +6851,16 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -6763,11 +6935,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -6974,7 +7142,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/posts": {
       "get": {
@@ -7080,17 +7253,16 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -7205,11 +7377,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -7470,6 +7638,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -7746,6 +7917,9 @@
                   "type": "string"
                 },
                 "example": "no-store"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -7762,7 +7936,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/posts/{postId}": {
       "get": {
@@ -7811,11 +7990,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -7873,11 +8051,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -8092,6 +8266,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -8432,6 +8609,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -8603,7 +8783,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/posts/{postId}/announce": {
       "put": {
@@ -8642,6 +8827,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -8654,6 +8842,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -8854,6 +9045,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -9024,7 +9218,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/posts/{postId}/like": {
       "put": {
@@ -9063,6 +9262,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -9075,6 +9277,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -9276,6 +9481,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -9447,7 +9655,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/posts/{postId}/comments": {
       "get": {
@@ -9541,17 +9754,16 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -9607,11 +9819,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               },
               "Link": {
                 "description": "The next page URL with rel=\"next\", when another page is available. Absent on the last page.",
@@ -9856,6 +10064,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -10171,7 +10382,12 @@
             }
           }
         ]
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/posts/{postId}/comments/{commentId}": {
       "get": {
@@ -10230,11 +10446,10 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -10285,11 +10500,7 @@
                 "example": "private, no-cache"
               },
               "Vary": {
-                "description": "Request header fields used to distinguish cached representations.",
-                "schema": {
-                  "type": "string"
-                },
-                "example": "Authorization"
+                "$ref": "#/components/headers/CollectionVary"
               }
             }
           },
@@ -10514,6 +10725,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -10832,6 +11046,9 @@
                   "type": "string"
                 },
                 "example": "no-store, private"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -11003,7 +11220,12 @@
             }
           }
         }
-      }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
+        }
+      ]
     },
     "/postPublication/{postPublicationId}": {
       "parameters": [
@@ -11016,6 +11238,9 @@
             "format": "uuid"
           },
           "description": "The deferred publication identifier."
+        },
+        {
+          "$ref": "#/components/parameters/AcceptLanguage"
         }
       ],
       "get": {
@@ -11035,6 +11260,9 @@
                   "type": "string"
                 },
                 "example": "no-store"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             },
             "content": {
@@ -11202,6 +11430,9 @@
                   "type": "string"
                 },
                 "example": "no-store"
+              },
+              "Content-Language": {
+                "$ref": "#/components/headers/ContentLanguage"
               }
             }
           },
@@ -11707,7 +11938,7 @@
           },
           "notificationMessage": {
             "type": "string",
-            "description": "Plain text in the account language."
+            "description": "Plain text in the language selected for this request."
           },
           "notificationActor": {
             "$ref": "#/components/schemas/PersonReference",
@@ -13305,6 +13536,15 @@
         "schema": {
           "type": "string"
         }
+      },
+      "AcceptLanguage": {
+        "name": "Accept-Language",
+        "in": "header",
+        "description": "Preferred languages for server-generated text, in priority order with optional quality weights. Supported languages are en, fi and it. Regional tags use their base language. Without a match, the account language takes precedence over the instance default. This applies only to the current request.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "fi-FI, en;q=0.8"
       }
     },
     "headers": {
@@ -13329,17 +13569,24 @@
         "example": "private, no-cache"
       },
       "CollectionVary": {
-        "description": "Request header that distinguishes representations.",
+        "description": "Request headers used to distinguish cached representations.",
         "schema": {
           "type": "string"
         },
-        "example": "Authorization"
+        "example": "Authorization, Accept-Language"
       },
       "CollectionNextLink": {
         "description": "Link with relation next, when another page is available.",
         "schema": {
           "type": "string"
         }
+      },
+      "ContentLanguage": {
+        "description": "Language selected for server-generated text. User content retains its original language.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "fi"
       }
     },
     "securitySchemes": {
@@ -13363,6 +13610,9 @@
         "headers": {
           "Cache-Control": {
             "$ref": "#/components/headers/RestNoStore"
+          },
+          "Content-Language": {
+            "$ref": "#/components/headers/ContentLanguage"
           }
         },
         "content": {

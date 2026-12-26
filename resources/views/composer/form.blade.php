@@ -1,4 +1,7 @@
 @if (($editingPost ?? null) !== null || ($editingComment ?? null) !== null || auth()->user()?->can('createContent'))
+@once
+    <script src="{{ \App\Support\Assets::url('assets/vendor/composer/editor.min.js') }}" defer></script>
+@endonce
 @php
     /**
      * Composer unificato per post, commenti e risposte.
@@ -25,9 +28,7 @@
         : ($isPost
             ? __('openbook.composer.submit')
             : ($isReply ? __('openbook.actions.reply') : __('openbook.actions.comment_submit'))));
-    $placeholder = $placeholder ?? ($isPost
-        ? __('openbook.composer.placeholder')
-        : __('openbook.composer.placeholder'));
+    $placeholder = $placeholder ?? __('openbook.composer.placeholder');
     $bodyLabel = $bodyLabel ?? ($isPost
         ? __('openbook.composer.body_label')
         : ($isReply ? __('openbook.comments.reply_to', ['name' => $replyToName ?? '']) : __('openbook.comments.new_label')));
@@ -44,22 +45,31 @@
     $defaultVisibility = auth()->user()->settings?->default_post_visibility ?: 'public';
     $quotedPost = $quotedPost ?? null;
     $composerCommunities = $composerCommunities ?? collect();
-    $selectedCommunityId = old('community_id', $selectedCommunityId ?? null);
+    $inModal = (bool) ($inModal ?? false);
+    $composerUi = $composerUi ?? null;
+    // A failed modal submission must not populate the underlying page (or vice versa).
+    $restoreInput = $inModal === (old('composer_ui') === 'modal');
+    $previous = static fn ($key, $default = null) => $restoreInput ? old($key, $default) : $default;
+    if (! $restoreInput) {
+        $errors = new \Illuminate\Support\ViewErrorBag;
+    }
+
+    $selectedCommunityId = $previous('community_id', $selectedCommunityId ?? null);
     $addressedGroupActor = $addressedGroupActor ?? null;
 
     $canCreatePoll = $isPost && ! $isEditing && ! $addressedGroupActor;
-    $pollOptions = old('poll.options', ['', '']);
+    $pollOptions = $previous('poll.options', ['', '']);
     $pollOptions = is_array($pollOptions) ? array_values(array_slice($pollOptions, 0, \App\Domain\Polls\LocalPollDefinition::MAX_OPTIONS)) : ['', ''];
     $pollOptions = array_pad($pollOptions, \App\Domain\Polls\LocalPollDefinition::MIN_OPTIONS, '');
     $pollFilled = collect($pollOptions)->contains(fn ($value) => is_string($value) && trim($value) !== '');
-    $pollOpen = $pollFilled || $errors->has('poll') || $errors->has('poll.*') || old('poll_expanded', false);
+    $pollOpen = $pollFilled || $errors->has('poll') || $errors->has('poll.*') || $previous('poll_expanded', false);
 
-    $titleValue = old('title', $isEditing ? $editingPost->title : '');
-    $cwValue = old('content_warning', $isEditing ? $editingPost->content_warning : '');
-    $bodyValue = old('body', $isEditing ? $editingPost->body : ($editingComment?->body ?? ($initialBody ?? '')));
-    $visibilityValue = old('visibility', $isEditing ? $editingPost->visibility : $defaultVisibility);
-    $locationIdValue = old('location_id', $isEditing ? $editingPost->location?->geo_city_id : null);
-    $locationLabelValue = old('location_label', $isEditing ? $editingPost->location?->label() : '');
+    $titleValue = $previous('title', $isEditing ? $editingPost->title : '');
+    $cwValue = $previous('content_warning', $isEditing ? $editingPost->content_warning : '');
+    $bodyValue = $previous('body', $isEditing ? $editingPost->body : ($editingComment?->body ?? ($initialBody ?? '')));
+    $visibilityValue = $previous('visibility', $isEditing ? $editingPost->visibility : $defaultVisibility);
+    $locationIdValue = $previous('location_id', $isEditing ? $editingPost->location?->geo_city_id : null);
+    $locationLabelValue = $previous('location_label', $isEditing ? $editingPost->location?->label() : '');
     $existingMediaCount = $isEditing ? $editingPost->media->count() : 0;
     $remainingAttachments = max(0, $maxAttachments - $existingMediaCount);
     $videoUploadsEnabled = $isPost && ! $isEditing && (bool) config('openbook.video.enabled', false);
@@ -77,21 +87,17 @@
 
     $titleOpen = $isPost && (filled($titleValue) || $errors->has('title'));
     $cwOpen = $isPost && (filled($cwValue) || $errors->has('content_warning'));
-    $mediaOpen = old('alt_texts') || $errors->has('images') || $errors->has('images.*') || $errors->has('alt_texts.*')
+    $mediaOpen = $previous('alt_texts') || $errors->has('images') || $errors->has('images.*') || $errors->has('alt_texts.*')
         || ($isEditing && $existingMediaCount > 0);
-    $visibilityOpen = $isPost && ($errors->has('visibility') || $visibilityValue !== 'public');
     $locationOpen = $isPost && (filled($locationIdValue) || $errors->has('location_id') || $errors->has('location_label'));
     $communityOpen = $isPost && ! $isEditing && $composerCommunities->isNotEmpty() && ($selectedCommunityId || $errors->has('community_id'));
 
     $titleFilled = $isPost && filled($titleValue);
     $cwFilled = $isPost && filled($cwValue);
-    $visibilityFilled = $isPost && $visibilityValue !== 'public';
     $locationFilled = $isPost && filled($locationIdValue);
     $locationsEnabled = $isPost && (bool) config('openbook.locations.catalog_ready', false);
     $communityFilled = $isPost && ! $isEditing && filled($selectedCommunityId);
 
-    $inModal = (bool) ($inModal ?? false);
-    $composerUi = $composerUi ?? null;
     $cardClass = ($inModal ? 'ob-composer ob-composer--in-modal' : 'ob-card ob-composer')
         .($isPost && $quotedPost ? ' ob-composer--quoting' : '')
         .($isReply ? ' ob-composer--reply' : '')
@@ -148,20 +154,37 @@
         <div class="ob-composer__main">
             <div class="ob-composer__aside">
                 <x-avatar :user="auth()->user()" class="ob-composer__avatar" style="width:40px;height:40px" />
-                <details class="ob-composer__tip">
-                    <summary
-                        class="ob-composer__tip-trigger"
-                        aria-label="{{ __('openbook.composer.markdown_tip_label') }}"
-                        title="{{ __('openbook.composer.markdown_tip_label') }}"
-                    >
-                        <x-icon name="info" />
-                    </summary>
-                    <div class="ob-composer__tip-panel" role="note">
-                        {{ __('openbook.composer.markdown_help') }}
-                    </div>
-                </details>
             </div>
             <div class="ob-field ob-composer__body-field">
+                <div class="ob-composer__top">
+                    <div class="ob-composer__format" data-formatting hidden>
+                        @foreach (['strong' => 'B', 'em' => 'I', 'strike' => 'S', 'code' => '</>'] as $mark => $symbol)
+                            <button type="button" data-mark="{{ $mark }}" aria-pressed="false"
+                                aria-label="{{ __('openbook.composer.format_'.$mark) }}"
+                                title="{{ __('openbook.composer.format_'.$mark) }}">{{ $symbol }}</button>
+                        @endforeach
+                    </div>
+                    <x-emoji-trigger :target="$bodyId" />
+                    @if ($isPost && $editingPoll === null)
+                        @php($visibilityLabels = __('openbook.visibility'))
+                        @php($visibilityIcons = ['public' => 'globe', 'unlisted' => 'link', 'followers' => 'people', 'direct' => 'message'])
+                        <label class="ob-composer__visibility">
+                            <span class="sr-only">{{ __('openbook.composer.visibility_label') }}</span>
+                            <select id="{{ $prefix }}-visibility" name="visibility" data-default-visibility="{{ $defaultVisibility }}">
+                                @foreach ($visibilityIcons as $value => $icon)
+                                    <option value="{{ $value }}" @selected($visibilityValue === $value)>{{ $visibilityLabels[$value] }}</option>
+                                @endforeach
+                            </select>
+                            @foreach ($visibilityIcons as $value => $icon)
+                                <span class="ob-composer__audience ob-composer__audience--{{ $value }}" aria-hidden="true">
+                                    <x-icon :name="$icon" />
+                                    {{ $visibilityLabels[$value] }}
+                                    <x-icon name="chevron-down" />
+                                </span>
+                            @endforeach
+                        </label>
+                    @endif
+                </div>
                 <label for="{{ $bodyId }}" @class(['sr-only' => ! $showLabel, 'ob-field__help ob-composer__label' => $showLabel])>
                     {{ $bodyLabel }}
                 </label>
@@ -174,8 +197,10 @@
                     placeholder="{{ $isPost && $quotedPost && ! $isEditing ? __('openbook.composer.quote_placeholder') : $placeholder }}"
                     data-mention-autocomplete
                     data-composer-body
+                    data-too-long="{{ __('openbook.composer.editor_limit', ['max' => $maxLength]) }}"
                     @if ($autofocus || ($isPost && $quotedPost) || $isEditing) autofocus @endif
                 >{{ $bodyValue }}</textarea>
+                <div class="ob-field__error" data-editor-error role="alert"></div>
             </div>
         </div>
 
@@ -211,23 +236,40 @@
             @unless ($isEditingComment)
             <div class="ob-composer__panel" id="{{ $prefix }}-panel-media" data-composer-panel @unless($mediaOpen) hidden @endunless>
                 <div class="ob-field">
-                    <label for="{{ $prefix }}-images">{{ __('openbook.composer.images_label') }}</label>
-                    <input type="file" id="{{ $prefix }}-images" name="images[]" accept="{{ implode(',', $acceptedMedia) }}" multiple data-composer-fill="media"
-                        data-max-media-bytes="{{ $maxMediaBytes }}"
-                        data-max-video-bytes="{{ $maxVideoBytes }}"
-                        data-video-mime-types="{{ $videoUploadsEnabled ? implode(',', $videoMimeTypes) : '' }}"
-                        data-file-too-large="{{ __('openbook.composer.file_too_large') }}">
+                    <div class="ob-attachments__header">
+                        <span class="ob-composer__heading">{{ __('openbook.composer.images_label') }}</span>
+                        <span data-file-count aria-live="polite"></span>
+                    </div>
+                    <label class="ob-attachments__picker">
+                        <x-icon name="plus" /> {{ __('openbook.composer.choose_files') }}
+                        <input type="file" id="{{ $prefix }}-images" name="images[]" accept="{{ implode(',', $acceptedMedia) }}" multiple data-composer-fill="media"
+                            data-file-limit="{{ $remainingAttachments }}" data-limit-error="{{ __('openbook.composer.attachment_limit') }}"
+                            data-max-media-bytes="{{ $maxMediaBytes }}"
+                            data-max-video-bytes="{{ $maxVideoBytes }}"
+                            data-video-mime-types="{{ $videoUploadsEnabled ? implode(',', $videoMimeTypes) : '' }}"
+                            data-file-too-large="{{ __('openbook.composer.file_too_large') }}">
+                    </label>
+                    <div data-attachment-list></div>
+                    <p class="ob-field__error" data-file-error role="alert"></p>
                     @if ($isEditing && $existingMediaCount > 0)
                         <p class="ob-field__help">{{ __('openbook.composer.existing_media_help', ['count' => $existingMediaCount, 'remaining' => $remainingAttachments]) }}</p>
                     @else
                         <p class="ob-field__help">{{ __($videoUploadsEnabled ? 'openbook.composer.media_help_video' : 'openbook.composer.images_help', ['count' => $maxAttachments]) }}</p>
                     @endif
                 </div>
-                <div class="ob-field">
-                    <label for="{{ $prefix }}-alt">{{ __('openbook.composer.alt_label') }}</label>
-                    <input type="text" id="{{ $prefix }}-alt" name="alt_texts[]" maxlength="1000" value="{{ old('alt_texts.0') }}">
-                    <p class="ob-field__help">{{ __('openbook.composer.alt_help') }}</p>
-                </div>
+                <template data-attachment-row>
+                    <div class="ob-attachment">
+                        <div class="ob-attachment__preview" aria-hidden="true"><x-icon name="image" /></div>
+                        <label>
+                            <span class="ob-attachment__name"></span>
+                            <span class="sr-only">{{ __('openbook.composer.alt_label') }}</span>
+                            <textarea name="alt_texts[]" rows="2" maxlength="1000" placeholder="{{ __('openbook.composer.alt_help') }}"></textarea>
+                        </label>
+                        <button type="button" class="ob-composer__remove" aria-label="{{ __('openbook.composer.remove_file') }}">
+                            <x-icon name="close" />
+                        </button>
+                    </div>
+                </template>
             </div>
 
             @endunless
@@ -240,19 +282,6 @@
                         <p>{{ $editingPoll->multiple ? __('openbook.polls.multiple_choice') : __('openbook.polls.single_choice') }} · {{ __('openbook.polls.ends') }} <time datetime="{{ $editingPoll->ends_at->toIso8601String() }}">@userdate($editingPoll->ends_at)</time></p>
                         <p class="ob-field__help">{{ __('openbook.polls.immutable') }} {{ __('openbook.polls.fixed_visibility') }}</p>
                     </div>
-                @else
-                <div class="ob-composer__panel" id="{{ $prefix }}-panel-visibility" data-composer-panel @unless($visibilityOpen) hidden @endunless>
-                    <div class="ob-field">
-                        <label for="{{ $prefix }}-visibility">{{ __('openbook.composer.visibility_label') }}</label>
-                        <select id="{{ $prefix }}-visibility" name="visibility" data-composer-fill="visibility" data-composer-default="{{ $isEditing ? $editingPost->visibility : $defaultVisibility }}">
-                            <option value="public" @selected($visibilityValue === 'public')>{{ __('openbook.visibility.public') }}</option>
-                            <option value="unlisted" @selected($visibilityValue === 'unlisted')>{{ __('openbook.visibility.unlisted') }}</option>
-                            <option value="followers" @selected($visibilityValue === 'followers')>{{ __('openbook.visibility.followers') }}</option>
-                            <option value="direct" @selected($visibilityValue === 'direct')>{{ __('openbook.visibility.direct') }}</option>
-                        </select>
-                    </div>
-                </div>
-
                 @endif
 
                 @if ($canCreatePoll)
@@ -271,24 +300,25 @@
                             data-selection-required="{{ __('openbook.composer.location_selection_required') }}">
                             <div class="ob-field">
                                 <label for="{{ $prefix }}-location-search">{{ __('openbook.composer.location_label') }}</label>
-                                <input type="search" id="{{ $prefix }}-location-search" name="location_label"
-                                    maxlength="600" value="{{ $locationLabelValue }}" autocomplete="off"
-                                    placeholder="{{ __('openbook.composer.location_placeholder') }}"
-                                    data-location-search>
+                                <div class="ob-composer__location">
+                                    <input type="search" id="{{ $prefix }}-location-search" name="location_label"
+                                        maxlength="600" value="{{ $locationLabelValue }}" autocomplete="off"
+                                        placeholder="{{ __('openbook.composer.location_placeholder') }}"
+                                        data-location-search>
+                                    <button type="button" class="ob-composer__action" data-location-current
+                                        aria-label="{{ __('openbook.composer.location_current') }}" title="{{ __('openbook.composer.location_current') }}">
+                                        <x-icon name="locate" /> <span>{{ __('openbook.composer.location_current') }}</span>
+                                    </button>
+                                    <button type="button" class="ob-composer__remove" data-location-remove
+                                        aria-label="{{ __('openbook.composer.location_remove') }}" title="{{ __('openbook.composer.location_remove') }}"
+                                        @unless($locationFilled) hidden @endunless><x-icon name="close" /></button>
+                                </div>
                                 <input type="hidden" name="location_id" value="{{ $locationIdValue }}"
                                     data-location-id data-composer-fill="location">
                                 <div class="ob-location-picker__suggestions" data-location-suggestions hidden></div>
                                 @error('location_id') <p class="ob-field__error">{{ $message }}</p> @enderror
                             </div>
-                            <div class="ob-location-picker__actions">
-                                <button type="button" class="ob-btn ob-btn--secondary" data-location-current>
-                                    {{ __('openbook.composer.location_current') }}
-                                </button>
-                                <button type="button" class="ob-btn ob-btn--secondary" data-location-remove @unless($locationFilled) hidden @endunless>
-                                    {{ __('openbook.composer.location_remove') }}
-                                </button>
-                            </div>
-                            <p class="ob-field__help" data-location-status>{{ __('openbook.composer.location_help') }}</p>
+                            <p class="ob-field__help" role="status" data-location-status>{{ __('openbook.composer.location_help') }}</p>
                             <p class="ob-field__help">
                                 {{ __('openbook.composer.location_attribution') }}
                                 <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0).
@@ -319,43 +349,16 @@
 
         <div class="ob-composer__toolbar">
             <div class="ob-composer__toggles">
-                @if ($isPost)
-                    <button type="button" class="ob-icon-btn ob-composer__toggle {{ $titleOpen ? 'is-active' : '' }} {{ $titleFilled ? 'is-filled' : '' }}"
-                        data-composer-toggle="{{ $prefix }}-panel-title"
-                        aria-label="{{ __('openbook.composer.title_label') }}"
-                        aria-expanded="{{ $titleOpen ? 'true' : 'false' }}"
-                        title="{{ __('openbook.composer.title_label') }}">
-                        <x-icon name="type" />
-                    </button>
-                    <button type="button" class="ob-icon-btn ob-composer__toggle {{ $cwOpen ? 'is-active' : '' }} {{ $cwFilled ? 'is-filled' : '' }}"
-                        data-composer-toggle="{{ $prefix }}-panel-cw"
-                        aria-label="{{ __('openbook.composer.cw_label') }}"
-                        aria-expanded="{{ $cwOpen ? 'true' : 'false' }}"
-                        title="{{ __('openbook.composer.cw_label') }}">
-                        <x-icon name="warning" />
-                    </button>
-                @endif
-
                 @unless ($isEditingComment)
-                <button type="button" class="ob-icon-btn ob-composer__toggle {{ $mediaOpen ? 'is-active' : '' }}"
-                    data-composer-toggle="{{ $prefix }}-panel-media"
-                    aria-label="{{ __('openbook.composer.images_label') }}"
-                    aria-expanded="{{ $mediaOpen ? 'true' : 'false' }}"
-                    title="{{ __('openbook.composer.images_label') }}">
-                    <x-icon name="image" />
-                </button>
-                @endunless
-
-                @if ($isPost)
-                    @if ($editingPoll === null)
-                    <button type="button" class="ob-icon-btn ob-composer__toggle {{ $visibilityOpen ? 'is-active' : '' }} {{ $visibilityFilled ? 'is-filled' : '' }}"
-                        data-composer-toggle="{{ $prefix }}-panel-visibility"
-                        aria-label="{{ __('openbook.composer.visibility_label') }}"
-                        aria-expanded="{{ $visibilityOpen ? 'true' : 'false' }}"
-                        title="{{ __('openbook.composer.visibility_label') }}">
-                        <x-icon name="globe" />
+                    <button type="button" class="ob-icon-btn ob-composer__toggle {{ $mediaOpen ? 'is-active' : '' }}"
+                        data-composer-toggle="{{ $prefix }}-panel-media"
+                        aria-label="{{ __('openbook.composer.images_label') }}"
+                        aria-expanded="{{ $mediaOpen ? 'true' : 'false' }}"
+                        title="{{ __('openbook.composer.images_label') }}">
+                        <x-icon name="image" />
                     </button>
-                    @endif
+                @endunless
+                @if ($isPost)
                     @if ($canCreatePoll)
                         <button type="button" class="ob-icon-btn ob-composer__toggle {{ $pollOpen ? 'is-active' : '' }} {{ $pollFilled ? 'is-filled' : '' }}"
                             data-composer-toggle="{{ $prefix }}-panel-poll"
@@ -375,18 +378,31 @@
                             <x-icon name="map-pin" />
                         </button>
                     @endif
+                    <button type="button" class="ob-icon-btn ob-composer__toggle {{ $titleOpen ? 'is-active' : '' }} {{ $titleFilled ? 'is-filled' : '' }}"
+                        data-composer-toggle="{{ $prefix }}-panel-title"
+                        aria-label="{{ __('openbook.composer.title_label') }}"
+                        aria-expanded="{{ $titleOpen ? 'true' : 'false' }}"
+                        title="{{ __('openbook.composer.title_label') }}">
+                        <x-icon name="type" />
+                    </button>
+                    <button type="button" class="ob-icon-btn ob-composer__toggle {{ $cwOpen ? 'is-active' : '' }} {{ $cwFilled ? 'is-filled' : '' }}"
+                        data-composer-toggle="{{ $prefix }}-panel-cw"
+                        aria-label="{{ __('openbook.composer.cw_label') }}"
+                        aria-expanded="{{ $cwOpen ? 'true' : 'false' }}"
+                        title="{{ __('openbook.composer.cw_label') }}">
+                        <x-icon name="warning" />
+                    </button>
                     @if (! $isEditing && $composerCommunities->isNotEmpty())
-                        <button type="button" class="ob-icon-btn ob-composer__toggle {{ $communityOpen ? 'is-active' : '' }} {{ $communityFilled ? 'is-filled' : '' }}"
+                        <button type="button" class="ob-icon-btn ob-composer__toggle ob-composer__community {{ $communityOpen ? 'is-active' : '' }} {{ $communityFilled ? 'is-filled' : '' }}"
                             data-composer-toggle="{{ $prefix }}-panel-community"
                             aria-label="{{ __('openbook.composer.community_label') }}"
                             aria-expanded="{{ $communityOpen ? 'true' : 'false' }}"
                             title="{{ __('openbook.composer.community_label') }}">
                             <x-icon name="people" />
+                            <span>{{ __('openbook.composer.community_label') }}</span>
                         </button>
                     @endif
                 @endif
-
-                <x-emoji-trigger :target="$bodyId" />
             </div>
 
             <button type="submit" class="ob-btn ob-btn--primary ob-composer__submit">{{ $submitLabel }}</button>

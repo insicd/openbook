@@ -80,7 +80,7 @@ class PersonPostTest extends TestCase
             ->assertJsonPath('0.postTimelineAt', now()->subMinutes(10)->toISOString())
             ->assertJsonPath('1.postId', $own->id)->assertJsonMissingPath('1.postAnnounce');
         $this->assertSame($expected, $response->json('*.postId'));
-        $response->assertHeader('Vary', 'Authorization');
+        $response->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->withHeader('If-None-Match', $response->headers->get('ETag'))->getJson($this->url($owner))->assertStatus(304);
         Http::assertNothingSent();
     }

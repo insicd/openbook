@@ -154,7 +154,7 @@ class InstanceTest extends TestCase
 
     public function test_private_cache_revalidation_tracks_changes_to_every_exposed_setting(): void
     {
-        $first = $this->getJson('/rest/v1/instance')->assertOk()->assertHeader('Vary', 'Authorization');
+        $first = $this->getJson('/rest/v1/instance')->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->assertTrue($first->headers->hasCacheControlDirective('private'));
         $this->assertTrue($first->headers->hasCacheControlDirective('no-cache'));
         $first->assertHeaderMissing('Last-Modified');

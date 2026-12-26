@@ -26,7 +26,7 @@ class MeTest extends TestCase
         $person = $this->get('/rest/v1/persons/'.$user->actor->id)->assertOk()->json();
         $this->get('/rest/v1/me?personId='.$other->actor->id)->assertOk()
             ->assertExactJson(['myPerson' => $person])
-            ->assertHeader('Vary', 'Authorization');
+            ->assertHeader('Vary', 'Authorization, Accept-Language');
         Http::assertNothingSent();
     }
 

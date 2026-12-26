@@ -83,7 +83,7 @@
                 </form>
                 @if ($event->isOpenForInteractions() && auth()->user()->can('createContent'))
                     <button type="button" class="ob-post__action" aria-label="{{ __('openbook.actions.reply') }}"
-                        onclick="(function(){var c=document.getElementById('risposta-evento-{{ $comment->id }}');if(!c)return;c.hidden=false;var t=document.getElementById('risposta-evento-testo-{{ $comment->id }}');if(t)t.focus();}())">
+                        onclick="(function(){var c=document.getElementById('risposta-evento-{{ $comment->id }}');if(!c)return;c.hidden=false;var t=document.getElementById('risposta-evento-testo-{{ $comment->id }}');if(t)(t.obEditor || t).focus();}())">
                         <x-icon name="comment" />
                     </button>
                 @endif

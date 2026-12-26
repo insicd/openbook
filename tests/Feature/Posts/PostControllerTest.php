@@ -28,7 +28,7 @@ class PostControllerTest extends TestCase
         Storage::fake('public');
         $user = $this->createFullAccount('avifauthor');
         ob_start();
-        imageavif(imagecreatetruecolor(400, 800));
+        imageavif(imagecreatetruecolor(500, 1000));
         $file = UploadedFile::fake()->createWithContent('portrait.avif', ob_get_clean());
         $this->actingAs($user)->post(route('posts.store'), [
             'body' => 'Portrait',
@@ -39,7 +39,7 @@ class PostControllerTest extends TestCase
         $post = Post::sole();
         $media = $post->media()->sole();
         $this->assertSame(function_exists('imagewebp') ? 'image/webp' : 'image/png', $media->mime_type);
-        $this->assertSame([320, 640], [$media->thumbnail->width, $media->thumbnail->height]);
+        $this->assertSame([450, 900], [$media->thumbnail->width, $media->thumbnail->height]);
         $attachment = NoteSerializer::forPost($post)['attachment'][0];
         $this->assertSame($media->mime_type, $attachment['mediaType']);
         $this->assertSame($media->url(), $attachment['url']);

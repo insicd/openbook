@@ -66,6 +66,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::post('/lingua', [LocaleController::class, 'update'])->name('locale.update');
 Route::get('/regole', [InstanceRulesController::class, 'show'])->name('instance.rules');
+Route::view('/crediti', 'instance.credits')->name('instance.credits');
 Route::get('/privacy', [PrivacyPolicyController::class, 'show'])->name('instance.privacy');
 Route::get('/manifest.webmanifest', [SiteManifestController::class, 'show'])->name('site.manifest');
 

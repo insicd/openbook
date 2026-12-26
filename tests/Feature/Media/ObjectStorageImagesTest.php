@@ -78,7 +78,7 @@ class ObjectStorageImagesTest extends TestCase
         $this->assertSame(MediaStorage::OBJECT_DISK, $media->disk);
         $this->assertSame(MediaStorage::OBJECT_DISK, $media->thumbnail->disk);
         $this->assertSame('Example alt text', $media->alt_text);
-        $this->assertSame(640, $media->thumbnail->width);
+        $this->assertSame(900, $media->thumbnail->width);
         Storage::disk(MediaStorage::OBJECT_DISK)->assertExists([$media->path, $media->thumbnail->path]);
         Storage::disk('public')->assertDirectoryEmpty('/');
     }
@@ -132,7 +132,7 @@ class ObjectStorageImagesTest extends TestCase
     public function test_proxy_uses_the_stored_thumbnail_format_including_legacy_files(): void
     {
         $author = $this->createFullAccount('objectpreview');
-        $file = UploadedFile::fake()->image('photo.png', 641, 320);
+        $file = UploadedFile::fake()->image('photo.png', 901, 320);
         $media = app(MediaUploader::class)->store($file, $author->actor);
         $this->assertSame('image/png', $media->mime_type);
         $disk = Storage::disk(MediaStorage::OBJECT_DISK);

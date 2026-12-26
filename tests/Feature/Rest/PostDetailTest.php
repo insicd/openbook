@@ -71,7 +71,7 @@ class PostDetailTest extends TestCase
         $first = $this->get($this->url($post))->assertOk()->assertJsonPath('postId', $post->id)
             ->assertJsonPath('postAuthor.personId', $post->actor_id)->assertJsonPath('postContent', 'Original text')
             ->assertJsonMissingPath('data')->assertJsonMissingPath('postAnnounce')->assertJsonMissingPath('postTimelineAt')
-            ->assertHeader('Vary', 'Authorization');
+            ->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->assertTrue($first->headers->hasCacheControlDirective('private'));
         $this->withHeader('If-None-Match', $first->headers->get('ETag'))->get($this->url($post))->assertStatus(304);
         $post->update(['body' => 'New text']);

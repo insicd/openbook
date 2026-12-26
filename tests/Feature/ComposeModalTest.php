@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Application\Services\CommunityRegistrar;
 use App\Domain\Posts\Post;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesAccounts;
 use Tests\TestCase;
@@ -73,6 +74,30 @@ class ComposeModalTest extends TestCase
             ->get(route('settings.edit'))
             ->assertOk()
             ->assertSee('data-open-on-load="1"', false);
+    }
+
+    public function test_a_rejected_draft_only_populates_the_composer_that_submitted_it(): void
+    {
+        $user = $this->createFullAccount('draftowner');
+        $user->settings->update(['default_post_visibility' => Post::VISIBILITY_FOLLOWERS]);
+
+        foreach ([true, false] as $modal) {
+            $input = ['body' => 'Draft for one form only', 'visibility' => Post::VISIBILITY_PUBLIC];
+            if ($modal) {
+                $input['composer_ui'] = 'modal';
+            }
+
+            $html = $this->actingAs($user->fresh())->withSession(['_old_input' => $input])
+                ->get(route('feed.index'))->assertOk()->getContent();
+
+            $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+            foreach (['modal_composer' => $modal, 'composer' => ! $modal] as $prefix => $restored) {
+                $select = $page->getElementById($prefix.'-visibility');
+                $this->assertSame('followers', $select->getAttribute('data-default-visibility'));
+                $this->assertSame($restored ? 'public' : 'followers', $select->querySelector('option[selected]')->getAttribute('value'));
+                $this->assertSame($restored ? $input['body'] : '', $select->closest('form')->querySelector('textarea[name="body"]')->textContent);
+            }
+        }
     }
 
     public function test_modal_composer_lists_joined_communities_like_the_home_composer(): void

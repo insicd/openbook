@@ -22,7 +22,7 @@ final class NotificationResource extends JsonResource
             'notificationType' => Str::camel($notification->type),
             'notificationCreatedAt' => $notification->created_at?->toISOString(),
             'notificationRead' => $notification->isRead(),
-            'notificationMessage' => $notification->message($request->user()->settings?->locale),
+            'notificationMessage' => $notification->message(),
         ];
         if ($notification->actor !== null) {
             $data['notificationActor'] = (new PersonReferenceResource($notification->actor))->resolve($request);

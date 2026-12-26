@@ -24,9 +24,13 @@
 
 @if ($post->media->isNotEmpty())
     <div class="ob-post__media" data-lightbox-group>
-        @foreach ($post->media as $media)
-            @include('media._attachment', ['media' => $media])
-        @endforeach
+        @if (! $embed && $post->media->every(fn ($item) => ! $item->isAudio() && ! $item->isVideo()))
+            @include('posts._gallery', ['photos' => $post->media])
+        @else
+            @foreach ($post->media as $media)
+                @include('media._attachment', ['media' => $media])
+            @endforeach
+        @endif
     </div>
 @endif
 

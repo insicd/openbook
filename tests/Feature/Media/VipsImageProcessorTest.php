@@ -21,6 +21,8 @@ class VipsImageProcessorTest extends TestCase
 
     private Actor $actor;
 
+    private MediaUploader $fixtureUploader;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -32,6 +34,8 @@ class VipsImageProcessorTest extends TestCase
         $this->assertNotNull($binary);
         Storage::fake('public');
         $this->actor = $this->createFullAccount('photoauthor')->actor;
+        // The 800px fixtures need a smaller limit to exercise preview generation.
+        $this->fixtureUploader = new MediaUploader(previewSize: 640);
         config(['openbook.media.vips_enabled' => true, 'openbook.media.vips_path' => $binary]);
         AttachmentImageFormats::refreshUploadTypes();
     }
@@ -39,9 +43,8 @@ class VipsImageProcessorTest extends TestCase
     public function test_pq_and_hlg_become_ultra_hdr_jpegs_and_survive_reupload(): void
     {
         $disk = Storage::disk('public');
-        $uploader = app(MediaUploader::class);
         foreach (['pq' => '16', 'hlg' => '18'] as $type => $transfer) {
-            $media = $uploader->store($this->fixture($type), $this->actor);
+            $media = $this->fixtureUploader->store($this->fixture($type), $this->actor);
             $this->assertSame('image/jpeg', $media->mime_type);
             $this->assertSame('uhdrload', $this->field($media->path, 'vips-loader'));
             $hdr = $media->variants->sole('type', MediaVariant::TYPE_HDR);
@@ -52,7 +55,7 @@ class VipsImageProcessorTest extends TestCase
             $this->assertSame($transfer, $this->field($media->thumbnail->path, 'cicp-transfer-characteristics'));
             $this->assertSame('image/jpeg', getimagesizefromstring($disk->get($media->path))['mime']);
             $jpeg = new UploadedFile($disk->path($media->path), 'photo.jpg', test: true);
-            $again = $uploader->store($jpeg, $this->actor);
+            $again = $this->fixtureUploader->store($jpeg, $this->actor);
             $avif = $again->variants->sole('type', MediaVariant::TYPE_HDR);
             $this->assertSame('16', $this->field($avif->path, 'cicp-transfer-characteristics'));
             $this->assertSame('uhdrload', $this->field($again->path, 'vips-loader'));
@@ -62,12 +65,11 @@ class VipsImageProcessorTest extends TestCase
     public function test_the_gain_map_rotates_with_the_image(): void
     {
         $disk = Storage::disk('public');
-        $uploader = app(MediaUploader::class);
         // Add an EXIF quarter turn to the generated 800x400 Ultra HDR JPEG.
-        $bytes = $disk->get($uploader->store($this->fixture('pq'), $this->actor)->path);
+        $bytes = $disk->get($this->fixtureUploader->store($this->fixture('pq'), $this->actor)->path);
         $exif = "Exif\0\0II".pack('vVvvvVV', 42, 8, 1, 0x0112, 3, 1, 6).pack('V', 0);
         $rotated = substr($bytes, 0, 2)."\xff\xe1".pack('n', strlen($exif) + 2).$exif.substr($bytes, 2);
-        $portrait = $uploader->store(UploadedFile::fake()->createWithContent('portrait.jpg', $rotated), $this->actor);
+        $portrait = $this->fixtureUploader->store(UploadedFile::fake()->createWithContent('portrait.jpg', $rotated), $this->actor);
         $this->assertSame([400, 800], [$portrait->width, $portrait->height]);
         $this->assertSame('uhdrload', $this->field($portrait->path, 'vips-loader'));
         $hdr = $portrait->variants->sole('type', MediaVariant::TYPE_HDR);
@@ -95,7 +97,7 @@ class VipsImageProcessorTest extends TestCase
     {
         DB::beginTransaction();
         try {
-            $media = app(MediaUploader::class)->store($this->fixture('pq'), $this->actor);
+            $media = $this->fixtureUploader->store($this->fixture('pq'), $this->actor);
             $this->assertCount(3, $media->storedFiles());
         } finally {
             DB::rollBack();
@@ -115,7 +117,6 @@ class VipsImageProcessorTest extends TestCase
     public function test_ten_bit_sdr_and_standard_images_keep_independent_preview_formats(): void
     {
         $disk = Storage::disk('public');
-        $uploader = app(MediaUploader::class);
         foreach ([
             $this->fixture('sdr'),
             new UploadedFile(base_path('tests/Fixtures/Media/apple-grid.avif'), 'apple.avif', test: true),
@@ -123,7 +124,7 @@ class VipsImageProcessorTest extends TestCase
             UploadedFile::fake()->image('photo.webp', 800, 600),
             UploadedFile::fake()->image('photo.png', 800, 600),
         ] as $file) {
-            $media = $uploader->store($file, $this->actor);
+            $media = $this->fixtureUploader->store($file, $this->actor);
             $this->assertCount(1, $media->variants);
             $this->assertSame($media->url(), $media->clientUrl());
             $primary = getimagesizefromstring($disk->get($media->path));
@@ -136,6 +137,13 @@ class VipsImageProcessorTest extends TestCase
             $this->assertSame(['image/avif', 10, 640], [$preview['mime'], $preview['bits'], $preview[0]]);
             $this->assertSame((int) round(640 * $primary[1] / $primary[0]), $preview[1]);
         }
+    }
+
+    public function test_default_preview_matches_the_gallery_limit(): void
+    {
+        $media = app(MediaUploader::class)->store(UploadedFile::fake()->image('wide.jpg', 1200, 800), $this->actor);
+        $this->assertSame([900, 600], [$media->thumbnail->width, $media->thumbnail->height]);
+        $this->assertStringEndsWith('.avif', $media->thumbnail->path);
     }
 
     private function fixture(string $type): UploadedFile

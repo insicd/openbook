@@ -38,9 +38,52 @@ class PostImageLightboxTest extends TestCase
         $response = $this->get(route('posts.show', $post));
 
         $response->assertOk();
+        $response->assertSee('<ob-gallery data-size="900"', false);
+        $response->assertDontSee('class="ob-gallery__controls"', false);
         $response->assertSee('data-lightbox-trigger', false);
         $response->assertSee('src="'.$media->thumbnailUrl().'"', false);
         $response->assertSee('data-full-src="'.$media->url().'"', false);
+    }
+
+    public function test_album_preserves_photo_order_and_alt_text_and_leaves_embeds_compact(): void
+    {
+        Storage::fake('public');
+        $user = $this->createFullAccount('album');
+        $this->actingAs($user)->post(route('posts.store'), [
+            'body' => 'Album',
+            'visibility' => Post::VISIBILITY_PUBLIC,
+            'images' => [
+                UploadedFile::fake()->image('wide.jpg', 1200, 400),
+                UploadedFile::fake()->image('tall.jpg', 400, 1200),
+            ],
+            'alt_texts' => ['Wide landscape', 'Tall portrait'],
+        ])->assertSessionHasNoErrors();
+
+        $post = Post::sole();
+        foreach (['posts.show' => [$post], 'feed.index' => []] as $route => $params) {
+            $this->get(route($route, $params), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSeeInOrder([
+                '<ob-gallery', 'alt="Wide landscape"', 'width="1200" height="400"',
+                'alt="Tall portrait"', 'width="400" height="1200"', 'class="ob-gallery__controls"',
+            ], false);
+        }
+
+        $this->view('posts._card', ['post' => $post, 'embed' => true])
+            ->assertDontSee('<ob-gallery', false)
+            ->assertSee('alt="Tall portrait"', false);
+    }
+
+    public function test_photo_errors_and_retry_are_localized_without_fallback(): void
+    {
+        foreach ([
+            'it' => ['Immagine non disponibile', 'Riprova'],
+            'en' => ['Image unavailable', 'Try again'],
+            'fi' => ['Kuva ei ole saatavilla', 'Yritä uudelleen'],
+        ] as $locale => [$message, $retry]) {
+            app()->setLocale($locale);
+            $this->assertTrue(app('translator')->hasForLocale('openbook.lightbox.unavailable', $locale));
+            $this->assertTrue(app('translator')->hasForLocale('openbook.lightbox.retry', $locale));
+            $this->view('media._lightbox')->assertSee($message)->assertSee($retry);
+        }
     }
 
     public function test_the_lightbox_markup_is_present_on_every_page_including_for_guests(): void

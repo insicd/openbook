@@ -21,6 +21,16 @@
             return;
         }
 
+        // Hidden inputs keep assignments to .value across native form resets.
+        const initialId = idField.value;
+        const initialStatus = status?.textContent || '';
+
+        function cancelPending() {
+            window.clearTimeout(timer);
+            request?.abort();
+            if (currentButton) currentButton.disabled = false;
+        }
+
         function setStatus(message) {
             if (status) {
                 status.textContent = message || '';
@@ -47,6 +57,7 @@
         }
 
         function clearLocation(clearText) {
+            cancelPending();
             idField.value = '';
             input.setCustomValidity('');
             if (clearText) {
@@ -89,9 +100,6 @@
                 return;
             }
 
-            if (request) {
-                request.abort();
-            }
             request = new AbortController();
 
             fetch(picker.dataset.suggestUrl + '?q=' + encodeURIComponent(query), {
@@ -117,7 +125,6 @@
 
         input.addEventListener('input', function () {
             clearLocation(false);
-            window.clearTimeout(timer);
             timer = window.setTimeout(search, 250);
         });
 
@@ -135,12 +142,17 @@
                     return;
                 }
 
+                cancelPending();
+                request = new AbortController();
+                const signal = request.signal;
                 currentButton.disabled = true;
                 navigator.geolocation.getCurrentPosition(function (position) {
+                    if (signal.aborted) return;
                     var token = form.querySelector('input[name="_token"]');
 
                     fetch(picker.dataset.nearestUrl, {
                         method: 'POST',
+                        signal,
                         headers: {
                             'Accept': 'application/json',
                             'Content-Type': 'application/json',
@@ -158,18 +170,20 @@
                             return response.json();
                         })
                         .then(function (data) {
+                            if (signal.aborted) return;
                             if (!data.location) {
                                 throw new Error('nearest-location');
                             }
                             selectLocation(data.location);
                         })
                         .catch(function () {
-                            setStatus(picker.dataset.geolocationError || '');
+                            if (!signal.aborted) setStatus(picker.dataset.geolocationError || '');
                         })
                         .finally(function () {
-                            currentButton.disabled = false;
+                            if (!signal.aborted) currentButton.disabled = false;
                         });
                 }, function () {
+                    if (signal.aborted) return;
                     currentButton.disabled = false;
                     setStatus(picker.dataset.geolocationError || '');
                 }, {
@@ -190,6 +204,9 @@
         });
 
         form.addEventListener('reset', function () {
+            cancelPending();
+            idField.value = initialId;
+            setStatus(initialStatus);
             window.setTimeout(function () {
                 input.setCustomValidity('');
                 closeSuggestions();

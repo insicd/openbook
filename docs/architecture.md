@@ -22,10 +22,24 @@ also updates **Settings → Account and privacy → Language**, including for vi
 other devices. Switching language reloads the current page. On mobile,
 signed-in users can find the selector in the menu of additional options.
 
+The public **Credits** page (`/crediti`) lists sources and licences for the
+components and data used by Openbook. Find it next to the version number
+in the footer and in the sidebar.
+
 ## Publishing and reading posts
 
-Write in the composer. Icons in the lower toolbar open advanced controls such
-as title, content warning, attachments, visibility and polls. Opening another
+The web editor supports bold, italic, strikethrough and inline code for posts,
+comments and replies. Select text or turn a style on before typing. The saved
+Markdown includes formatting characters in the length limit. If the editor
+cannot reproduce existing Markdown exactly, the original text stays editable
+as Markdown.
+
+Choose post visibility at the top right above the text area. Unlisted posts
+remain public and can appear in followers’ home feeds, but do not appear
+in World. The emoji picker sits beside the formatting controls. You can
+add alternative text to each selected file or remove it individually. The lower
+toolbar groups attachments, polls and location, followed by title and content
+warning. When available, Community appears on the far right. Opening another
 panel preserves the values you have already entered.
 
 For each new post submitted through the website, the server records OpenBook
@@ -50,10 +64,13 @@ Web and REST clients receive a 10-bit HDR AVIF. ActivityPub keeps
 the Ultra HDR JPEG as the primary file and advertises the AVIF alternative.
 Standard JPEG readers display the SDR image. Transparency takes priority
 over HDR. PNG stays lossless and GIF files are preserved. For static images
-larger than 640 pixels on their longest side, previews use AVIF at quality
+larger than 900 pixels on their longest side, previews use AVIF at quality
 80 or WebP at quality 88. If GD cannot encode WebP, it falls back to JPEG
 at quality 88 for JPEG inputs and PNG otherwise. GD does not preserve HDR.
 Existing images are unchanged.
+
+Photo posts in the feed and post detail show one image at a time. Swipe, use the arrows or select a dot to browse. Very tall or wide previews may be cropped. Open the image to see the entire photo at full resolution.
+If the image fails to load, you can read its alt text when available and select **Try again**.
 
 Icons below a post let you like, comment and share it. The three-dot menu offers
 available content actions, including editing and deleting your own posts.

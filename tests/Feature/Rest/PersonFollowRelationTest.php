@@ -127,7 +127,7 @@ class PersonFollowRelationTest extends TestCase
     public function test_get_is_conditional_private_and_never_retries_remote_requests(): void
     {
         $target = $this->createRemoteActor('cachefollow');
-        $first = $this->getJson($this->url($target))->assertOk()->assertHeader('Vary', 'Authorization');
+        $first = $this->getJson($this->url($target))->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language');
         $this->assertTrue($first->headers->hasCacheControlDirective('private'));
         $this->withHeader('If-None-Match', $first->headers->get('ETag'))->getJson($this->url($target))->assertStatus(304);
         $this->put($this->url($target))->assertCreated()->assertExactJson(['followStatus' => 'pending']);

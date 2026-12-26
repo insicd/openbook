@@ -33,7 +33,7 @@ final class MediaUploader
         'audio/aac' => 'aac',
     ];
 
-    private const THUMBNAIL_MAX_DIMENSION = 640;
+    public function __construct(private readonly int $previewSize = Media::PREVIEW_SIZE) {}
 
     public function store(UploadedFile $file, Actor $actor, ?string $altText = null): Media
     {
@@ -191,7 +191,7 @@ final class MediaUploader
         }
 
         if ($useVips) {
-            $converted = app(VipsImageProcessor::class)->convert($sourcePath, $mimeType, self::THUMBNAIL_MAX_DIMENSION);
+            $converted = app(VipsImageProcessor::class)->convert($sourcePath, $mimeType, $this->previewSize);
             if ($converted !== null) {
                 return $converted;
             }
@@ -352,11 +352,11 @@ final class MediaUploader
         $width = imagesx($image);
         $height = imagesy($image);
         $longest = max($width, $height);
-        if ($longest <= self::THUMBNAIL_MAX_DIMENSION) {
+        if ($longest <= $this->previewSize) {
             return null;
         }
 
-        $ratio = self::THUMBNAIL_MAX_DIMENSION / $longest;
+        $ratio = $this->previewSize / $longest;
         $thumbWidth = max(1, (int) round($width * $ratio));
         $thumbHeight = max(1, (int) round($height * $ratio));
         $thumbnail = $this->resizeImage($image, $width, $height, $thumbWidth, $thumbHeight, $source);

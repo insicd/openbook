@@ -40,8 +40,58 @@ class NotificationTest extends TestCase
         $this->recipient = $this->createFullAccount('recipient');
         $this->sender = $this->createFullAccount('sender');
         Passport::actingAs($this->recipient, ['api'], 'rest');
+        // Symfony test requests otherwise send English even when the client omits the header.
+        $this->withServerVariables(['HTTP_ACCEPT_LANGUAGE' => null]);
         $this->withToken('test-token');
         Http::preventStrayRequests();
+    }
+
+    public function test_notification_language_is_negotiated_per_request_before_cache_validation(): void
+    {
+        $this->recipient->settings()->update(['locale' => 'it']);
+        $notification = $this->notify($this->postBySender());
+        $original = app()->getLocale();
+
+        $first = $this->getJson(self::URL, ['Accept-Language' => 'en-US;q=0.5, fi-FI;q=0.9'])
+            ->assertOk()->assertHeader('Content-Language', 'fi')
+            ->assertJsonPath('0.notificationMessage', $notification->message('fi'));
+        $this->assertSame($original, app()->getLocale());
+        $etag = $first->headers->get('ETag');
+        $this->getJson(self::URL, ['Accept-Language' => 'fi', 'If-None-Match' => $etag])
+            ->assertNotModified()
+            ->assertHeader('Vary', 'Authorization, Accept-Language');
+        $this->getJson(self::URL, ['If-None-Match' => $etag])
+            ->assertOk()->assertHeader('Content-Language', 'it')
+            ->assertJsonPath('0.notificationMessage', $notification->message('it'));
+        $this->assertSame('it', $this->recipient->fresh()->settings->locale);
+    }
+
+    public function test_changing_language_refreshes_cached_metadata_even_when_the_list_is_empty(): void
+    {
+        $first = $this->getJson(self::URL, ['Accept-Language' => 'en'])->assertOk()->assertExactJson([]);
+        $this->getJson(self::URL, ['Accept-Language' => 'it', 'If-None-Match' => $first->headers->get('ETag')])
+            ->assertOk()->assertHeader('Content-Language', 'it')->assertExactJson([]);
+    }
+
+    public function test_unsupported_and_excluded_languages_fall_back_to_account_then_instance(): void
+    {
+        $this->recipient->settings()->update(['locale' => 'it']);
+        $notification = $this->notify($this->postBySender());
+        app()->setLocale('en');
+
+        $cases = [
+            'de-DE, fi;q=0' => 'it',
+            'de-DE, it;q=0' => 'en',
+            'fr, en-GB;q=0.5' => 'en',
+            '*' => 'it',
+            '*, fi;q=0.5' => 'it',
+            '*, it;q=0' => 'en',
+        ];
+        foreach ($cases as $header => $expected) {
+            $this->getJson(self::URL, ['Accept-Language' => $header])
+                ->assertOk()->assertHeader('Content-Language', $expected)
+                ->assertJsonPath('0.notificationMessage', $notification->message($expected));
+        }
     }
 
     public function test_the_list_uses_after_and_link_without_marking_notifications_or_consuming_push(): void
@@ -60,7 +110,7 @@ class NotificationTest extends TestCase
         $push = PushNotification::create(['notification_id' => $first->id]);
 
         $url = self::URL.'?limit=1';
-        $page = $this->getJson($url)->assertOk()->assertJsonCount(1)->assertHeader('Vary', 'Authorization')
+        $page = $this->getJson($url)->assertOk()->assertJsonCount(1)->assertHeader('Vary', 'Authorization, Accept-Language')
             ->assertJsonPath('0.notificationId', $ids[0])->assertJsonPath('0.notificationType', 'like')
             ->assertJsonPath('0.notificationRead', false)->assertJsonPath('0.notificationActor.personId', $this->sender->actor->id)
             ->assertJsonPath('0.notificationTarget', ['postId' => $post->id]);

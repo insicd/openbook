@@ -113,7 +113,7 @@ class SearchTest extends TestCase
         $person = $this->remoteActor('garden', Actor::TYPE_PERSON);
         $url = '/rest/v1/search?q=garden';
 
-        $etag = $this->get($url)->assertOk()->assertHeader('Vary', 'Authorization')
+        $etag = $this->get($url)->assertOk()->assertHeader('Vary', 'Authorization, Accept-Language')
             ->assertJsonPath('profiles.0.personId', $person->id)->headers->get('ETag');
         $this->assertNotNull($etag);
         $this->withHeader('If-None-Match', $etag)->get($url)->assertNotModified();
