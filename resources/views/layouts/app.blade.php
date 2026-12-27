@@ -135,6 +135,7 @@
     <div @class([
             'ob-shell',
             'ob-shell--with-sidebars' => auth()->check(),
+            'ob-shell--guest-profile' => ($profilePage ?? false) && auth()->guest(),
             'ob-shell--guest-home-feed' => $guestHomeFeed ?? false,
         ])>
         @auth

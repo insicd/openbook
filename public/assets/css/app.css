@@ -703,6 +703,9 @@ html.ob-compose-modal-open {
 /* Layout */
 
 .ob-shell {
+  --sidebar-left: 260px;
+  --sidebar-right: 300px;
+  --sidebar-gap: 1.5rem;
   max-width: var(--ob-max-width);
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3rem;
@@ -711,9 +714,13 @@ html.ob-compose-modal-open {
 .ob-shell--with-sidebars {
   max-width: var(--ob-max-width-wide);
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 300px;
+  grid-template-columns: var(--sidebar-left) minmax(0, 1fr) var(--sidebar-right);
   align-items: start;
-  gap: 1.5rem;
+  gap: var(--sidebar-gap);
+}
+
+.ob-shell--guest-profile {
+  max-width: calc(var(--ob-max-width-wide) - var(--sidebar-left) - var(--sidebar-right) - 2 * var(--sidebar-gap));
 }
 
 .ob-main {
