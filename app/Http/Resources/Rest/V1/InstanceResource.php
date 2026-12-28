@@ -20,6 +20,8 @@ class InstanceResource extends JsonResource
         $baseUrl = rtrim((string) config('app.url'), '/');
         $data = [
             'instanceName' => $settings->siteName(),
+            'instanceSoftware' => 'OpenBook',
+            'instanceVersion' => (string) config('openbook.version'),
             'instanceDomain' => (string) config('openbook.domain'),
             'instanceUrl' => $baseUrl,
             'instanceDescription' => $settings->siteDescription(),

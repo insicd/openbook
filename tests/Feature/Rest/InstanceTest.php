@@ -207,6 +207,7 @@ class InstanceTest extends TestCase
             'instancePrivacyPolicyUrl' => 'https://social.example/privacy',
             'instanceRulesUrl' => 'https://social.example/regole',
             'instanceCapabilities' => $this->defaultCapabilities(),
+            'instanceSoftware' => 'OpenBook', 'instanceVersion' => config('openbook.version'),
             'instanceUploadLimits' => $this->defaultUploadLimits(),
             'instanceIcon' => 'https://social.example/storage/'.self::ICON_DIRECTORY.'/icon-512.png',
         ])->assertHeader('Content-Type', 'application/json');
@@ -227,6 +228,7 @@ class InstanceTest extends TestCase
             'instanceName' => 'Fallback Social', 'instanceDomain' => 'social.example',
             'instanceUrl' => 'https://social.example', 'instanceDescription' => '',
             'instanceCapabilities' => $this->defaultCapabilities(),
+            'instanceSoftware' => 'OpenBook', 'instanceVersion' => config('openbook.version'),
             'instanceUploadLimits' => $this->defaultUploadLimits(),
         ]);
         $this->assertNotEmpty($queries);
@@ -292,6 +294,20 @@ class InstanceTest extends TestCase
         }
         $changed->assertJsonPath('instancePrivacyPolicyUrl', 'https://new.example/openbook/privacy')
             ->assertJsonPath('instanceRulesUrl', 'https://new.example/openbook/regole');
+    }
+
+    public function test_software_version_is_independent_of_site_branding_and_invalidates_the_etag(): void
+    {
+        config(['openbook.version' => '26.48.rc1', 'openbook.release_label' => '26.48.rc1 - Example']);
+        SystemSetting::put(InstanceSettings::KEY_SITE_NAME, 'Example Social');
+        $first = $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonPath('instanceName', 'Example Social')
+            ->assertJsonPath('instanceSoftware', 'OpenBook')
+            ->assertJsonPath('instanceVersion', '26.48.rc1');
+
+        config(['openbook.version' => '26.48']);
+        $this->withHeader('If-None-Match', $first->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceVersion', '26.48');
     }
 
     public function test_authentication_and_scope_checks_precede_304(): void

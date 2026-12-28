@@ -20,7 +20,8 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
-- **Allegati nelle app** — Prima di inviare un post, le app possono verificare
+- **Informazioni per le app** — Le app possono identificare il software e la
+  versione del server. Prima di inviare un post possono verificare
   quali formati accetta il server, la durata massima dei video e il supporto
   per foto HDR, dati di scatto e posizione.
 

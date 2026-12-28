@@ -97,6 +97,8 @@ Metadati da InstanceSettings e limiti effettivi di upload, senza conteggi o stat
 | Nome campo | Tipo campo | Obbligatorio | Nullable | Descrizione |
 | --- | --- | --- | --- | --- |
 | `instanceName` | string | Sì | No | Nome configurato dell’istanza; riusa InstanceSettings::siteName. |
+| `instanceSoftware` | string | Sì | No | Nome del software del server, indipendente dal nome dell’istanza. |
+| `instanceVersion` | string | Sì | No | Versione tecnica, con eventuale suffisso di prerelease e senza nome in codice. |
 | `instanceDomain` | string | Sì | No | Dominio configurato, come usato dagli indirizzi federati. |
 | `instanceUrl` | string; uri | Sì | No | URL base configurato dell’istanza, senza slash finale. |
 | `instanceDescription` | string | Sì | No | Descrizione configurata, senza rendering aggiuntivo; stringa vuota se assente. |

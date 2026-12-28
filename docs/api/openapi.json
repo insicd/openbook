@@ -2160,6 +2160,8 @@
                     "summary": "Instance with a custom icon",
                     "value": {
                       "instanceName": "Example Social",
+                      "instanceSoftware": "OpenBook",
+                      "instanceVersion": "26.48.rc1",
                       "instanceDomain": "social.example",
                       "instanceUrl": "https://social.example",
                       "instanceDescription": "A friendly OpenBook instance.",
@@ -2221,6 +2223,8 @@
                     "summary": "Instance without a configured description or custom icon",
                     "value": {
                       "instanceName": "Example Social",
+                      "instanceSoftware": "OpenBook",
+                      "instanceVersion": "26.48.rc1",
                       "instanceDomain": "social.example",
                       "instanceUrl": "https://social.example",
                       "instanceDescription": "",
@@ -13730,6 +13734,8 @@
         "description": "General metadata, publishing capabilities and effective upload limits of the current OpenBook instance. Contains no usage statistics or private administrative settings.",
         "required": [
           "instanceName",
+          "instanceSoftware",
+          "instanceVersion",
           "instanceDomain",
           "instanceUrl",
           "instanceDescription",
@@ -13740,6 +13746,16 @@
           "instanceName": {
             "type": "string",
             "description": "The configured display name of the instance."
+          },
+          "instanceSoftware": {
+            "type": "string",
+            "description": "Name of the server software, independent of the instance display name.",
+            "example": "OpenBook"
+          },
+          "instanceVersion": {
+            "type": "string",
+            "description": "Server software version, including any pre-release suffix and excluding the release codename.",
+            "example": "26.48.rc1"
           },
           "instanceDomain": {
             "type": "string",
@@ -13891,6 +13907,8 @@
         },
         "example": {
           "instanceName": "Example Social",
+          "instanceSoftware": "OpenBook",
+          "instanceVersion": "26.48.rc1",
           "instanceDomain": "social.example",
           "instanceUrl": "https://social.example",
           "instanceDescription": "A friendly OpenBook instance.",

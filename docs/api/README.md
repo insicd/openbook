@@ -43,9 +43,10 @@ requests. Admin/moderator roles grant no additional REST privileges.
   HTML rendering: Markdown or plain text depending on the source. The original
   remote document is not promised. Clients handle rendering and sanitization.
   `personFields` are label/value pairs; values need not be URLs.
-- Instance exposes name, domain, canonical URL, description, an optional icon,
-  publishing capabilities and effective upload limits, without statistics. An unconfigured description
-  is an empty string.
+- Instance exposes the name, domain, canonical URL, description, optional icon,
+  publishing capabilities and upload limits. `instanceSoftware` identifies the
+  server software and `instanceVersion` gives its version without the codename.
+  An unset description is an empty string. Statistics are excluded.
 - Federated data reflects this instance's knowledge. Remote lists and histories
   may be partial rather than complete global inventories.
 

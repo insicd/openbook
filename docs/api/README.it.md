@@ -44,8 +44,9 @@ Ruoli admin/moderatore non conferiscono privilegi aggiuntivi nelle route REST.
   il documento originale remoto. Il client gestisce rendering e sanitizzazione.
   `personFields` contiene coppie label/value, anche quando il valore non è un URL.
 - Instance espone nome, dominio, URL canonico, descrizione, icona opzionale,
-  funzioni di pubblicazione e limiti effettivi di upload, senza statistiche. Una descrizione non configurata
-  è una stringa vuota.
+  funzioni di pubblicazione e limiti di caricamento. `instanceSoftware` identifica
+  il software del server e `instanceVersion` ne indica la versione senza nome in codice.
+  Una descrizione non configurata è una stringa vuota. Non sono incluse statistiche.
 - I dati federati rappresentano ciò che l’istanza conosce: elenchi e cronologie
   remote possono essere parziali, non sono inventari globali.
 
