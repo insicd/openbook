@@ -6,6 +6,7 @@ use App\Application\Services\FollowManager;
 use App\Domain\Posts\Hashtag;
 use App\Domain\SocialGraph\Follow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\CreatesAccounts;
@@ -164,11 +165,39 @@ class FollowListTest extends TestCase
         $response->assertSee('data-next-url="'.url('/@alicepages/follower?page=2').'"', false);
         $response->assertSee('<noscript>', false);
         $response->assertSee('ob-pagination', false);
+        $response->assertSee('rel="next"', false);
+        $this->assertInstanceOf(Paginator::class, $response->viewData('items'));
 
         $pageTwo = $this->get('/@alicepages/follower?page=2');
-        $pageTwo->assertOk();
+        $pageTwo->assertOk()->assertSee('rel="prev"', false);
         $pageTwo->assertSee('id="ob-follow-list"', false);
         $pageTwo->assertDontSee('data-next-url', false);
+    }
+
+    public function test_tied_follow_dates_keep_both_lists_stable_across_pages(): void
+    {
+        $this->freezeTime();
+        config(['openbook.feed.per_page' => 2]);
+        $owner = $this->createFullAccount('tiedowner');
+        $manager = app(FollowManager::class);
+        $followers = $following = [];
+        foreach (range(1, 4) as $i) {
+            $member = $this->createFullAccount('member'.$i)->actor;
+            $manager->follow($member, $owner->actor);
+            $follow = $manager->follow($owner->actor, $member);
+            $followers[] = $member->id;
+            $following[$follow->id] = $member->id;
+        }
+        rsort($followers);
+        krsort($following);
+
+        foreach (['profile.followers' => $followers, 'profile.following' => array_values($following)] as $route => $ids) {
+            $first = $this->get(route($route, $owner))->assertOk()->viewData('items');
+            $this->assertInstanceOf(Paginator::class, $first);
+            $last = $this->get($first->nextPageUrl())->assertOk()->viewData('items');
+            $this->assertSame($ids, [...$first->pluck('id'), ...$last->pluck('id')]);
+            $this->assertFalse($last->hasMorePages());
+        }
     }
 
     public function test_the_owner_sees_followed_hashtags_mixed_chronologically_with_actors(): void
@@ -227,7 +256,7 @@ class FollowListTest extends TestCase
         $response = $this->actingAs($owner)->get(route('profile.following', $owner));
 
         $response->assertOk()->assertSee('mixedaccepted')->assertSee('#mixedtag');
-        $response->assertViewHas('items', fn ($items) => $items->total() === 2
+        $response->assertViewHas('items', fn ($items) => $items instanceof Paginator && $items->count() === 2 && ! $items->hasMorePages()
             && ! $items->getCollection()->contains('id', $pending->actor->id));
     }
 

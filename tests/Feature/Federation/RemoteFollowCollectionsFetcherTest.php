@@ -128,6 +128,48 @@ class RemoteFollowCollectionsFetcherTest extends TestCase
         $this->assertSame(0, Follow::query()->count());
     }
 
+    public function test_remote_preview_checks_all_local_pages_and_excludes_duplicate_members(): void
+    {
+        Http::fake();
+        config(['openbook.feed.per_page' => 1]);
+        $viewer = $this->createFullAccount('previewviewer');
+        $owner = $this->createRemoteActor('previewowner', overrides: [
+            'followers_count' => 3,
+            'collections_fetched_at' => now(),
+        ]);
+        $known = $this->createRemoteActor('knownmember');
+        $extra = $this->createRemoteActor('extramember');
+        foreach ([$viewer->actor, $known] as $actor) {
+            Follow::query()->create([
+                'follower_id' => $actor->id,
+                'following_id' => $owner->id,
+                'status' => Follow::STATUS_ACCEPTED,
+                'requested_at' => now(),
+                'accepted_at' => now(),
+            ]);
+        }
+        foreach ([$known, $extra] as $position => $actor) {
+            RemoteCollectionMember::query()->create([
+                'actor_id' => $owner->id,
+                'collection' => RemoteCollectionMember::COLLECTION_FOLLOWERS,
+                'member_uri' => $actor->uri,
+                'member_actor_id' => $actor->id,
+                'position' => $position,
+            ]);
+        }
+
+        $url = route('actors.followers', $owner);
+        $first = $this->actingAs($viewer)->get($url)->assertOk()->assertViewHas('remotePreviewIncomplete', false);
+        $this->assertSame([$extra->id], $first->viewData('remoteMembers')->pluck('id')->all());
+        $next = $first->viewData('items')->nextPageUrl();
+        $this->get($next)->assertOk()->assertViewHas('remotePreviewIncomplete', false);
+        $this->get($url.'?page=3')->assertOk()->assertViewHas('remotePreviewIncomplete', false);
+
+        $owner->update(['followers_count' => 4]);
+        $this->get($url)->assertOk()->assertViewHas('remotePreviewIncomplete', true);
+        $this->get($next)->assertOk()->assertViewHas('remotePreviewIncomplete', true);
+    }
+
     public function test_it_skips_local_and_feed_actors(): void
     {
         Http::fake();

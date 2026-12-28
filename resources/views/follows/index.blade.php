@@ -68,7 +68,7 @@
         @if ($items->hasPages())
             <noscript>
                 <div class="ob-pagination">
-                    {{ $items->onEachSide(1)->links() }}
+                    {{ $items->links() }}
                 </div>
             </noscript>
         @endif

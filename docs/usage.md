@@ -183,8 +183,8 @@ remote address first.
 Trending shows hashtags recently used in local public or unlisted content.
 Home and World require JavaScript to load their feeds. Without JavaScript,
 profiles, communities, events and hashtag pages offer pagination links.
-In Notifications and **Discover on the fediverse**, use the previous and
-next links to move between pages.
+Use the previous and next links in Notifications, **Discover on the fediverse**,
+and the lists of followers, followed accounts and community members.
 
 ## Post collections
 
