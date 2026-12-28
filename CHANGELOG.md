@@ -20,6 +20,10 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
+- **Allegati nelle app** — Prima di inviare un post, le app possono verificare
+  quali formati accetta il server, la durata massima dei video e il supporto
+  per foto HDR, dati di scatto e posizione.
+
 - **Eliminazione dell’account** — Puoi eliminare il tuo account dal sito
   con la password o da un’app con un codice via email. Gli amministratori
   possono eliminare gli account locali dal pannello. OpenBook avvisa i server

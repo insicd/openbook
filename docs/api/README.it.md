@@ -9,7 +9,7 @@ Per configurare un’istanza leggi [Sicurezza](../security.it.md).
 
 1. [Collega un’app](clients.it.md) con OAuth e PKCE.
 2. Leggi `GET /rest/v1/me` per identificare l’utente e `GET /rest/v1/instance`
-   per conoscere i limiti di caricamento, i contatti pubblici e le regole dell’istanza.
+   per conoscere i formati accettati, i limiti di caricamento, i contatti pubblici e le regole dell’istanza.
 3. Consulta [OpenAPI](openapi.json) per percorsi, campi, vincoli e codici
    di risposta. Nelle guide, i percorsi REST abbreviati partono da `/rest/v1`.
 
@@ -43,8 +43,8 @@ Ruoli admin/moderatore non conferiscono privilegi aggiuntivi nelle route REST.
   rendering HTML: Markdown o testo semplice secondo la fonte. Non si promette
   il documento originale remoto. Il client gestisce rendering e sanitizzazione.
   `personFields` contiene coppie label/value, anche quando il valore non è un URL.
-- Instance espone nome, dominio, URL canonico, descrizione, icona opzionale e
-  limiti effettivi di upload, senza statistiche. Una descrizione non configurata
+- Instance espone nome, dominio, URL canonico, descrizione, icona opzionale,
+  funzioni di pubblicazione e limiti effettivi di upload, senza statistiche. Una descrizione non configurata
   è una stringa vuota.
 - I dati federati rappresentano ciò che l’istanza conosce: elenchi e cronologie
   remote possono essere parziali, non sono inventari globali.

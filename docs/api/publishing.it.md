@@ -2,28 +2,61 @@
 
 # Post, allegati e commenti
 
-## Limiti di upload
+## Funzionalità e limiti di caricamento
 
-GET /instance include `instanceUploadLimits`, con tutte le dimensioni in byte:
+Prima di preparare gli allegati, leggi questi campi di `GET /instance`.
 
 ```json
 {
-  "maxAttachmentsPerPost": 4,
-  "maxAttachmentBytes": 8388608,
-  "maxVideoAttachmentBytes": null,
-  "maxRequestBytes": 67108864
+  "instanceCapabilities": {
+    "video": false,
+    "audio": true,
+    "avif": true,
+    "hdr": false,
+    "geotagging": true,
+    "exif": true
+  },
+  "instanceUploadLimits": {
+    "maxAttachmentsPerPost": 4,
+    "maxAttachmentBytes": 8388608,
+    "maxVideoAttachmentBytes": null,
+    "maxRequestBytes": 67108864,
+    "maxVideoDurationSeconds": null,
+    "acceptedImageMimeTypes": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"],
+    "acceptedAudioMimeTypes": ["audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/flac", "audio/webm", "audio/aac"],
+    "acceptedVideoMimeTypes": []
+  }
 }
 ```
 
-Numero e dimensioni per file sono il minimo tra il limite OpenBook e quello del
-runtime che serve la richiesta; immagini/audio e video possono avere soglie
-diverse. Il video è null se disabilitato. Numero zero indica che non si possono
-caricare allegati; con upload HTTP disabilitati anche le dimensioni per file sono
-zero. `maxRequestBytes` è il limite separato per l'intero body multipart, compresi
+Le liste MIME indicano i formati accettati in ingresso. Una lista vuota indica
+che quel tipo di allegato non è disponibile. Se `video` è attivo, verifica anche
+`maxVideoDurationSeconds`. Le dimensioni dei file e della richiesta sono in byte.
+
+- `avif` indica che puoi inviare foto AVIF. `hdr` indica che il server può
+  preservare l’HDR delle foto compatibili, come JPEG Ultra HDR e AVIF HDR opachi.
+- `exif` indica il supporto per `mediaExif`. La pubblicazione dei dati tecnici
+  dipende dalla scelta dell’autore in **Account e privacy**.
+- `geotagging` indica che il catalogo delle città è pronto. La ricerca di
+  una città vicina può comunque non dare risultati.
+
+Sulle versioni precedenti i nuovi campi possono mancare. In quel caso usa i
+limiti disponibili e lascia al server la verifica dei formati.
+
+## Limiti di upload
+
+Per il numero e le dimensioni dei file vale il limite più basso tra quello
+configurato nell’istanza e quello del server. Controlla prima
+`maxAttachmentsPerPost`. Se vale zero, il post non può contenere allegati.
+Se l’istanza disabilita i video, `video` vale false e `maxVideoAttachmentBytes`
+vale null. Se il server disabilita gli upload HTTP, i limiti per file dei
+formati abilitati sono pari a zero.
+
+`maxRequestBytes` è il limite separato per l'intero body multipart, compresi
 tutti i file, il JSON e la struttura; null indica assenza di una soglia finita nel
 runtime. Non riempire questa soglia con i soli byte dei file. Server web o proxy
 possono imporre un limite inferiore che l'endpoint non può conoscere.
-L'ETag cambia quando cambiano i limiti esposti. Sono limiti dell'installazione,
+L’ETag cambia quando variano le funzionalità o i limiti. Sono limiti dell'installazione,
 non quote residue dell'account o garanzie di successo di un particolare upload.
 
 ## Scritture e relazioni

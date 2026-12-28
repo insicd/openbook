@@ -9,7 +9,7 @@ For instance setup see [Security](../security.md).
 
 1. [Connect an app](clients.md) with OAuth and PKCE.
 2. Read `GET /rest/v1/me` to identify the user and `GET /rest/v1/instance`
-   for upload limits, public contacts and links to instance policies.
+   for accepted formats, upload limits, public contacts and links to instance policies.
 3. See [OpenAPI](openapi.json) for paths, fields, constraints and response
    codes. Short REST paths in the guides are relative to `/rest/v1`.
 
@@ -43,8 +43,8 @@ requests. Admin/moderator roles grant no additional REST privileges.
   HTML rendering: Markdown or plain text depending on the source. The original
   remote document is not promised. Clients handle rendering and sanitization.
   `personFields` are label/value pairs; values need not be URLs.
-- Instance exposes name, domain, canonical URL, description, an optional icon
-  and effective upload limits, without statistics. An unconfigured description
+- Instance exposes name, domain, canonical URL, description, an optional icon,
+  publishing capabilities and effective upload limits, without statistics. An unconfigured description
   is an empty string.
 - Federated data reflects this instance's knowledge. Remote lists and histories
   may be partial rather than complete global inventories.

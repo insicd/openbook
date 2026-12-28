@@ -5,6 +5,7 @@ namespace App\Application\Services;
 use App\Domain\Posts\PendingPostAttachment;
 use App\Domain\Posts\PendingPostPublication;
 use App\Federation\Actors\Actor;
+use App\Infrastructure\Media\AttachmentAudioFormats;
 use App\Infrastructure\Media\AttachmentImageFormats;
 use App\Infrastructure\Media\UploadedPhotoExif;
 use App\Infrastructure\Media\VideoProbe;
@@ -141,7 +142,7 @@ final class PostPublicationStager
             return 'image';
         }
 
-        if (str_starts_with($mimeType, 'audio/') && in_array($mimeType, (array) config('openbook.media.allowed_mime_types'), true)) {
+        if (AttachmentAudioFormats::allows($mimeType)) {
             return 'audio';
         }
 
@@ -165,14 +166,7 @@ final class PostPublicationStager
 
     private function extension(string $mimeType): string
     {
-        return AttachmentImageFormats::EXTENSIONS[$mimeType] ?? match ($mimeType) {
-            'audio/mpeg' => 'mp3',
-            'audio/ogg' => 'ogg',
-            'audio/wav', 'audio/x-wav' => 'wav',
-            'audio/mp4', 'audio/x-m4a' => 'm4a',
-            'audio/flac' => 'flac',
-            'audio/webm' => 'webm',
-            'audio/aac' => 'aac',
+        return AttachmentImageFormats::EXTENSIONS[$mimeType] ?? AttachmentAudioFormats::EXTENSIONS[$mimeType] ?? match ($mimeType) {
             'video/mp4', 'application/mp4', 'video/x-m4v' => 'mp4',
             'video/quicktime' => 'mov',
             'video/webm' => 'webm',

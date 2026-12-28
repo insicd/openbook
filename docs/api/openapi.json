@@ -2111,7 +2111,7 @@
       "get": {
         "operationId": "getInstance",
         "summary": "Get instance metadata",
-        "description": "Returns general metadata for the OpenBook instance serving this API. The name, description and custom icon reflect the instance settings; domain and base URL identify the configured instance. Includes effective upload count, per-file image/audio and video limits, and the total multipart request-size limit for client preflight checks. Sizes are in bytes. Public contact details and links to the privacy policy and rules are included when available. Usage statistics and private administrative settings are excluded. Requires an authenticated active account and a Bearer token, even though the metadata is not specific to a user. Uses private caching with ETag and If-None-Match; changes to returned fields invalidate the representation. Authentication and access checks precede HTTP 304. Last-Modified is not emitted.",
+        "description": "Returns general metadata for the OpenBook instance serving this API. The name, description and custom icon reflect the instance settings; domain and base URL identify the configured instance. Includes publishing capabilities, accepted attachment MIME types, maximum video duration, file count, per-file limits and the total multipart request-size limit. Sizes are in bytes. Public contact details and links to the privacy policy and rules are included when available. Usage statistics and private administrative settings are excluded. Requires an authenticated active account and a Bearer token, even though the metadata is not specific to a user. Uses private caching with ETag and If-None-Match; changes to returned fields invalidate the representation. Authentication and access checks precede HTTP 304. Last-Modified is not emitted.",
         "tags": [
           "Instance"
         ],
@@ -2174,11 +2174,46 @@
                       "instancePrivacyPolicyUrl": "https://social.example/privacy",
                       "instanceRulesUrl": "https://social.example/regole",
                       "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
+                      "instanceCapabilities": {
+                        "video": true,
+                        "audio": true,
+                        "avif": true,
+                        "hdr": true,
+                        "geotagging": true,
+                        "exif": true
+                      },
                       "instanceUploadLimits": {
                         "maxAttachmentsPerPost": 4,
                         "maxAttachmentBytes": 8388608,
-                        "maxVideoAttachmentBytes": null,
-                        "maxRequestBytes": 67108864
+                        "maxVideoAttachmentBytes": 41943040,
+                        "maxRequestBytes": 67108864,
+                        "maxVideoDurationSeconds": 180,
+                        "acceptedImageMimeTypes": [
+                          "image/jpeg",
+                          "image/png",
+                          "image/webp",
+                          "image/gif",
+                          "image/avif"
+                        ],
+                        "acceptedAudioMimeTypes": [
+                          "audio/mpeg",
+                          "audio/ogg",
+                          "audio/wav",
+                          "audio/x-wav",
+                          "audio/mp4",
+                          "audio/x-m4a",
+                          "audio/flac",
+                          "audio/webm",
+                          "audio/aac"
+                        ],
+                        "acceptedVideoMimeTypes": [
+                          "video/mp4",
+                          "application/mp4",
+                          "video/x-m4v",
+                          "video/quicktime",
+                          "video/webm",
+                          "video/ogg"
+                        ]
                       }
                     }
                   },
@@ -2189,11 +2224,39 @@
                       "instanceDomain": "social.example",
                       "instanceUrl": "https://social.example",
                       "instanceDescription": "",
+                      "instanceCapabilities": {
+                        "video": false,
+                        "audio": true,
+                        "avif": true,
+                        "hdr": false,
+                        "geotagging": true,
+                        "exif": true
+                      },
                       "instanceUploadLimits": {
                         "maxAttachmentsPerPost": 4,
                         "maxAttachmentBytes": 8388608,
                         "maxVideoAttachmentBytes": null,
-                        "maxRequestBytes": 67108864
+                        "maxRequestBytes": 67108864,
+                        "maxVideoDurationSeconds": null,
+                        "acceptedImageMimeTypes": [
+                          "image/jpeg",
+                          "image/png",
+                          "image/webp",
+                          "image/gif",
+                          "image/avif"
+                        ],
+                        "acceptedAudioMimeTypes": [
+                          "audio/mpeg",
+                          "audio/ogg",
+                          "audio/wav",
+                          "audio/x-wav",
+                          "audio/mp4",
+                          "audio/x-m4a",
+                          "audio/flac",
+                          "audio/webm",
+                          "audio/aac"
+                        ],
+                        "acceptedVideoMimeTypes": []
                       }
                     }
                   }
@@ -8021,7 +8084,7 @@
       "post": {
         "operationId": "createPost",
         "summary": "Create a post with optional attachments",
-        "description": "Creates a post as the authenticated user. Send application/json for creation without attachments, or multipart/form-data with a JSON post part and referenced file parts for images, audio or enabled video. Only postContent and postVisibility are required in NewPost. Each attachment references one distinct file part by name; missing or repeated references are rejected. Unreferenced file parts and unknown properties are ignored. Array order determines attachment order. Read GET /instance and its instanceUploadLimits before uploading. Media types, count and size follow instance limits; video additionally follows the instance's duration and processing constraints. File content types are checked independently of filenames and declared MIME types. Image/audio submissions are published immediately; submissions containing video are accepted for deferred publication as a whole, including any other attachments. HTTP 201 returns the full Post without feed context and confirms local publication, not delivery to every remote server. HTTP 202 returns PostPublication and a Location to monitor; it does not confirm publication. Hashtags and mentions follow website publishing; only local accounts and known remote accounts are resolved. Repeating POST can create another post or publication, including after a lost response. Requires Bearer authentication, an active account and verified email.",
+        "description": "Creates a post as the authenticated user. Send application/json for creation without attachments, or multipart/form-data with a JSON post part and referenced file parts for images, audio or enabled video. Only postContent and postVisibility are required in NewPost. Each attachment references one distinct file part by name; missing or repeated references are rejected. Unreferenced file parts and unknown properties are ignored. Array order determines attachment order. Check instanceCapabilities and instanceUploadLimits from GET /instance before uploading. Media types, count and size follow instance limits; video additionally follows the instance's duration and processing constraints. File content types are checked independently of filenames and declared MIME types. Image/audio submissions are published immediately; submissions containing video are accepted for deferred publication as a whole, including any other attachments. HTTP 201 returns the full Post without feed context and confirms local publication, not delivery to every remote server. HTTP 202 returns PostPublication and a Location to monitor; it does not confirm publication. Hashtags and mentions follow website publishing; only local accounts and known remote accounts are resolved. Repeating POST can create another post or publication, including after a lost response. Requires Bearer authentication, an active account and verified email.",
         "tags": [
           "Posts"
         ],
@@ -13664,12 +13727,13 @@
       },
       "Instance": {
         "type": "object",
-        "description": "General metadata and effective upload limits of the current OpenBook instance. Contains no usage statistics or private administrative settings.",
+        "description": "General metadata, publishing capabilities and effective upload limits of the current OpenBook instance. Contains no usage statistics or private administrative settings.",
         "required": [
           "instanceName",
           "instanceDomain",
           "instanceUrl",
           "instanceDescription",
+          "instanceCapabilities",
           "instanceUploadLimits"
         ],
         "properties": {
@@ -13714,6 +13778,44 @@
             "format": "uri",
             "description": "Absolute URL of the configured custom 512-pixel PNG icon. Omitted when no custom icon is configured."
           },
+          "instanceCapabilities": {
+            "type": "object",
+            "description": "Instance-wide features for creating posts. Account permissions still apply.",
+            "required": [
+              "video",
+              "audio",
+              "avif",
+              "hdr",
+              "geotagging",
+              "exif"
+            ],
+            "properties": {
+              "video": {
+                "type": "boolean",
+                "description": "Video attachments can be submitted for deferred publication."
+              },
+              "audio": {
+                "type": "boolean",
+                "description": "Audio attachments can be uploaded."
+              },
+              "avif": {
+                "type": "boolean",
+                "description": "AVIF images can be uploaded. This does not imply HDR preservation."
+              },
+              "hdr": {
+                "type": "boolean",
+                "description": "HDR processing is enabled for compatible photos such as Ultra HDR JPEG and opaque HDR AVIF. Check acceptedImageMimeTypes for input support. Individual files may fall back to standard dynamic range."
+              },
+              "geotagging": {
+                "type": "boolean",
+                "description": "The city catalog is ready for post location lookup. A nearby city may not exist for every coordinate."
+              },
+              "exif": {
+                "type": "boolean",
+                "description": "Photo attachments support technical metadata supplied in mediaExif. Sharing depends on the author’s account preference, which this flag does not disclose."
+              }
+            }
+          },
           "instanceUploadLimits": {
             "type": "object",
             "description": "Effective upload limits for client-side preflight checks. Count and per-file limits combine instance policy with the upload limits of the serving runtime. Clients must check both individual files and the complete multipart request. Other web server or proxy limits may be lower and are not included.",
@@ -13721,7 +13823,11 @@
               "maxAttachmentsPerPost",
               "maxAttachmentBytes",
               "maxVideoAttachmentBytes",
-              "maxRequestBytes"
+              "maxRequestBytes",
+              "maxVideoDurationSeconds",
+              "acceptedImageMimeTypes",
+              "acceptedAudioMimeTypes",
+              "acceptedVideoMimeTypes"
             ],
             "additionalProperties": false,
             "properties": {
@@ -13750,6 +13856,35 @@
                 ],
                 "minimum": 1,
                 "description": "Maximum total multipart request body size reported by the serving runtime, in bytes. Includes all files, JSON and multipart framing. Null when the runtime imposes no finite request-size limit. This is not a file-size budget to fill exactly."
+              },
+              "maxVideoDurationSeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "description": "Maximum duration of an uploaded video in seconds. Null when video uploads are unavailable."
+              },
+              "acceptedImageMimeTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Accepted MIME types for image attachments in new posts. Empty when unavailable. The server verifies file contents."
+              },
+              "acceptedAudioMimeTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Accepted MIME types for audio attachments in new posts. Empty when unavailable. The server verifies file contents."
+              },
+              "acceptedVideoMimeTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Accepted MIME types for video attachments in new posts. Empty when unavailable. The server verifies file contents."
               }
             }
           }
@@ -13770,11 +13905,39 @@
           "instancePrivacyPolicyUrl": "https://social.example/privacy",
           "instanceRulesUrl": "https://social.example/regole",
           "instanceIcon": "https://social.example/storage/instance-icons/00000000-0000-0000-0000-000000000001/icon-512.png",
+          "instanceCapabilities": {
+            "video": false,
+            "audio": true,
+            "avif": true,
+            "hdr": false,
+            "geotagging": true,
+            "exif": true
+          },
           "instanceUploadLimits": {
             "maxAttachmentsPerPost": 4,
             "maxAttachmentBytes": 8388608,
             "maxVideoAttachmentBytes": null,
-            "maxRequestBytes": 67108864
+            "maxRequestBytes": 67108864,
+            "maxVideoDurationSeconds": null,
+            "acceptedImageMimeTypes": [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "image/gif",
+              "image/avif"
+            ],
+            "acceptedAudioMimeTypes": [
+              "audio/mpeg",
+              "audio/ogg",
+              "audio/wav",
+              "audio/x-wav",
+              "audio/mp4",
+              "audio/x-m4a",
+              "audio/flac",
+              "audio/webm",
+              "audio/aac"
+            ],
+            "acceptedVideoMimeTypes": []
           }
         }
       },

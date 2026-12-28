@@ -2,27 +2,60 @@
 
 # Posts, attachments and comments
 
-## Upload limits
+## Publishing capabilities and upload limits
 
-GET /instance includes `instanceUploadLimits` with all sizes in bytes:
+Read these fields from `GET /instance` before preparing attachments.
 
 ```json
 {
-  "maxAttachmentsPerPost": 4,
-  "maxAttachmentBytes": 8388608,
-  "maxVideoAttachmentBytes": null,
-  "maxRequestBytes": 67108864
+  "instanceCapabilities": {
+    "video": false,
+    "audio": true,
+    "avif": true,
+    "hdr": false,
+    "geotagging": true,
+    "exif": true
+  },
+  "instanceUploadLimits": {
+    "maxAttachmentsPerPost": 4,
+    "maxAttachmentBytes": 8388608,
+    "maxVideoAttachmentBytes": null,
+    "maxRequestBytes": 67108864,
+    "maxVideoDurationSeconds": null,
+    "acceptedImageMimeTypes": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"],
+    "acceptedAudioMimeTypes": ["audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/flac", "audio/webm", "audio/aac"],
+    "acceptedVideoMimeTypes": []
+  }
 }
 ```
 
-Count and per-file limits take the smaller instance and serving runtime limit;
-images/audio and video may have different caps. Video is null when disabled.
-A zero count means attachments cannot be uploaded; disabled HTTP uploads also
-produce zero per-file limits. `maxRequestBytes` is the separate cap for the whole
+The MIME lists describe accepted input formats. An empty list means the
+attachment type is unavailable. When `video` is enabled, also check
+`maxVideoDurationSeconds`. File and request sizes are in bytes.
+
+- `avif` means the server accepts AVIF photos. `hdr` means the server can
+  preserve HDR for compatible photos such as Ultra HDR JPEG and opaque HDR AVIF.
+- `exif` indicates support for `mediaExif`. Sharing technical metadata depends
+  on the author's preference in **Account and privacy**.
+- `geotagging` means the city catalog is ready. A nearby city may still be
+  unavailable for a given location.
+
+Older servers may omit the new fields. Use the limits they provide and let
+the server validate file formats.
+
+## Upload limits
+
+The server reports the lower of the configured and runtime limits for file
+count and size. Check `maxAttachmentsPerPost` first. Zero disables all file
+uploads. When the instance disables video, `video` is false and
+`maxVideoAttachmentBytes` is null. When HTTP uploads are disabled, the
+per-file limits for enabled formats are zero.
+
+`maxRequestBytes` is the separate cap for the whole
 multipart body, including all files, JSON and framing; null means no finite
 runtime request-size limit. Do not fill that cap with file bytes alone. A web
 server or proxy can impose a lower limit that this endpoint cannot report.
-The ETag changes when the exposed limits change. These are deployment limits,
+The ETag changes when capabilities or limits change. These are deployment limits,
 not remaining account quota or a guarantee that a particular upload will succeed.
 
 ## Writes and relationships

@@ -23,7 +23,7 @@ class InstanceResource extends JsonResource
             'instanceDomain' => (string) config('openbook.domain'),
             'instanceUrl' => $baseUrl,
             'instanceDescription' => $settings->siteDescription(),
-            'instanceUploadLimits' => app(InstanceUploadLimits::class)->forInstance($settings),
+            ...app(InstanceUploadLimits::class)->forInstance($settings),
         ];
         $email = $settings->contactEmail();
         if ($email !== '') {

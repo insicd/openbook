@@ -105,10 +105,13 @@ Metadati da InstanceSettings e limiti effettivi di upload, senza conteggi o stat
 | `instanceContactPerson` | PersonReference | No | No | Referente configurato, se ancora amministratore con account e attore attivi. |
 | `instancePrivacyPolicyUrl` | string; uri | No | No | URL assoluto dell’informativa, se presente. |
 | `instanceRulesUrl` | string; uri | No | No | URL assoluto del regolamento, se presente. |
+| `instanceCapabilities` | object | Sì | No | Flag booleani per video, audio, avif, hdr, geotagging ed exif. Descrivono le funzionalità dell’istanza per i nuovi post. La preferenza personale di condivisione EXIF rimane separata. |
 | `instanceUploadLimits` | object | Sì | No | Limiti pubblici per controllare l'upload prima dell'invio; dimensioni in byte. |
 | `instanceUploadLimits.maxAttachmentsPerPost` | integer | Sì | No | Minimo tra limite OpenBook e PHP `max_file_uploads`; zero se gli upload sono disabilitati. |
 | `instanceUploadLimits.maxAttachmentBytes` | integer | Sì | No | Minimo tra limite immagini/audio OpenBook e PHP `upload_max_filesize`, quando quest'ultimo è positivo. |
 | `instanceUploadLimits.maxVideoAttachmentBytes` | integer | Sì | Sì | Analogo limite per video; null quando i video sono disabilitati. |
+| `instanceUploadLimits.maxVideoDurationSeconds` | integer | Sì | Sì | Durata massima in secondi, null se il caricamento video non è disponibile. |
+| `instanceUploadLimits.acceptedImageMimeTypes`, `acceptedAudioMimeTypes`, `acceptedVideoMimeTypes` | array | Sì | No | Formati in ingresso per tipo di allegato, lista vuota se non disponibile. |
 | `instanceUploadLimits.maxRequestBytes` | integer | Sì | Sì | PHP `post_max_size` per l'intera richiesta multipart, JSON e struttura inclusi; null se non positivo, quindi senza soglia finita. |
 
 I valori PHP sono letti durante la richiesta web, non dalla configurazione CLI.
