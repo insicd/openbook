@@ -187,8 +187,9 @@ indirizzo remoto nuovo.
 
 Il riquadro delle tendenze mostra hashtag usati di recente nei contenuti locali
 pubblici o non elencati. La Home e Mondo richiedono JavaScript per caricare i feed.
-Profili, community e pagine degli hashtag offrono anche link di paginazione
-quando JavaScript è disabilitato.
+Senza JavaScript, in profili, community, eventi e pagine degli hashtag puoi
+usare i link di paginazione. Nelle notifiche e in **Da scoprire nel fediverso**
+trovi i link per la pagina precedente e quella successiva.
 
 ## Collezioni di post
 

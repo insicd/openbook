@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Events;
 
+use App\Application\Services\ActorBlockManager;
 use App\Domain\Events\Event;
 use App\Federation\Actors\Actor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
@@ -105,6 +107,64 @@ class ProfileEventsTest extends TestCase
             ->assertOk()
             ->assertSee($public->name)
             ->assertDontSee($private->name);
+    }
+
+    public function test_profile_event_pages_keep_the_archive_and_break_ties_consistently(): void
+    {
+        $owner = $this->createFullAccount('calendar');
+        $other = $this->createFullAccount('calendarother');
+        $start = now()->subDays(3);
+        $ids = [];
+        foreach (range(1, 19) as $position) {
+            $author = $position % 2 === 0 ? $owner : $other;
+            $event = $this->event($author->actor, 'Archived '.$position, $start);
+            $event->attributions()->attach($owner->actor->id, ['position' => 0]);
+            $ids[] = $event->id;
+        }
+        rsort($ids);
+        $url = route('profile.events', $owner->username).'?archivio=1';
+        $first = $this->get($url)->assertOk()->viewData('events');
+        $this->assertInstanceOf(Paginator::class, $first);
+        $this->assertSame(array_slice($ids, 0, 18), $first->pluck('id')->all());
+        $this->assertSame($url.'&page=2', $first->nextPageUrl());
+
+        $last = $this->get($first->nextPageUrl())->assertOk()->assertDontSee('data-next-url')->viewData('events');
+        $this->assertSame($ids[18], $last->getCollection()->sole()->id);
+        $this->assertFalse($last->hasMorePages());
+    }
+
+    public function test_attribution_does_not_bypass_a_block_on_the_organizer(): void
+    {
+        $viewer = $this->createFullAccount('calendarviewer');
+        $owner = $this->createFullAccount('calendarowner');
+        $organizer = $this->createFullAccount('organizer');
+        $visible = $this->event($owner->actor, 'Local event', now()->addDay());
+        $hidden = $this->event($organizer->actor, 'Blocked event', now()->addDay());
+        $hidden->attributions()->attach($owner->actor->id, ['position' => 0]);
+        app(ActorBlockManager::class)->set($viewer->actor, $organizer->actor, true);
+
+        $events = $this->actingAs($viewer)->get(route('profile.events', $owner->username))
+            ->assertOk()->viewData('events');
+        $this->assertSame([$visible->id], $events->pluck('id')->all());
+    }
+
+    public function test_profile_calendar_respects_duration_and_status_at_the_archive_boundary(): void
+    {
+        $this->freezeTime();
+        config(['openbook.events.default_duration_hours' => 2]);
+        $owner = $this->createFullAccount('calendarowner');
+        $actor = $owner->actor;
+        $ended = $this->event($actor, 'Ended', now()->subHours(2));
+        $ongoing = $this->event($actor, 'Ongoing', now()->subHours(3), now()->addHour());
+        $cancelled = $this->event($actor, 'Cancelled', now()->addDay());
+        $cancelled->update(['status' => Event::STATUS_CANCELLED]);
+        $this->event($actor, 'Deleted', now()->subDay())->update(['status' => Event::STATUS_DELETED]);
+
+        $url = route('profile.events', $owner->username);
+        $current = $this->get($url)->assertOk()->viewData('events');
+        $archive = $this->get($url.'?archivio=1')->assertOk()->viewData('events');
+        $this->assertSame([$ongoing->id], $current->pluck('id')->all());
+        $this->assertSame([$cancelled->id, $ended->id], $archive->pluck('id')->all());
     }
 
     private function event(

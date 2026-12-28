@@ -124,6 +124,9 @@ la [roadmap](docs/roadmap.md).
 
 ### Fixed
 
+- **Scorrimento degli elenchi** — Le pagine di notifiche, eventi e profili
+  suggeriti si caricano più rapidamente. Senza JavaScript, nelle notifiche
+  e nei suggerimenti puoi passare alla pagina precedente o successiva.
 - **Profili** — La scheda «Foto e video» si apre più rapidamente, soprattutto
   per chi visita il profilo senza accedere. Su schermi grandi, i profili
   pubblici hanno la stessa larghezza massima della timeline.

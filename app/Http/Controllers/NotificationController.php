@@ -21,7 +21,7 @@ class NotificationController extends Controller
     public function index(Request $request): View
     {
         $recipient = $request->user();
-        $notifications = $this->inbox->recent($recipient)->paginate((int) config('openbook.notifications.per_page', 30));
+        $notifications = $this->inbox->recent($recipient)->simplePaginate((int) config('openbook.notifications.per_page', 30));
 
         $this->inbox->markRead($recipient);
 

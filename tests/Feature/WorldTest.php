@@ -13,6 +13,7 @@ use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Serialization\NoteSerializer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
@@ -314,6 +315,8 @@ class WorldTest extends TestCase
         $response->assertSee('data-next-url="'.route('world.discover', ['page' => 2]).'"', false);
         $response->assertSee('<noscript>', false);
         $response->assertSee('ob-pagination', false);
+        $this->assertInstanceOf(Paginator::class, $response->viewData('suggestedActors'));
+        $response->assertSee('rel="next"', false);
 
         $fragment = $this->actingAs($viewer)->get(route('world.discover', ['page' => 2]), [
             'X-Requested-With' => 'XMLHttpRequest',
@@ -325,9 +328,28 @@ class WorldTest extends TestCase
         $fragment->assertDontSee('ob-pagination', false);
 
         $direct = $this->actingAs($viewer)->get(route('world.discover', ['page' => 2]));
-        $direct->assertOk();
+        $direct->assertOk()->assertSee('rel="prev"', false)->assertDontSee('data-next-url', false);
         $direct->assertSee('<!DOCTYPE html>', false);
         $direct->assertSee('@scroll3@fediverse.example');
+    }
+
+    public function test_discover_paginates_tied_suggestions_in_a_stable_order(): void
+    {
+        config(['openbook.federation.discover_per_page' => 2]);
+        $viewer = $this->createFullAccount('discoverviewer');
+        $published = now()->subHour();
+        $ids = [];
+        foreach (range(1, 4) as $position) {
+            $remote = $this->createRemoteActor('tied'.$position);
+            $this->cacheRemotePost($remote, ['published_at' => $published]);
+            $ids[] = $remote->id;
+        }
+        sort($ids);
+
+        $first = $this->actingAs($viewer)->get(route('world.discover'))->assertOk()->viewData('suggestedActors');
+        $last = $this->get($first->nextPageUrl())->assertOk()->viewData('suggestedActors');
+        $this->assertSame($ids, [...$first->pluck('id'), ...$last->pluck('id')]);
+        $this->assertFalse($last->hasMorePages());
     }
 
     public function test_a_guest_cannot_view_the_discover_page(): void

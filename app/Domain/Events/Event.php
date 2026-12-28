@@ -72,6 +72,10 @@ class Event extends Model
 
     public const STATUS_DELETED = 'deleted';
 
+    public const CARD_RELATIONS = ['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'];
+
+    private const ACTIVE_STATUSES = [self::STATUS_SCHEDULED, self::STATUS_TENTATIVE, self::STATUS_POSTPONED];
+
     /** @var list<string> */
     protected $fillable = [
         'actor_id',
@@ -208,15 +212,13 @@ class Event extends Model
             return false;
         }
 
-        if (! in_array($this->status, [self::STATUS_SCHEDULED, self::STATUS_TENTATIVE, self::STATUS_POSTPONED], true)) {
+        if (! in_array($this->status, self::ACTIVE_STATUSES, true)) {
             return false;
         }
 
-        $defaultHours = max(1, (int) config('openbook.events.default_duration_hours', 12));
-
         return $this->end_at !== null
             ? $this->end_at->isFuture()
-            : $this->start_at->copy()->addHours($defaultHours)->isFuture();
+            : $this->start_at->copy()->addHours(self::defaultDurationHours())->isFuture();
     }
 
     public function distinctSummary(): ?string
@@ -251,6 +253,30 @@ class Event extends Model
         $timezone = $this->timezoneForDisplay();
 
         return $this->timezone === null && $this->utc_offset_minutes !== null ? 'UTC'.$timezone : $timezone;
+    }
+
+    public static function defaultDurationHours(): int
+    {
+        return max(1, (int) config('openbook.events.default_duration_hours', 12));
+    }
+
+    public function scopeForCalendar(Builder $query, bool $archive): Builder
+    {
+        $now = now();
+        $cutoff = $now->copy()->subHours(self::defaultDurationHours());
+
+        if ($archive) {
+            return $query->where('status', '!=', self::STATUS_DELETED)
+                ->where(fn (Builder $q) => $q->where('status', self::STATUS_CANCELLED)
+                    ->orWhere('end_at', '<=', $now)
+                    ->orWhere(fn (Builder $q) => $q->whereNull('end_at')->where('start_at', '<=', $cutoff)))
+                ->orderByDesc('start_at')->orderByDesc('events.id');
+        }
+
+        return $query->whereIn('status', self::ACTIVE_STATUSES)
+            ->where(fn (Builder $q) => $q->where('end_at', '>', $now)
+                ->orWhere(fn (Builder $q) => $q->whereNull('end_at')->where('start_at', '>', $cutoff)))
+            ->orderBy('start_at')->orderBy('name')->orderBy('events.id');
     }
 
     public function scopeVisibleTo(Builder $query, ?Actor $viewer): Builder

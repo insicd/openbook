@@ -20,7 +20,7 @@
 @if ($suggestedActors->hasPages() && ! ($fragment ?? false))
     <noscript>
         <div class="ob-pagination">
-            {{ $suggestedActors->onEachSide(1)->links() }}
+            {{ $suggestedActors->links() }}
         </div>
     </noscript>
 @endif
