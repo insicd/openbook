@@ -7,7 +7,7 @@ use App\Domain\Posts\Post;
 use App\Domain\SocialGraph\Follow;
 use App\Federation\Actors\Actor;
 use App\Federation\Actors\RemoteActorResolver;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -42,12 +42,12 @@ final class PopularRemoteActorsQuery
             ->get();
     }
 
-    public function paginateForViewer(Actor $viewer, ?int $perPage = null): LengthAwarePaginator
+    public function paginateForViewer(Actor $viewer, ?int $perPage = null): Paginator
     {
         $perPage ??= max(1, (int) config('openbook.federation.discover_per_page', 30));
 
         return $this->baseQuery($viewer)
-            ->paginate($perPage)
+            ->simplePaginate($perPage)
             ->withQueryString();
     }
 
@@ -85,6 +85,7 @@ final class PopularRemoteActorsQuery
                     ->where('viewer_follows.follower_id', $viewer->id);
             })
             ->orderByDesc('local_followers_count')
-            ->orderByDesc('last_public_post_at');
+            ->orderByDesc('last_public_post_at')
+            ->orderBy('signal_stats.actor_id');
     }
 }

@@ -9,6 +9,7 @@ use App\Application\Services\ReactionManager;
 use App\Domain\Notifications\Notification;
 use App\Domain\Posts\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Paginator;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
 use Tests\TestCase;
@@ -251,10 +252,12 @@ class NotificationTest extends TestCase
         $response->assertSee('data-next-url="'.route('notifications.index', ['page' => 2]).'"', false);
         $response->assertSee('<noscript>', false);
         $response->assertSee('ob-pagination', false);
+        $this->assertInstanceOf(Paginator::class, $response->viewData('notifications'));
+        $response->assertSee('rel="next"', false);
 
         $pageTwo = $this->actingAs($target)->get(route('notifications.index', ['page' => 2]));
 
-        $pageTwo->assertOk();
+        $pageTwo->assertOk()->assertSee('rel="prev"', false);
         $pageTwo->assertSee('id="ob-notification-list"', false);
         $pageTwo->assertSee('one', false);
         $pageTwo->assertDontSee('data-next-url', false);

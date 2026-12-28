@@ -181,8 +181,10 @@ writing recognize local and already-known remote accounts: search for a new
 remote address first.
 
 Trending shows hashtags recently used in local public or unlisted content.
-Home and World require JavaScript to load their feeds. Profiles, communities
-and hashtag pages also provide pagination links with JavaScript disabled.
+Home and World require JavaScript to load their feeds. Without JavaScript,
+profiles, communities, events and hashtag pages offer pagination links.
+Use the previous and next links in Notifications, **Discover on the fediverse**,
+and the lists of followers, followed accounts and community members.
 
 ## Post collections
 

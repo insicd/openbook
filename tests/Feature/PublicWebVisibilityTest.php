@@ -113,7 +113,9 @@ class PublicWebVisibilityTest extends TestCase
         $this->get(route('posts.show', $post))->assertOk()->assertSee($post->body)->assertDontSee($remotePost->body);
         foreach ([route('events.index'), route('profile.events', $local->username)] as $url) {
             $response = $this->get($url)->assertOk()->assertSee($localEvent->name)->assertDontSee($remoteEvent->name);
-            $this->assertSame(1, $response->viewData('events')->total());
+            $events = $response->viewData('events');
+            $this->assertSame($localEvent->id, $events->getCollection()->sole()->id);
+            $this->assertFalse($events->hasMorePages());
         }
         // Shared query consumers (REST/federation) keep their existing default scope.
         config(['openbook.feed.per_page' => 20]);

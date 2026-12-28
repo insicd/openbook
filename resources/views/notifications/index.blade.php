@@ -30,7 +30,7 @@
         @if ($notifications->hasPages())
             <noscript>
                 <div class="ob-pagination">
-                    {{ $notifications->onEachSide(1)->links() }}
+                    {{ $notifications->links() }}
                 </div>
             </noscript>
         @endif

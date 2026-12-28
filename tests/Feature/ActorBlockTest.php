@@ -155,7 +155,9 @@ class ActorBlockTest extends TestCase
         app(ActorBlockManager::class)->set($viewer, $first, true);
         $this->receive($second, ['id' => $second->uri.'#blocks/1', 'actor' => $second->uri, 'type' => 'Block', 'object' => $viewer->uri]);
         $this->assertSame($visible->id, $popular->forViewer($viewer, 1)->sole()->id);
-        $this->assertSame(1, $popular->paginateForViewer($viewer, 1)->total());
+        $page = $popular->paginateForViewer($viewer, 1);
+        $this->assertSame($visible->id, $page->getCollection()->sole()->id);
+        $this->assertFalse($page->hasMorePages());
         $this->assertSame($visible->id, app(SuggestedActorsByBioQuery::class)->forViewer($viewer, 'Photography')->sole()->id);
     }
 

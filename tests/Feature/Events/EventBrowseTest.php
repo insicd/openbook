@@ -12,6 +12,7 @@ use App\Infrastructure\Media\Media;
 use App\Jobs\Federation\DeliverActivityJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -323,6 +324,7 @@ class EventBrowseTest extends TestCase
         $response = $this->get(route('events.index'));
 
         $response->assertOk();
+        $this->assertInstanceOf(Paginator::class, $response->viewData('events'));
         $response->assertSee('data-infinite-scroll', false);
         $response->assertSee('data-next-url=', false);
         $response->assertSee('ob-pagination', false);
@@ -389,6 +391,7 @@ class EventBrowseTest extends TestCase
             'X-Requested-With' => 'XMLHttpRequest',
         ]);
         $fragment->assertOk();
+        $this->assertInstanceOf(Paginator::class, $fragment->viewData('events'));
         $fragment->assertSee('data-infinite-scroll', false);
         $fragment->assertSee('Evento passato 19');
         $fragment->assertDontSee('Evento passato 18');

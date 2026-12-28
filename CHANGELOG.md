@@ -124,6 +124,8 @@ la [roadmap](docs/roadmap.md).
 
 ### Fixed
 
+- **Scorrimento degli elenchi** — Si caricano più rapidamente notifiche,
+  eventi, profili suggeriti, follower, seguiti e membri delle community.
 - **Profili** — La scheda «Foto e video» si apre più rapidamente, soprattutto
   per chi visita il profilo senza accedere. Su schermi grandi, i profili
   pubblici hanno la stessa larghezza massima della timeline.

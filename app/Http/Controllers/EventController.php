@@ -24,8 +24,6 @@ use Illuminate\Support\Facades\Gate;
 
 class EventController extends Controller
 {
-    private const CARD_RELATIONS = ['actor.user.profile', 'location', 'media.variants', 'attributions.user.profile'];
-
     public function __construct(
         private readonly LocalContentDeleter $localContentDeleter,
         private readonly RemoteEventRefresher $refresher,
@@ -105,11 +103,9 @@ class EventController extends Controller
     private function browse(Request $request, bool $archive): View
     {
         $viewer = auth()->user()?->actor;
-        $defaultHours = max(1, (int) config('openbook.events.default_duration_hours', 12));
-        $activeStatuses = [Event::STATUS_SCHEDULED, Event::STATUS_TENTATIVE, Event::STATUS_POSTPONED];
 
         $events = Event::query()
-            ->with(self::CARD_RELATIONS)
+            ->with(Event::CARD_RELATIONS)
             ->visibleTo($viewer)
             ->when(app(PublicWebVisibility::class)->localOnly($viewer), fn (Builder $query) => app(PublicWebVisibility::class)->constrainContent($query))
             ->where(function (Builder $query) use ($viewer): void {
@@ -119,25 +115,8 @@ class EventController extends Controller
                     $query->orWhere('visibility', Event::VISIBILITY_FOLLOWERS);
                 }
             })
-            ->where('status', '!=', Event::STATUS_DELETED)
-            ->when(
-                $archive,
-                fn (Builder $query) => $query->where(function (Builder $query) use ($defaultHours): void {
-                    $query->where('status', Event::STATUS_CANCELLED)
-                        ->orWhere('end_at', '<=', now())
-                        ->orWhere(function (Builder $query) use ($defaultHours): void {
-                            $query->whereNull('end_at')->where('start_at', '<=', now()->subHours($defaultHours));
-                        });
-                })->orderByDesc('start_at'),
-                fn (Builder $query) => $query->whereIn('status', $activeStatuses)
-                    ->where(function (Builder $query) use ($defaultHours): void {
-                        $query->where('end_at', '>', now())
-                            ->orWhere(function (Builder $query) use ($defaultHours): void {
-                                $query->whereNull('end_at')->where('start_at', '>', now()->subHours($defaultHours));
-                            });
-                    })->orderBy('start_at')->orderBy('name'),
-            )
-            ->paginate(18)
+            ->forCalendar($archive)
+            ->simplePaginate(18)
             ->withQueryString();
 
         if ($request->ajax() && $events->currentPage() > 1) {
@@ -151,7 +130,7 @@ class EventController extends Controller
 
         if ($viewer !== null && ! $archive) {
             $yourEvents = Event::query()
-                ->with(self::CARD_RELATIONS)
+                ->with(Event::CARD_RELATIONS)
                 ->visibleTo($viewer)
                 ->where('status', '!=', Event::STATUS_DELETED)
                 ->where(function (Builder $query) use ($viewer): void {
@@ -177,11 +156,11 @@ class EventController extends Controller
                             ]);
                     });
                 })
-                ->where(function (Builder $query) use ($defaultHours): void {
+                ->where(function (Builder $query): void {
                     $query->where('status', Event::STATUS_CANCELLED)
                         ->orWhere('end_at', '>', now())
-                        ->orWhere(function (Builder $query) use ($defaultHours): void {
-                            $query->whereNull('end_at')->where('start_at', '>', now()->subHours($defaultHours));
+                        ->orWhere(function (Builder $query): void {
+                            $query->whereNull('end_at')->where('start_at', '>', now()->subHours(Event::defaultDurationHours()));
                         });
                 })
                 ->orderBy('start_at')
@@ -212,7 +191,7 @@ class EventController extends Controller
 
         $event->refresh();
         abort_unless(Event::query()->whereKey($event->id)->visibleTo($viewer)->exists(), 404);
-        $event->load([...self::CARD_RELATIONS, 'links', 'hashtags']);
+        $event->load([...Event::CARD_RELATIONS, 'links', 'hashtags']);
 
         $comments = $event->comments()
             ->with(['actor.user.profile', 'media.variants'])

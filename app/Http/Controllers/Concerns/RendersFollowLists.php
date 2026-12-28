@@ -43,16 +43,12 @@ trait RendersFollowLists
             ? $followManager->statusMapFor($viewerActor, $statusActors)
             : [];
 
-        $remoteTotal = $type === 'followers'
-            ? $owner->followers_count
-            : $owner->following_count;
-
         return view('follows.index', [
             'owner' => $owner,
             'type' => $type,
             'items' => $paginator,
             'remoteMembers' => $remoteMembers,
-            'remotePreviewIncomplete' => is_int($remoteTotal) && $remoteTotal > $remoteMembers->count() + $paginator->total(),
+            'remotePreviewIncomplete' => $followListQuery->remotePreviewIncomplete($owner, $type, $remoteMembers->count(), $paginator),
             'viewerActor' => $viewerActor,
             'statusMap' => $statusMap,
         ]);
