@@ -6,7 +6,7 @@
      * stessa, cosi' le figure della pagina successiva si accodano alle
      * tessere gia' visibili (e restano nel gruppo lightbox).
      *
-     * @var \Illuminate\Contracts\Pagination\LengthAwarePaginator|\Illuminate\Support\Collection|null $media
+     * @var \Illuminate\Contracts\Pagination\Paginator|\Illuminate\Support\Collection|null $media
      */
     $paginator = $media ?? collect();
     $hasMedia = ! $paginator->isEmpty();

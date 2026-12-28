@@ -2,12 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Application\Queries\ActorMediaQuery;
+use App\Application\Services\ActorBlockManager;
+use App\Application\Services\CommunityRegistrar;
+use App\Application\Services\FollowManager;
+use App\Application\Services\MessageComposer;
 use App\Application\Services\PostComposer;
 use App\Domain\Accounts\User;
 use App\Domain\Posts\Post;
 use App\Domain\Posts\PostAttachment;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Carbon;
 use Tests\Concerns\CreatesAccounts;
 use Tests\TestCase;
@@ -76,6 +82,83 @@ class ProfileTest extends TestCase
         $response->assertSee(route('hashtags.show', 'openbook'), false);
         $response->assertSee(route('hashtags.show', 'piante'), false);
         $response->assertDontSee('Amo #openbook e le #piante', false);
+    }
+
+    public function test_only_guest_profiles_use_the_wider_single_column(): void
+    {
+        $user = $this->createFullAccount('wideprofile');
+        foreach (['profile.show', 'profile.photos'] as $route) {
+            $this->get(route($route, $user->username))->assertOk()
+                ->assertSee('ob-shell--guest-profile', false)
+                ->assertDontSee('ob-shell--with-sidebars', false);
+        }
+
+        $this->get(route('login'))->assertOk()->assertDontSee('ob-shell--guest-profile', false);
+        $this->actingAs($user)->get(route('profile.show', $user->username))->assertOk()
+            ->assertSee('ob-shell--with-sidebars', false)
+            ->assertDontSee('ob-shell--guest-profile', false);
+    }
+
+    public function test_reused_media_is_paged_once_by_its_latest_visible_post(): void
+    {
+        $user = $this->createFullAccount('gallery');
+        $viewer = $this->createFullAccount('visitor');
+        $first = $this->attachPhoto($user, 'https://cdn.example/a.jpg', 'First', now()->subHours(3));
+        $second = $this->attachPhoto($user, 'https://cdn.example/b.jpg', 'Second', now()->subHours(2));
+        $private = app(PostComposer::class)->compose($user->actor, [
+            'body' => 'Private reuse',
+            'visibility' => 'followers',
+        ]);
+        $message = app(MessageComposer::class)->send($user->actor, $viewer->actor, 'Private chat');
+        $mediaId = $first->media()->firstOrFail()->id;
+        foreach ([$private, $message] as $post) {
+            PostAttachment::query()->create(['post_id' => $post->id, 'media_id' => $mediaId, 'position' => 0]);
+        }
+
+        $gallery = app(ActorMediaQuery::class);
+        foreach ([null, $viewer->actor, $user->actor] as $actor) {
+            $page = $gallery->forActor($user->actor, $actor, 2);
+            $this->assertInstanceOf(Paginator::class, $page);
+            $this->assertFalse($page->hasMorePages());
+            $this->assertNotContains($message->id, $page->getCollection()->flatMap->posts->pluck('id'));
+            $this->assertSame(
+                $actor === $user->actor ? [$private->id, $second->id] : [$second->id, $first->id],
+                $page->getCollection()->map(fn (Media $media) => $media->posts->first()->id)->all()
+            );
+        }
+    }
+
+    public function test_gallery_filters_private_and_deleted_posts_before_pagination_and_respects_blocks(): void
+    {
+        config(['openbook.profile.photos_per_page' => 1]);
+        $owner = $this->createFullAccount('photographer');
+        $viewer = $this->createFullAccount('reader');
+        $community = app(CommunityRegistrar::class)->register($owner, [
+            'name' => 'Private gallery', 'slug' => 'privategallery', 'is_private' => true,
+        ]);
+        $public = $this->attachPhoto($owner, 'https://cdn.example/public.jpg', 'Public', now()->subHours(3));
+        $members = $this->attachPhoto($owner, 'https://cdn.example/members.jpg', 'Members', now()->subHours(2));
+        $members->forceFill(['community_id' => $community->id])->save();
+        $deleted = $this->attachPhoto($owner, 'https://cdn.example/deleted.jpg', 'Deleted');
+        $deleted->forceFill(['status' => Post::STATUS_DELETED])->save();
+
+        $url = route('profile.photos', $owner->username);
+        foreach ([null, $viewer] as $visitor) {
+            if ($visitor) {
+                $this->actingAs($visitor);
+            }
+            $this->get($url)->assertOk()->assertSee(route('posts.show', $public), false)
+                ->assertDontSee('members.jpg')->assertDontSee('deleted.jpg')->assertDontSee('data-next-url');
+        }
+
+        $follows = app(FollowManager::class);
+        $follows->follow($viewer->actor, $community->actor);
+        $follows->accept($community->actor, $viewer->actor);
+        $this->get($url)->assertOk()->assertSee(route('posts.show', $members), false)->assertSee('data-next-url');
+        $this->get($url.'?page=2')->assertOk()->assertSee(route('posts.show', $public), false);
+
+        app(ActorBlockManager::class)->set($owner->actor, $viewer->actor, true);
+        $this->get($url)->assertOk()->assertDontSee('ob-photo-grid')->assertDontSee('data-next-url');
     }
 
     public function test_the_photos_tab_lists_media_from_the_users_posts(): void

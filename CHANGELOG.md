@@ -124,6 +124,9 @@ la [roadmap](docs/roadmap.md).
 
 ### Fixed
 
+- **Profili** — La scheda «Foto e video» si apre più rapidamente, soprattutto
+  per chi visita il profilo senza accedere. Su schermi grandi, i profili
+  pubblici hanno la stessa larghezza massima della timeline.
 - **Riservatezza delle chat** — Anche i messaggi federati e le loro modifiche
   rispettano le preferenze del destinatario. Una menzione non dà accesso
   alla chat e una modifica remota non può rendere pubblico un messaggio privato.

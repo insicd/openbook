@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.app', ['profilePage' => true])
 
 @php
     $displayName = $profileUser->profile?->display_name ?: $profileUser->username;

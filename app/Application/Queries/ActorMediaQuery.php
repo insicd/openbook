@@ -5,46 +5,36 @@ namespace App\Application\Queries;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\Media;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 
-/**
- * Galleria fotografica di un Actor: immagini allegate ai suoi post
- * pubblicati e visibili al visitatore (locali su disco o remote via URL).
- */
+/** Foto e video dei post visibili sul profilo, una sola volta per allegato. */
 final class ActorMediaQuery
 {
-    public function forActor(Actor $actor, ?Actor $viewer, int $perPage = 0): LengthAwarePaginator
+    public function forActor(Actor $actor, ?Actor $viewer, int $perPage = 0): Paginator
     {
         $perPage = $perPage > 0 ? $perPage : max(1, (int) config('openbook.profile.photos_per_page', 36));
 
+        $visiblePosts = fn ($query) => $query->where('posts.actor_id', $actor->id)->availableTo($viewer);
+
+        // A shared file takes its date and link from the latest visible post.
+        $latest = $visiblePosts(Post::query())
+            ->join('post_attachments', 'post_attachments.post_id', '=', 'posts.id')
+            ->groupBy('post_attachments.media_id')
+            ->select('post_attachments.media_id')
+            ->selectRaw('MAX(posts.published_at) as latest_at');
+
         return Media::query()
+            ->select('media.*')
+            ->joinSub($latest, 'gallery', 'gallery.media_id', '=', 'media.id')
+            ->where('media.mime_type', 'not like', 'audio/%')
             ->with([
                 'variants',
-                'posts' => fn ($query) => $query
-                    ->where('posts.actor_id', $actor->id)
-                    ->where('posts.status', Post::STATUS_PUBLISHED)
-                    ->visibleTo($viewer)
-                    ->orderByDesc('posts.published_at'),
+                'posts' => fn ($query) => $visiblePosts($query)->select('posts.id')
+                    ->orderByDesc('posts.published_at')->orderByDesc('posts.id'),
             ])
-            ->whereHas('posts', function ($query) use ($actor, $viewer) {
-                $query->where('actor_id', $actor->id)
-                    ->where('status', Post::STATUS_PUBLISHED)
-                    ->excludingPrivateMessages()
-                    ->visibleTo($viewer);
-            })
-            ->where('mime_type', 'not like', 'audio/%')
-            ->orderByDesc(
-                Post::query()
-                    ->select('posts.published_at')
-                    ->join('post_attachments', 'post_attachments.post_id', '=', 'posts.id')
-                    ->whereColumn('post_attachments.media_id', 'media.id')
-                    ->where('posts.actor_id', $actor->id)
-                    ->where('posts.status', Post::STATUS_PUBLISHED)
-                    ->excludingPrivateMessages()
-                    ->orderByDesc('posts.published_at')
-                    ->limit(1)
-            )
-            ->paginate($perPage)
+            ->orderByDesc('gallery.latest_at')
+            ->orderByDesc('media.id')
+            ->simplePaginate($perPage)
             ->withQueryString();
     }
 }
