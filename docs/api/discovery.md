@@ -7,7 +7,7 @@
 | Collection | Boundary and size | Order |
 | --- | --- | --- |
 | Followers, following and incoming requests | `after` = last personId; `limit` defaults to 20, maximum 100 | `sort=personId`; `direction=asc` default, or `desc` |
-| `/search` with `type` | `after` = last personId or hashtagName, `limit` 20/100 | Relevance |
+| `/search` with `type` | `after` = last personId, hashtagName or postId, `limit` 20/100 | Newest posts first, profiles by relevance, hashtags as described below |
 | `/me/hashtags` | `after` = last hashtagName, `limit` 20/100 | `sort=hashtagName`, `direction=asc` |
 | `/me/posts`, `/posts?engine=world`, and `/hashtags/{tag}/posts` | `after` = last postId; `limit` 20/100 | `sort=postPublishedAt`; `direction=desc` |
 | `/posts?engine=timeline` | `after` + `afterAt`; `limit` 20/100 | `sort=postTimelineAt`; `direction=desc` |
@@ -75,9 +75,9 @@ clear membership in the specified collection and return `204`.
 
 `GET /rest/v1/search?q=alex` returns one array per entity type searched.
 The optional `type` parameter restricts the search to one entity type.
-By default the response contains both `profiles` and `hashtags`. Each section
+By default the response contains `profiles`, `hashtags` and `posts`. Each section
 is an empty array when there are no matches. The server selects up to
-25 matches per category. Section sizes may vary. Each returned array has a
+20 matches per category. Section sizes may vary. Each returned array has a
 corresponding flag in `hasMore`. For example, `hasMore.profiles: true` means
 more profiles match. Start a new search with `type=profile` to browse them
 from the first page.
@@ -87,10 +87,15 @@ from the first page.
 - `type=hashtag` returns only `hashtags` as `Hashtag` entries. For example,
   `/rest/v1/search?q=%23photo&type=hashtag` finds names containing photo.
   An exact match comes first, then the remaining names in alphabetical order.
+- `type=post` returns only `posts` as `Post` entries, newest first.
+  Search matches the content, title, content warning or attachment alt text
+  of posts known to the instance. Multiple matching attachments return a
+  single post. The same visibility, blocking and indexing rules as on the
+  website apply. Private conversation messages are excluded.
 
 Only typed searches accept `limit` (1 to 100, default 20) and `after`.
 When the category flag is true, follow the `Link` header with `rel="next"`.
-The cursor is the last result’s `personId` or canonical `hashtagName`.
+The cursor is the last result’s `personId`, canonical `hashtagName` or `postId`.
 If the reference is unavailable for that search, the server returns 422.
 Restart from the first page.
 

@@ -932,7 +932,7 @@
       "get": {
         "operationId": "search",
         "summary": "Search entities",
-        "description": "Without type, the server selects a preview of up to 25 results per category. Section sizes may vary independently. To browse a category, repeat the query with type and follow the next link. Typed results are ordered by relevance. Only typed searches accept limit and after. Authentication and visibility checks precede conditional responses.",
+        "description": "Without type, the server selects up to 20 results each for profiles, hashtags and posts. Section sizes may vary independently. To browse a category, repeat the query with type and follow the next link. Profiles are ordered by relevance and posts by publication time, newest first. Only typed searches accept limit and after. Authentication and visibility checks precede conditional responses.",
         "tags": [
           "Search"
         ],
@@ -956,7 +956,8 @@
               "type": "string",
               "enum": [
                 "profile",
-                "hashtag"
+                "hashtag",
+                "post"
               ]
             }
           },
@@ -968,7 +969,7 @@
             "name": "after",
             "in": "query",
             "required": false,
-            "description": "Exclusive cursor for the same query and type. Use the last personId for profile or canonical hashtagName for hashtag. An unavailable or unrelated cursor returns 422.",
+            "description": "Exclusive cursor for the same query and type. Use the last personId for profile, canonical hashtagName for hashtag or postId for post. An unavailable or unrelated cursor returns 422.",
             "schema": {
               "type": "string"
             }
@@ -1030,6 +1031,13 @@
                       },
                       "description": "Known tags containing the term, ignoring a leading number sign. With type=hashtag, exact matches come first, followed by alphabetical order."
                     },
+                    "posts": {
+                      "type": "array",
+                      "description": "Searchable posts known to the instance matching the content, title, content warning or attachment alt text. Each post appears once even when several attachments match. Results respect visibility and indexing rules and exclude private conversations.",
+                      "items": {
+                        "$ref": "#/components/schemas/Post"
+                      }
+                    },
                     "hasMore": {
                       "type": "object",
                       "description": "One flag for each returned array. True means more matches exist in that category. For a preview, start a typed search from the beginning.",
@@ -1038,6 +1046,9 @@
                           "type": "boolean"
                         },
                         "hashtags": {
+                          "type": "boolean"
+                        },
+                        "posts": {
                           "type": "boolean"
                         }
                       },
@@ -1053,6 +1064,11 @@
                     {
                       "required": [
                         "hashtags"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "posts"
                       ]
                     }
                   ],
@@ -1076,9 +1092,11 @@
                       "followStatus": "none"
                     }
                   ],
+                  "posts": [],
                   "hasMore": {
                     "profiles": true,
-                    "hashtags": false
+                    "hashtags": false,
+                    "posts": false
                   }
                 }
               }

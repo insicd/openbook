@@ -177,9 +177,10 @@ dopo il primo follow puoi continuare la scoperta dal pulsante in fondo.
 
 La ricerca trova i profili già noti (persone, bot, feed RSS e community
 pubbliche), hashtag ed eventi visibili. I suggerimenti mentre si digita restano
-su quei profili e sugli hashtag. L’invio di una parola chiave cerca anche nel
-testo dei post pubblici già noti all’istanza (locali e remoti in cache), oltre
-ai commenti locali. I post pubblici delle persone locali restano subordinati
+su quei profili e sugli hashtag. Quando invii la ricerca, puoi trovare anche
+commenti locali e post pubblici già noti all’istanza. Per i post la ricerca
+include testo, titolo, avviso sui contenuti e testo alternativo degli allegati.
+I post pubblici delle persone locali restano subordinati
 al consenso all’indicizzazione. Per trovare un account remoto non ancora in
 cache usa l’indirizzo completo `utente@dominio`. Le menzioni durante la
 scrittura riconoscono account locali e remoti già conosciuti: cerca prima un
@@ -251,7 +252,7 @@ i nuovi post. Puoi cambiare il pubblico di ogni post prima di pubblicarlo.
   consente anche l’approvazione automatica delle richieste di inclusione nelle
   collezioni. Se disattivi la voce, il profilo resta raggiungibile tramite il suo indirizzo.
 - **Mostra i miei post pubblici nei risultati di ricerca** permette agli altri
-  di trovare i tuoi post pubblici cercando parole nel testo.
+  di trovare i tuoi post pubblici anche tramite il testo alternativo degli allegati.
 
 In **Impostazioni → Account e privacy → Fuso orario**, **Automatico — dal dispositivo**
 segue il fuso del browser, anche quando viaggi o cambi dispositivo. Puoi

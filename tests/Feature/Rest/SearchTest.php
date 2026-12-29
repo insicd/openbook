@@ -3,8 +3,11 @@
 namespace Tests\Feature\Rest;
 
 use App\Application\Services\CommunityRegistrar;
+use App\Domain\Messaging\Conversation;
 use App\Domain\Posts\Hashtag;
+use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
+use App\Federation\Inbox\RemoteAttachmentIngester;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -45,7 +48,7 @@ class SearchTest extends TestCase
 
         $this->get('/rest/v1/search?q=garden&type=profile')->assertOk()->assertExactJson(['profiles' => $response->json('profiles'), 'hasMore' => ['profiles' => false]]);
         $this->get('/rest/v1/search?q='.rawurlencode('@gardenbot@social.example'))->assertOk()
-            ->assertExactJson(['hasMore' => ['profiles' => false, 'hashtags' => false], 'hashtags' => [], 'profiles' => [[
+            ->assertExactJson(['hasMore' => ['profiles' => false, 'hashtags' => false, 'posts' => false], 'posts' => [], 'hashtags' => [], 'profiles' => [[
                 'personId' => $bot->id,
                 'personUsername' => 'gardenbot',
                 'personDomain' => 'social.example',
@@ -54,7 +57,7 @@ class SearchTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_search_only_exposes_profiles_visible_in_the_web_search(): void
+    public function test_search_omits_hidden_profiles_and_posts_from_remotely_suspended_authors(): void
     {
         $hidden = $this->createFullAccount('gardener');
         $hidden->settings->update(['discoverable' => false]);
@@ -62,13 +65,14 @@ class SearchTest extends TestCase
         $remote->update(['discoverable' => false]);
         $suspended = $this->remoteActor('gardensuspended', Actor::TYPE_PERSON);
         $suspended->update(['remote_suspended' => true]);
+        $this->searchPost($suspended, ['body' => 'Garden tour']);
         app(CommunityRegistrar::class)->register($hidden, [
             'slug' => 'gardensecret',
             'name' => 'Garden Secret',
             'is_private' => true,
         ]);
 
-        $this->get('/rest/v1/search?q=garden')->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => [], 'hasMore' => ['profiles' => false, 'hashtags' => false]]);
+        $this->get('/rest/v1/search?q=garden')->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => [], 'hasMore' => ['profiles' => false, 'hashtags' => false, 'posts' => false], 'posts' => []]);
     }
 
     public function test_community_avatars_are_loaded_in_a_single_query(): void
@@ -82,7 +86,7 @@ class SearchTest extends TestCase
         DB::enableQueryLog();
         try {
             $response = $this->get('/rest/v1/search?q=garden')->assertOk();
-            $communityReads = collect(DB::getQueryLog())->filter(fn (array $entry) => str_contains($entry['query'], 'from "communities"'));
+            $communityReads = collect(DB::getQueryLog())->filter(fn (array $entry) => str_starts_with($entry['query'], 'select * from "communities"'));
         } finally {
             DB::disableQueryLog();
         }
@@ -93,13 +97,13 @@ class SearchTest extends TestCase
         $this->assertCount(1, $communityReads);
     }
 
-    public function test_search_uses_the_instance_limits_and_validates_query_parameters(): void
+    public function test_search_respects_minimum_length_but_ignores_the_web_result_limit(): void
     {
         config(['openbook.search.min_length' => 3, 'openbook.search.per_section' => 1]);
         $first = $this->remoteActor('garden', Actor::TYPE_PERSON);
         $this->remoteActor('gardener', Actor::TYPE_PERSON);
 
-        $this->get('/rest/v1/search?q=garden')->assertOk()->assertJsonCount(1, 'profiles')
+        $this->get('/rest/v1/search?q=garden')->assertOk()->assertJsonCount(2, 'profiles')
             ->assertJsonPath('profiles.0.personId', $first->id);
         foreach (['' => 'q', '?q=%20%20' => 'q', '?q=ab' => 'q', '?q[]=garden' => 'q', '?q=garden&type=person' => 'type'] as $query => $field) {
             $this->get('/rest/v1/search'.$query)->assertUnprocessable()
@@ -120,7 +124,7 @@ class SearchTest extends TestCase
         $this->withHeader('If-None-Match', $etag)->get($url)->assertNotModified();
 
         $person->update(['discoverable' => false]);
-        $this->get($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => [], 'hasMore' => ['profiles' => false, 'hashtags' => false]]);
+        $this->get($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => [], 'hasMore' => ['profiles' => false, 'hashtags' => false, 'posts' => false], 'posts' => []]);
         $this->withoutHeader('Authorization')->get($url)->assertUnauthorized()
             ->assertHeader('WWW-Authenticate', 'Bearer');
     }
@@ -128,18 +132,24 @@ class SearchTest extends TestCase
     public function test_preview_caps_each_section_independently_and_typed_search_uses_collection_limits(): void
     {
         config(['openbook.search.per_section' => 1500]);
-        for ($i = 0; $i < 25; $i++) {
+        $viewer = auth('rest')->user()->actor;
+        for ($i = 0; $i < 20; $i++) {
             $this->remoteActor('garden'.$i, Actor::TYPE_PERSON);
             Hashtag::create(['name' => 'garden'.$i]);
+            $this->searchPost($viewer, ['body' => 'Garden '.$i]);
         }
         Hashtag::create(['name' => 'gardenextra']);
+        $this->searchPost($viewer, ['body' => 'Garden extra']);
         $url = '/rest/v1/search?q=garden';
         $this->getJson($url)->assertOk()->assertHeaderMissing('Link')
-            ->assertJsonCount(25, 'profiles')->assertJsonCount(25, 'hashtags')
-            ->assertJsonPath('hasMore.profiles', false)->assertJsonPath('hasMore.hashtags', true);
-        $this->getJson($url.'&type=profile')->assertOk()->assertJsonCount(20, 'profiles')
-            ->assertJsonPath('hasMore.profiles', true)->assertHeader('Link');
-        $this->getJson($url.'&type=hashtag&limit=100')->assertOk()->assertJsonCount(26, 'hashtags')
+            ->assertJsonCount(20, 'profiles')->assertJsonCount(20, 'hashtags')->assertJsonCount(20, 'posts')
+            ->assertJsonPath('hasMore.profiles', false)->assertJsonPath('hasMore.hashtags', true)
+            ->assertJsonPath('hasMore.posts', true);
+        foreach (['profile' => 'profiles', 'hashtag' => 'hashtags', 'post' => 'posts'] as $type => $section) {
+            $this->getJson($url.'&type='.$type)->assertOk()->assertJsonCount(20, $section)
+                ->assertJsonPath('hasMore.'.$section, $type !== 'profile');
+        }
+        $this->getJson($url.'&type=hashtag&limit=100')->assertOk()->assertJsonCount(21, 'hashtags')
             ->assertJsonPath('hasMore.hashtags', false)->assertHeaderMissing('Link');
     }
 
@@ -189,6 +199,108 @@ class SearchTest extends TestCase
             'type=hashtag&after[]=garden', 'type=hashtag&after=bad-tag', 'type=hashtag&after=Garden'] as $query) {
             $this->getJson('/rest/v1/search?q=garden&'.$query)->assertUnprocessable();
         }
+    }
+
+    public function test_post_search_pages_match_the_web_order_across_ties_titles_and_warnings(): void
+    {
+        config(['openbook.search.per_section' => 1]);
+        $viewer = auth('rest')->user()->actor;
+        $remote = $this->remoteActor('author', Actor::TYPE_PERSON);
+        $body = $this->searchPost($remote, ['body' => 'Garden diary', 'published_at' => today()->subDays(2),
+            'uri' => 'https://social.example/notes/1']);
+        $title = $this->searchPost($viewer, ['title' => 'Garden plants']);
+        $warning = $this->searchPost($viewer, ['content_warning' => 'Garden spiders', 'sensitive' => true]);
+        $url = '/rest/v1/search?q=garden';
+        $this->getJson($url)->assertOk()->assertHeaderMissing('Link')
+            ->assertJsonCount(3, 'posts')->assertJsonPath('posts.0.postId', $warning->id)
+            ->assertJsonPath('hasMore.posts', false)->assertJsonPath('posts.0.postCWText', 'Garden spiders');
+
+        $this->getJson($url.'&type=post&limit=1&after='.$warning->id)->assertOk()
+            ->assertJsonPath('posts.0.postId', $title->id)->assertJsonPath('hasMore.posts', true);
+        $url .= '&type=post&limit=2';
+        $page = $this->getJson($url)->assertOk()->assertJsonMissingPath('profiles')->assertJsonMissingPath('hashtags')
+            ->assertJsonCount(2, 'posts')->assertJsonPath('hasMore', ['posts' => true])
+            ->assertJsonPath('posts.0.postCW', true)->assertJsonPath('posts.1.postName', 'Garden plants')
+            ->assertJsonPath('posts.1.postId', $title->id)->assertHeader('Link');
+        $next = explode('>', substr($page->headers->get('Link'), 1))[0];
+        $this->getJson($next)->assertOk()->assertHeaderMissing('Link')->assertJsonCount(1, 'posts')
+            ->assertJsonPath('posts.0.postId', $body->id)->assertJsonPath('hasMore', ['posts' => false]);
+        $title->update(['title' => 'Unrelated']);
+        $this->getJson($next)->assertUnprocessable()->assertJsonStructure(['errors' => ['after']]);
+    }
+
+    public function test_post_search_respects_indexing_blocks_visibility_and_private_conversations(): void
+    {
+        $viewer = auth('rest')->user()->actor;
+        $author = $this->createFullAccount('writer')->actor;
+        $author->update(['indexable' => false]);
+        $hidden = $this->searchPost($author);
+        $own = $this->searchPost($viewer, ['visibility' => Post::VISIBILITY_FOLLOWERS, 'published_at' => now()]);
+        $thread = Conversation::create(['participant_low_id' => $viewer->id, 'participant_high_id' => $author->id]);
+        $this->searchPost($viewer, ['conversation_id' => $thread->id, 'visibility' => Post::VISIBILITY_DIRECT]);
+        $this->searchPost($viewer, ['status' => Post::STATUS_DELETED]);
+        $remote = $this->remoteActor('outsider', Actor::TYPE_PERSON);
+        $this->searchPost($remote, ['visibility' => Post::VISIBILITY_UNLISTED]);
+        $this->searchPost($remote, ['visibility' => Post::VISIBILITY_FOLLOWERS]);
+        $blocked = $this->remoteActor('blocked', Actor::TYPE_PERSON);
+        DB::table('actor_blocks')->insert(['blocker_id' => $viewer->id, 'blocked_id' => $blocked->id,
+            'activity_uri' => 'https://openbook.test/blocks/1']);
+        $this->searchPost($blocked);
+
+        $url = '/rest/v1/search?q=orchid&type=post&limit=1';
+        $page = $this->getJson($url)->assertOk()->assertJsonPath('posts.0.postId', $own->id)
+            ->assertJsonPath('hasMore.posts', false)->assertHeaderMissing('Link');
+        $this->getJson($url.'&after='.$hidden->id)->assertUnprocessable();
+        $author->update(['indexable' => true]);
+        $this->getJson($url, ['If-None-Match' => $page->headers->get('ETag')])->assertOk()
+            ->assertJsonPath('hasMore.posts', true)->assertHeader('Link');
+    }
+
+    public function test_private_community_posts_are_excluded_from_results_cursors_and_quotes_for_non_members(): void
+    {
+        $owner = $this->createFullAccount('groupowner');
+        $owner->actor->update(['indexable' => true]);
+        $community = app(CommunityRegistrar::class)->register($owner, [
+            'slug' => 'privateclub', 'name' => 'Private club', 'is_private' => true,
+        ]);
+        $hidden = $this->searchPost($owner->actor, ['community_id' => $community->id]);
+        $visible = $this->searchPost($owner->actor, ['quoted_post_id' => $hidden->id]);
+
+        $url = '/rest/v1/search?q=orchid&type=post';
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'posts')
+            ->assertJsonPath('posts.0.postId', $visible->id)->assertJsonMissingPath('posts.0.postQuotedPost');
+        $this->getJson($url.'&after='.$hidden->id)->assertUnprocessable();
+    }
+
+    public function test_multiple_matching_remote_attachments_return_one_visible_post_and_no_spurious_next_page(): void
+    {
+        $actor = $this->remoteActor('photographer', Actor::TYPE_PERSON);
+        $post = $this->searchPost($actor, ['uri' => 'https://social.example/notes/42']);
+        $hidden = $this->searchPost($actor, ['visibility' => Post::VISIBILITY_FOLLOWERS]);
+        $ingester = app(RemoteAttachmentIngester::class);
+        $image = ['type' => 'Image', 'mediaType' => 'image/jpeg', 'name' => 'Alpine waterfall'];
+        $ingester->sync($post, $actor, ['attachment' => [
+            $image + ['url' => 'https://social.example/first.jpg'],
+            $image + ['url' => 'https://social.example/second.jpg'],
+        ]]);
+        $ingester->sync($hidden, $actor, ['attachment' => [$image + ['url' => 'https://social.example/private.jpg']]]);
+        $url = '/rest/v1/search?q=waterfall';
+        foreach ([$url, $url.'&type=post&limit=1'] as $path) {
+            $this->getJson($path)->assertOk()->assertJsonCount(1, 'posts')
+                ->assertJsonPath('posts.0.postId', $post->id)->assertJsonPath('hasMore.posts', false)
+                ->assertJsonPath('posts.0.postAttachments.1.mediaAltText', 'Alpine waterfall')
+                ->assertHeaderMissing('Link');
+        }
+        $this->getJson($url.'&type=post&after='.$hidden->id)->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
+    private function searchPost(Actor $actor, array $attributes = []): Post
+    {
+        return Post::create($attributes + [
+            'actor_id' => $actor->id, 'body' => 'Orchid', 'visibility' => Post::VISIBILITY_PUBLIC,
+            'status' => Post::STATUS_PUBLISHED, 'published_at' => today()->subHour(),
+        ]);
     }
 
     private function remoteActor(string $username, string $type): Actor

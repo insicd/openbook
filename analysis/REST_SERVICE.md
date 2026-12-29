@@ -569,7 +569,7 @@ di ambiente per il supporto autenticato.
 | Event | Catalogo/dettaglio, /me/events; follow «mi interessa» separato da participation «parteciperò», followers e participants. Definire Event e Location estesa. |
 | Hashtag | Raccolta dei post sotto `/hashtags/{tag}/posts`. Follow locale disponibile. Dettaglio, seguiti, ricerca e tendenze. Catalogo escluso per dimensioni. |
 | Media e post complessi | Allegati multipart e monitoraggio/annullamento tramite PostPublication proposti in [Allegati REST](REST_POST_ATTACHMENTS.md); niente upload indipendente /media. La modifica di allegati e citazioni e il supporto ai sondaggi restano successivi. |
-| Ricerca | `GET /search` supporta la ricerca di profili e hashtag. Restano da aggiungere le altre entità ricercabili. |
+| Ricerca | `GET /search` supporta la ricerca di profili, hashtag e post. Restano da aggiungere le altre entità ricercabili. |
 | Impostazioni | Contratti ancora da discutere. |
 
 Le liste generali future useranno relationship con valori multipli in OR e
@@ -597,14 +597,24 @@ La prima integrazione riusa `PeopleSearchQuery`, condivisa dalla ricerca per
 parole chiave e dai suggerimenti Web. Include persone, bot remoti, feed e
 community secondo gli stessi controlli di visibilità, pertinenza e stato.
 Sono ricercabili sia i profili locali sia quelli remoti già noti all'istanza,
-anche tramite handle. La soglia minima è condivisa con il web. Senza tipo il
-server sceglie la dimensione dell’anteprima (oggi il limite web con un tetto
-REST di 25 per sezione). Ogni array ha un flag in `hasMore`, calcolato
+anche tramite handle. La soglia minima è condivisa con il web. La ricerca REST
+usa il limite predefinito delle collezioni (20 per categoria), indipendente da
+`OPENBOOK_SEARCH_PER_SECTION`. Ogni array ha un flag in `hasMore`, calcolato
 leggendo una riga in più. Con `type` valgono i limiti delle collezioni (20/100)
 e `Link` indica la pagina successiva. Il cursore `after` identifica un profilo
-per UUID o un hashtag per nome canonico. La query verifica la corrispondenza e
-la visibilità del riferimento prima di riprendere da priorità e chiave univoca
-(username e dominio per i profili, nome per gli hashtag).
+o un post per UUID e un hashtag per nome canonico. La query verifica che il
+riferimento sia ancora visibile e corrisponda alla ricerca. Per profili e
+hashtag la paginazione usa priorità e chiave univoca (username e dominio
+per i profili, nome per gli hashtag).
+
+Per i post, `LocalSearchQuery::postsQuery` condivide con il web i criteri di
+ricerca e i controlli di accesso. Esclude anche gli autori sospesi dal server
+di origine. Per il testo alternativo usa `EXISTS` sulla relazione media, così
+più allegati corrispondenti non duplicano il post. `CollectionPagination`
+riprende dalla data di pubblicazione e dall’UUID in ordine decrescente.
+La risposta usa la stessa risorsa `Post` delle altre collezioni REST,
+incluse le citazioni visibili.
+
 La risoluzione federata e l'importazione da URL del flusso Web sono operazioni
 distinte dalla ricerca per parole chiave esposta qui.
 

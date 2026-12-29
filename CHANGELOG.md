@@ -20,9 +20,11 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
-- **Ricerca nelle app** — Le app possono indicare quando ci sono altri
-  risultati e mostrare tutti i profili o gli hashtag corrispondenti,
-  una pagina alla volta.
+- **Ricerca dei post** — Sul web e nelle app puoi trovare i post anche
+  tramite il testo alternativo degli allegati. Le app possono mostrare
+  fino a 20 risultati per categoria e caricare altre pagine di profili,
+  hashtag o post. I risultati escludono i post degli account sospesi dal
+  server di origine.
 - **Informazioni per le app** — Le app possono identificare il software e la
   versione del server. Prima di inviare un post possono verificare
   quali formati accetta il server, la durata massima dei video e il supporto

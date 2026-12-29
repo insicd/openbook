@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Application\Services\CommentComposer;
 use App\Application\Services\CommunityRegistrar;
 use App\Application\Services\PostComposer;
-use App\Federation\Actors\Actor;
 use App\Domain\Events\Event;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
+use App\Domain\Posts\PostAttachment;
+use App\Federation\Actors\Actor;
+use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
@@ -308,6 +310,29 @@ class LocalSearchTest extends TestCase
         $response->assertOk();
         $response->assertSessionDoesntHaveErrors('q');
         $response->assertSeeText('Nessun risultato per "non e un indirizzo valido".');
+    }
+
+    public function test_attachment_descriptions_match_literal_terms_only_on_searchable_posts(): void
+    {
+        $viewer = $this->createFullAccount('reader');
+        $author = $this->createFullAccount('photographer')->actor;
+        $author->update(['indexable' => true]);
+        $post = app(PostComposer::class)->compose($author, [
+            'body' => 'A mountain walk', 'visibility' => Post::VISIBILITY_PUBLIC,
+        ]);
+        $media = Media::create([
+            'actor_id' => $author->id, 'disk' => 'public', 'path' => 'mountain.jpg',
+            'mime_type' => 'image/jpeg', 'byte_size' => 100, 'alt_text' => 'Trail 100%_blue',
+        ]);
+        PostAttachment::create(['post_id' => $post->id, 'media_id' => $media->id]);
+
+        $url = route('search.create', ['q' => '100%_blue']);
+        $this->actingAs($viewer)->get($url)->assertOk()->assertSee('A mountain walk');
+        $author->update(['indexable' => false]);
+        $this->get($url)->assertOk()->assertDontSee('A mountain walk');
+        $author->update(['indexable' => true]);
+        $media->update(['alt_text' => 'Trail 100XXblue']);
+        $this->get($url)->assertOk()->assertDontSee('A mountain walk');
     }
 
     public function test_like_wildcards_in_the_query_are_treated_literally(): void

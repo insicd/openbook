@@ -7,7 +7,7 @@
 | Raccolta | Confine e dimensione | Ordine |
 | --- | --- | --- |
 | Follower, seguiti e richieste ricevute | `after` = ultimo personId; `limit` 20 predefinito, massimo 100 | `sort=personId`; `direction=asc` predefinita o `desc` |
-| `/search` con `type` | `after` = ultimo personId o hashtagName, `limit` 20/100 | Rilevanza |
+| `/search` con `type` | `after` = ultimo personId, hashtagName o postId, `limit` 20/100 | Post dal più recente, profili per rilevanza, hashtag come descritto sotto |
 | `/me/hashtags` | `after` = ultimo hashtagName, `limit` 20/100 | `sort=hashtagName`, `direction=asc` |
 | `/me/posts`, `/posts?engine=world` e `/hashtags/{tag}/posts` | `after` = ultimo postId; `limit` 20/100 | `sort=postPublishedAt`; `direction=desc` |
 | `/posts?engine=timeline` | `after` + `afterAt`; `limit` 20/100 | `sort=postTimelineAt`; `direction=desc` |
@@ -79,9 +79,9 @@ la aggiungono o la rimuovono dalla collezione indicata e rispondono `204`.
 
 `GET /rest/v1/search?q=alex` restituisce un array per ogni tipo di entità
 cercato. Il parametro facoltativo `type` limita la ricerca a un tipo di entità.
-Senza filtro la risposta include sia `profiles` sia `hashtags`. Ogni sezione
-senza corrispondenze contiene un array vuoto. Il server sceglie quanti risultati
-mostrare per categoria, fino a 25 ciascuna. Ogni voce di `hasMore` corrisponde
+Senza filtro la risposta include `profiles`, `hashtags` e `posts`. Ogni sezione
+senza corrispondenze contiene un array vuoto. Il server restituisce fino a 20 risultati
+per categoria. Ogni voce di `hasMore` corrisponde
 a un elenco restituito. Ad esempio, `hasMore.profiles: true` indica che ci
 sono altri profili. Per esplorarli, ripeti la ricerca con `type=profile`
 partendo dalla prima pagina.
@@ -92,10 +92,16 @@ partendo dalla prima pagina.
 - `type=hashtag` restituisce solo `hashtags` come elenco di `Hashtag`. Ad esempio
   `/rest/v1/search?q=%23foto&type=hashtag` trova i nomi che contengono foto.
   La corrispondenza esatta precede gli altri risultati in ordine alfabetico.
+- `type=post` restituisce solo `posts` in formato `Post`, dal più recente.
+  La ricerca considera testo, titolo, avviso sui contenuti e testo alternativo
+  degli allegati. Ogni post compare una sola volta, anche se più allegati
+  corrispondono alla ricerca. Valgono le stesse regole del web per visibilità,
+  blocchi e indicizzazione.
+  I messaggi delle conversazioni private sono esclusi.
 
 Solo con `type` puoi usare `limit` (da 1 a 100, predefinito 20) e `after`.
 Se il flag della categoria è vero, segui il collegamento `Link` con
-`rel="next"`. Il cursore è il `personId` o il nome canonico `hashtagName`
+`rel="next"`. Il cursore è il `personId`, il nome canonico `hashtagName` o il `postId`
 dell’ultimo risultato. Se il riferimento non è più disponibile per la stessa
 ricerca, il server restituisce 422. Riparti dalla prima pagina.
 
