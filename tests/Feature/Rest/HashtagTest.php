@@ -79,10 +79,14 @@ class HashtagTest extends TestCase
             ['hashtagName' => 'afoto', 'followStatus' => 'none'],
         ];
         $url = '/rest/v1/search?q=%23Foto';
-        $this->getJson($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => $tags]);
-        $this->getJson($url.'&type=hashtag')->assertOk()->assertExactJson(['hashtags' => $tags]);
-        $this->getJson($url.'&type=profile')->assertOk()->assertExactJson(['profiles' => []]);
-        $this->getJson('/rest/v1/search?q=missing&type=hashtag')->assertOk()->assertExactJson(['hashtags' => []]);
+        $this->getJson($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => $tags, 'hasMore' => ['profiles' => false, 'hashtags' => true]])->assertHeaderMissing('Link');
+        $this->getJson($url.'&type=hashtag&limit=1')->assertOk()
+            ->assertExactJson(['hashtags' => [$tags[0]], 'hasMore' => ['hashtags' => true]])
+            ->assertHeader('Link', '<'.url('/rest/v1/search').'?limit=1&q=%23Foto&type=hashtag&after=foto>; rel="next"');
+        $this->getJson($url.'&type=hashtag&limit=2&after=foto')->assertOk()->assertHeaderMissing('Link')
+            ->assertExactJson(['hashtags' => [$tags[1], ['hashtagName' => 'fotografia', 'followStatus' => 'none']], 'hasMore' => ['hashtags' => false]]);
+        $this->getJson($url.'&type=profile')->assertOk()->assertExactJson(['profiles' => [], 'hasMore' => ['profiles' => false]]);
+        $this->getJson('/rest/v1/search?q=missing&type=hashtag')->assertOk()->assertExactJson(['hashtags' => [], 'hasMore' => ['hashtags' => false]]);
     }
 
     public function test_trending_uses_web_counts_window_and_order_and_revalidates_for_another_viewer(): void

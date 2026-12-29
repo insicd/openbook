@@ -597,8 +597,14 @@ La prima integrazione riusa `PeopleSearchQuery`, condivisa dalla ricerca per
 parole chiave e dai suggerimenti Web. Include persone, bot remoti, feed e
 community secondo gli stessi controlli di visibilità, pertinenza e stato.
 Sono ricercabili sia i profili locali sia quelli remoti già noti all'istanza,
-anche tramite handle. Si riusano soglia minima e limite della ricerca Web
-completa. I risultati sono limitati e senza paginazione in questa fase.
+anche tramite handle. La soglia minima è condivisa con il web. Senza tipo il
+server sceglie la dimensione dell’anteprima (oggi il limite web con un tetto
+REST di 25 per sezione). Ogni array ha un flag in `hasMore`, calcolato
+leggendo una riga in più. Con `type` valgono i limiti delle collezioni (20/100)
+e `Link` indica la pagina successiva. Il cursore `after` identifica un profilo
+per UUID o un hashtag per nome canonico. La query verifica la corrispondenza e
+la visibilità del riferimento prima di riprendere da priorità e chiave univoca
+(username e dominio per i profili, nome per gli hashtag).
 La risoluzione federata e l'importazione da URL del flusso Web sono operazioni
 distinte dalla ricerca per parole chiave esposta qui.
 

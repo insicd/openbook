@@ -28,13 +28,10 @@ final class HashtagController extends Controller
     public function mine(Request $request, HashtagQuery $hashtags): Response
     {
         $parameters = $this->pageParameters($request, [
-            'after' => ['sometimes', 'required', 'string', 'lowercase'],
+            'after' => $this->hashtagCursorRules(),
             'sort' => ['sometimes', 'in:hashtagName'],
             'direction' => ['sometimes', 'in:asc'],
         ]);
-        if (isset($parameters['after']) && ! Hashtag::isValidName($parameters['after'])) {
-            $this->invalid(['after' => ['Use the canonical hashtag name.']]);
-        }
         $page = $hashtags->followed($request->user()->actor, $parameters['after'] ?? null, $parameters['limit']);
 
         return $this->pageResponse($request, $page, $parameters, function (Hashtag $tag) use ($request) {

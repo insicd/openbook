@@ -932,7 +932,7 @@
       "get": {
         "operationId": "search",
         "summary": "Search entities",
-        "description": "Searches profiles and hashtags by default. With type, only the matching section is returned. Each section has its own result limit (ten by default), without pagination. Authentication and visibility checks precede conditional responses.",
+        "description": "Without type, the server selects a preview of up to 25 results per category. Section sizes may vary independently. To browse a category, repeat the query with type and follow the next link. Typed results are ordered by relevance. Only typed searches accept limit and after. Authentication and visibility checks precede conditional responses.",
         "tags": [
           "Search"
         ],
@@ -958,6 +958,19 @@
                 "profile",
                 "hashtag"
               ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CollectionLimit",
+            "description": "Maximum page size for a single category. Requires type."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Exclusive cursor for the same query and type. Use the last personId for profile or canonical hashtagName for hashtag. An unavailable or unrelated cursor returns 422.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -992,6 +1005,10 @@
               },
               "Content-Language": {
                 "$ref": "#/components/headers/ContentLanguage"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink",
+                "description": "Present only for a typed search with more matches. Follow this URL to retrieve the next page."
               }
             },
             "content": {
@@ -1011,7 +1028,20 @@
                       "items": {
                         "$ref": "#/components/schemas/Hashtag"
                       },
-                      "description": "Known tags containing the term, ignoring a leading number sign. Exact matches come first, followed by alphabetical order."
+                      "description": "Known tags containing the term, ignoring a leading number sign. With type=hashtag, exact matches come first, followed by alphabetical order."
+                    },
+                    "hasMore": {
+                      "type": "object",
+                      "description": "One flag for each returned array. True means more matches exist in that category. For a preview, start a typed search from the beginning.",
+                      "properties": {
+                        "profiles": {
+                          "type": "boolean"
+                        },
+                        "hashtags": {
+                          "type": "boolean"
+                        }
+                      },
+                      "minProperties": 1
                     }
                   },
                   "anyOf": [
@@ -1025,6 +1055,9 @@
                         "hashtags"
                       ]
                     }
+                  ],
+                  "required": [
+                    "hasMore"
                   ]
                 },
                 "example": {
@@ -1042,7 +1075,11 @@
                       "hashtagName": "alexandra",
                       "followStatus": "none"
                     }
-                  ]
+                  ],
+                  "hasMore": {
+                    "profiles": true,
+                    "hashtags": false
+                  }
                 }
               }
             }
@@ -1065,6 +1102,10 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/CollectionVary"
+              },
+              "Link": {
+                "$ref": "#/components/headers/CollectionNextLink",
+                "description": "Present only for a typed search with more matches. Follow this URL to retrieve the next page."
               }
             }
           },

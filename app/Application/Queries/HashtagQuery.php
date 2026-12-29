@@ -27,6 +27,10 @@ final class HashtagQuery
     /** @param Collection<int, Hashtag> $tags */
     public function annotateFollowState(Collection $tags, Actor $viewer): void
     {
+        if ($tags->isEmpty()) {
+            return;
+        }
+
         $followed = DB::table('hashtag_follows')
             ->where('actor_id', $viewer->id)
             ->whereIn('hashtag_id', $tags->pluck('id'))

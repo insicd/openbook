@@ -5,8 +5,8 @@ namespace App\Application\Queries;
 use App\Domain\Accounts\User;
 use App\Federation\Actors\Actor;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Support\Collection;
 
 /**
  * Profili conosciuti dall'istanza (persone, bot, feed RSS e community),
@@ -15,14 +15,14 @@ use Illuminate\Support\Collection;
  */
 final class PeopleSearchQuery
 {
-    /** @return Collection<int, Actor> */
-    public function search(string $input, int $limit, int $minLength = 2): Collection
+    /** @return Collection<int, Actor>|null */
+    public function search(string $input, int $limit, int $minLength = 2, ?string $after = null): ?Collection
     {
         $term = preg_replace('/\s+/u', ' ', trim($input)) ?? trim($input);
         $term = ltrim($term, '@');
 
         if ($term === '' || mb_strlen($term) < $minLength || str_starts_with($term, '#')) {
-            return collect();
+            return $after === null ? new Collection : null;
         }
 
         $query = Actor::query()
@@ -73,8 +73,9 @@ final class PeopleSearchQuery
             $username = mb_strtolower($handle[1]);
             $domain = mb_strtolower($handle[2]);
             $query->where('actors.preferred_username', $username)
-                ->whereRaw("actors.domain LIKE ? ESCAPE '!'", [$this->prefix($domain)])
-                ->orderByRaw('case when actors.domain = ? then 0 else 1 end', [$domain]);
+                ->whereRaw("actors.domain LIKE ? ESCAPE '!'", [$this->prefix($domain)]);
+            $rank = 'case when actors.domain = ? then 0 else 1 end';
+            $bindings = [$domain];
         } else {
             $username = mb_strtolower($term);
             $usernamePrefix = $this->prefix($username);
@@ -90,22 +91,21 @@ final class PeopleSearchQuery
                         $query->where('actors.type', Actor::TYPE_FEED)
                             ->whereRaw("actors.summary LIKE ? ESCAPE '!'", [$nameContains]);
                     });
-            })->orderByRaw(
-                "case when actors.preferred_username = ? then 0
+            });
+            $rank = "case when actors.preferred_username = ? then 0
                     when actors.preferred_username LIKE ? ESCAPE '!' then 1
                     when {$displayName} LIKE ? ESCAPE '!' then 2
                     when {$displayName} LIKE ? ESCAPE '!' then 3
                     when actors.preferred_username LIKE ? ESCAPE '!' then 4
-                    else 5 end",
-                [$username, $usernamePrefix, $namePrefix, $nameContains, $usernameContains],
-            );
+                    else 5 end";
+            $bindings = [$username, $usernamePrefix, $namePrefix, $nameContains, $usernameContains];
         }
 
-        $actors = $query
-            ->orderBy('actors.preferred_username')
-            ->orderBy('actors.domain')
-            ->limit($limit)
-            ->get();
+        $actors = RankedSearch::get($query, $rank, $bindings,
+            ['actors.preferred_username', 'actors.domain'], $limit, $after, 'actors.id');
+        if ($actors === null) {
+            return null;
+        }
 
         $actors->filter(fn (Actor $actor): bool => $actor->isLocal() && $actor->isGroup())
             ->loadMissing(['community' => fn (HasOne $relation): HasOne => $relation->chaperone('actor')]);

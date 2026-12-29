@@ -20,6 +20,9 @@ la [roadmap](docs/roadmap.md).
 
 ### Added
 
+- **Ricerca nelle app** — Le app possono indicare quando ci sono altri
+  risultati e mostrare tutti i profili o gli hashtag corrispondenti,
+  una pagina alla volta.
 - **Informazioni per le app** — Le app possono identificare il software e la
   versione del server. Prima di inviare un post possono verificare
   quali formati accetta il server, la durata massima dei video e il supporto

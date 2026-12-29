@@ -7,6 +7,7 @@
 | Collection | Boundary and size | Order |
 | --- | --- | --- |
 | Followers, following and incoming requests | `after` = last personId; `limit` defaults to 20, maximum 100 | `sort=personId`; `direction=asc` default, or `desc` |
+| `/search` with `type` | `after` = last personId or hashtagName, `limit` 20/100 | Relevance |
 | `/me/hashtags` | `after` = last hashtagName, `limit` 20/100 | `sort=hashtagName`, `direction=asc` |
 | `/me/posts`, `/posts?engine=world`, and `/hashtags/{tag}/posts` | `after` = last postId; `limit` 20/100 | `sort=postPublishedAt`; `direction=desc` |
 | `/posts?engine=timeline` | `after` + `afterAt`; `limit` 20/100 | `sort=postTimelineAt`; `direction=desc` |
@@ -75,7 +76,11 @@ clear membership in the specified collection and return `204`.
 `GET /rest/v1/search?q=alex` returns one array per entity type searched.
 The optional `type` parameter restricts the search to one entity type.
 By default the response contains both `profiles` and `hashtags`. Each section
-is an empty array when there are no matches. The limit applies per section.
+is an empty array when there are no matches. The server selects up to
+25 matches per category. Section sizes may vary. Each returned array has a
+corresponding flag in `hasMore`. For example, `hasMore.profiles: true` means
+more profiles match. Start a new search with `type=profile` to browse them
+from the first page.
 
 - `type=profile` returns only `profiles` as `PersonReference` entries. Search
   known people, applications, feeds and groups by name, username or handle.
@@ -83,9 +88,14 @@ is an empty array when there are no matches. The limit applies per section.
   `/rest/v1/search?q=%23photo&type=hashtag` finds names containing photo.
   An exact match comes first, then the remaining names in alphabetical order.
 
-The query is required. The instance sets the minimum query length and result
-limit. The defaults are two characters and ten results. This operation returns
-a single set of results and supports private ETag revalidation.
+Only typed searches accept `limit` (1 to 100, default 20) and `after`.
+When the category flag is true, follow the `Link` header with `rel="next"`.
+The cursor is the last result’s `personId` or canonical `hashtagName`.
+If the reference is unavailable for that search, the server returns 422.
+Restart from the first page.
+
+The query is required. The instance sets the minimum query length.
+Search supports private ETag revalidation.
 
 ## Personal blocks
 

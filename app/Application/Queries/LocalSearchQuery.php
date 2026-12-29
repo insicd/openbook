@@ -10,6 +10,7 @@ use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Http\Controllers\SearchController;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -244,26 +245,19 @@ final class LocalSearchQuery
     }
 
     /**
-     * @return Collection<int, Hashtag>
+     * @return Models<int, Hashtag>|null
      */
-    public function hashtags(string $normalizedTerm, int $limit): Collection
+    public function hashtags(string $normalizedTerm, int $limit, ?string $after = null): ?Models
     {
         if ($normalizedTerm === '') {
-            return collect();
+            return $after === null ? new Models : null;
         }
 
-        $pattern = $this->likePattern($normalizedTerm);
+        $query = Hashtag::query()->select(['id', 'name']);
+        $this->whereContains($query, 'name', $this->likePattern($normalizedTerm));
 
-        return Hashtag::query()
-            ->select(['id', 'name'])
-            ->where(function ($query) use ($pattern) {
-                $this->whereContains($query, 'name', $pattern);
-            })
-            // Match esatto in cima quando si cerca "#tag" o "tag".
-            ->orderByRaw('case when name = ? then 0 else 1 end', [$normalizedTerm])
-            ->orderBy('name')
-            ->limit($limit)
-            ->get();
+        return RankedSearch::get($query, 'case when name = ? then 0 else 1 end',
+            [$normalizedTerm], ['name'], $limit, $after, 'name');
     }
 
     /** @return Collection<int, Event> */

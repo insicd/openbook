@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rest;
 
 use App\Application\Services\CommunityRegistrar;
+use App\Domain\Posts\Hashtag;
 use App\Federation\Actors\Actor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -42,9 +43,9 @@ class SearchTest extends TestCase
             array_column($response->json('profiles'), 'personId'),
         );
 
-        $this->get('/rest/v1/search?q=garden&type=profile')->assertOk()->assertExactJson(['profiles' => $response->json('profiles')]);
+        $this->get('/rest/v1/search?q=garden&type=profile')->assertOk()->assertExactJson(['profiles' => $response->json('profiles'), 'hasMore' => ['profiles' => false]]);
         $this->get('/rest/v1/search?q='.rawurlencode('@gardenbot@social.example'))->assertOk()
-            ->assertExactJson(['hashtags' => [], 'profiles' => [[
+            ->assertExactJson(['hasMore' => ['profiles' => false, 'hashtags' => false], 'hashtags' => [], 'profiles' => [[
                 'personId' => $bot->id,
                 'personUsername' => 'gardenbot',
                 'personDomain' => 'social.example',
@@ -67,7 +68,7 @@ class SearchTest extends TestCase
             'is_private' => true,
         ]);
 
-        $this->get('/rest/v1/search?q=garden')->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => []]);
+        $this->get('/rest/v1/search?q=garden')->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => [], 'hasMore' => ['profiles' => false, 'hashtags' => false]]);
     }
 
     public function test_community_avatars_are_loaded_in_a_single_query(): void
@@ -119,9 +120,75 @@ class SearchTest extends TestCase
         $this->withHeader('If-None-Match', $etag)->get($url)->assertNotModified();
 
         $person->update(['discoverable' => false]);
-        $this->get($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => []]);
+        $this->get($url)->assertOk()->assertExactJson(['profiles' => [], 'hashtags' => [], 'hasMore' => ['profiles' => false, 'hashtags' => false]]);
         $this->withoutHeader('Authorization')->get($url)->assertUnauthorized()
             ->assertHeader('WWW-Authenticate', 'Bearer');
+    }
+
+    public function test_preview_caps_each_section_independently_and_typed_search_uses_collection_limits(): void
+    {
+        config(['openbook.search.per_section' => 1500]);
+        for ($i = 0; $i < 25; $i++) {
+            $this->remoteActor('garden'.$i, Actor::TYPE_PERSON);
+            Hashtag::create(['name' => 'garden'.$i]);
+        }
+        Hashtag::create(['name' => 'gardenextra']);
+        $url = '/rest/v1/search?q=garden';
+        $this->getJson($url)->assertOk()->assertHeaderMissing('Link')
+            ->assertJsonCount(25, 'profiles')->assertJsonCount(25, 'hashtags')
+            ->assertJsonPath('hasMore.profiles', false)->assertJsonPath('hasMore.hashtags', true);
+        $this->getJson($url.'&type=profile')->assertOk()->assertJsonCount(20, 'profiles')
+            ->assertJsonPath('hasMore.profiles', true)->assertHeader('Link');
+        $this->getJson($url.'&type=hashtag&limit=100')->assertOk()->assertJsonCount(26, 'hashtags')
+            ->assertJsonPath('hasMore.hashtags', false)->assertHeaderMissing('Link');
+    }
+
+    public function test_profile_pages_follow_rank_and_recheck_anchor_visibility(): void
+    {
+        $exact = $this->remoteActor('garden', Actor::TYPE_PERSON);
+        $sameRank = $this->remoteActor('gardenbot', Actor::TYPE_PERSON);
+        $prefix = $this->remoteActor('gardens', Actor::TYPE_PERSON);
+        $other = $this->remoteActor('agarden', Actor::TYPE_PERSON);
+        $url = '/rest/v1/search?q=garden&type=profile&limit=1';
+        foreach ([$exact, $sameRank, $prefix] as $actor) {
+            $response = $this->getJson($url)->assertOk()->assertJsonPath('profiles.0.personId', $actor->id)
+                ->assertJsonPath('hasMore', ['profiles' => true])->assertJsonMissingPath('hashtags');
+            $this->assertMatchesRegularExpression('/^<(.+)>; rel="next"$/', $response->headers->get('Link'));
+            $url = explode('>', substr($response->headers->get('Link'), 1))[0];
+            $this->assertStringContainsString('after='.$actor->id, $url);
+        }
+        $this->getJson($url)->assertOk()->assertJsonPath('profiles.0.personId', $other->id)
+            ->assertJsonPath('hasMore', ['profiles' => false])->assertHeaderMissing('Link');
+        $prefix->update(['discoverable' => false]);
+        $this->getJson($url)->assertUnprocessable()->assertJsonStructure(['errors' => ['after']]);
+    }
+
+    public function test_matching_usernames_on_different_domains_paginate_and_revalidate_the_next_link(): void
+    {
+        $first = $this->remoteActor('garden', Actor::TYPE_PERSON);
+        $second = $this->remoteActor('other', Actor::TYPE_PERSON);
+        $second->update(['preferred_username' => 'garden', 'domain' => 'social.example.org']);
+        $url = '/rest/v1/search?q=garden%40social.example&type=profile&limit=1';
+        $page = $this->getJson($url)->assertOk()->assertJsonPath('profiles.0.personId', $first->id)
+            ->assertJsonPath('hasMore.profiles', true)->assertHeader('Link');
+        $headers = ['If-None-Match' => $page->headers->get('ETag')];
+        $this->getJson($url, $headers)->assertNotModified()->assertHeader('Link', $page->headers->get('Link'));
+        $this->getJson($url.'&after='.$first->id)->assertOk()->assertJsonPath('profiles.0.personId', $second->id)
+            ->assertJsonPath('hasMore.profiles', false)->assertHeaderMissing('Link');
+
+        $second->update(['discoverable' => false]);
+        $this->getJson($url, $headers)->assertOk()->assertJsonPath('hasMore.profiles', false)->assertHeaderMissing('Link');
+    }
+
+    public function test_invalid_parameters_and_unrelated_anchors_are_rejected(): void
+    {
+        $other = $this->remoteActor('other', Actor::TYPE_PERSON);
+        Hashtag::create(['name' => 'other']);
+        foreach (['limit=1', 'after=garden', 'type=profile&limit=101', 'type=hashtag&limit=0',
+            'type=profile&after=invalid', 'type=profile&after='.$other->id, 'type=hashtag&after=other',
+            'type=hashtag&after[]=garden', 'type=hashtag&after=bad-tag', 'type=hashtag&after=Garden'] as $query) {
+            $this->getJson('/rest/v1/search?q=garden&'.$query)->assertUnprocessable();
+        }
     }
 
     private function remoteActor(string $username, string $type): Actor

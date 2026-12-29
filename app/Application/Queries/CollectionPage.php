@@ -17,6 +17,11 @@ final class CollectionPage
         $this->items = ($backwards ? $items->reverse() : $items)->values();
     }
 
+    public function hasMore(): bool
+    {
+        return $this->nextCursor !== null;
+    }
+
     public function nextUrl(string $url, array $query = []): ?string
     {
         return $this->nextCursor === null

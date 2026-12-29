@@ -37,7 +37,11 @@ trait PaginatesRestCollections
             $this->invalid([$cursor => ['The reference item is unavailable in this list.']]);
         }
 
-        $response = response()->json($page->items->map($serialize));
+        return $this->withNextLink($request, response()->json($page->items->map($serialize)), $page, $parameters);
+    }
+
+    protected function withNextLink(Request $request, Response $response, CollectionPage $page, array $parameters): Response
+    {
         $next = $page->nextUrl($request->url(), $parameters);
         if ($next !== null) {
             $response->headers->set('Link', '<'.$next.'>; rel="next"');
