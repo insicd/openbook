@@ -25,48 +25,7 @@ final class PeopleSearchQuery
             return $after === null ? new Collection : null;
         }
 
-        $query = Actor::query()
-            ->select('actors.*')
-            ->with('user.profile')
-            ->leftJoin('users', 'users.id', '=', 'actors.user_id')
-            ->leftJoin('user_settings', 'user_settings.user_id', '=', 'users.id')
-            ->leftJoin('profiles', 'profiles.user_id', '=', 'users.id')
-            ->leftJoin('communities', 'communities.actor_id', '=', 'actors.id')
-            ->whereIn('actors.type', [
-                Actor::TYPE_PERSON,
-                Actor::TYPE_APPLICATION,
-                Actor::TYPE_FEED,
-                Actor::TYPE_GROUP,
-            ])
-            ->where('actors.status', Actor::STATUS_ACTIVE)
-            ->where(function (Builder $query): void {
-                $query->where('actors.is_local', true)
-                    ->orWhere('actors.remote_suspended', false);
-            })
-            ->where(function (Builder $query): void {
-                $query->where(function (Builder $query): void {
-                    $query->where('actors.type', Actor::TYPE_PERSON)
-                        ->where('actors.is_local', true)
-                        ->where('users.status', User::STATUS_ACTIVE)
-                        ->where('user_settings.discoverable', true);
-                })->orWhere(function (Builder $query): void {
-                    $query->where('actors.type', Actor::TYPE_PERSON)
-                        ->where('actors.is_local', false)
-                        ->where('actors.discoverable', true);
-                })->orWhere(function (Builder $query): void {
-                    $query->where('actors.type', Actor::TYPE_APPLICATION)
-                        ->where('actors.is_local', false);
-                })->orWhere(function (Builder $query): void {
-                    $query->where('actors.type', Actor::TYPE_FEED);
-                })->orWhere(function (Builder $query): void {
-                    $query->where('actors.type', Actor::TYPE_GROUP)
-                        ->where(function (Builder $query): void {
-                            $query->where('actors.is_local', false)
-                                ->orWhere('communities.is_private', false);
-                        });
-                });
-            });
-
+        $query = $this->profiles();
         $displayName = "case when actors.is_local = 1 and actors.type = '".Actor::TYPE_PERSON."' then profiles.display_name else actors.name end";
 
         if (preg_match('/^([^@\s]+)@([^@\s]*)$/u', $term, $handle) === 1) {
@@ -111,6 +70,59 @@ final class PeopleSearchQuery
             ->loadMissing(['community' => fn (HasOne $relation): HasOne => $relation->chaperone('actor')]);
 
         return $actors;
+    }
+
+    /** @return Collection<int, Actor> */
+    public function resolvedProfile(?Actor $actor): Collection
+    {
+        return $actor === null ? new Collection : $this->profiles($actor)->get();
+    }
+
+    /** @return Builder<Actor> */
+    private function profiles(?Actor $resolved = null): Builder
+    {
+        return Actor::query()
+            ->when($resolved !== null, fn (Builder $query) => $query->whereKey($resolved->id))
+            ->select('actors.*')
+            ->with('user.profile')
+            ->leftJoin('users', 'users.id', '=', 'actors.user_id')
+            ->leftJoin('user_settings', 'user_settings.user_id', '=', 'users.id')
+            ->leftJoin('profiles', 'profiles.user_id', '=', 'users.id')
+            ->leftJoin('communities', 'communities.actor_id', '=', 'actors.id')
+            ->whereIn('actors.type', [
+                Actor::TYPE_PERSON,
+                Actor::TYPE_APPLICATION,
+                Actor::TYPE_FEED,
+                Actor::TYPE_GROUP,
+            ])
+            ->where('actors.status', Actor::STATUS_ACTIVE)
+            ->where(function (Builder $query): void {
+                $query->where('actors.is_local', true)
+                    ->orWhere('actors.remote_suspended', false);
+            })
+            ->where(function (Builder $query) use ($resolved): void {
+                $query->where(function (Builder $query) use ($resolved): void {
+                    $query->where('actors.type', Actor::TYPE_PERSON)
+                        ->where('actors.is_local', true)
+                        ->where('users.status', User::STATUS_ACTIVE)
+                        ->when($resolved === null, fn (Builder $query) => $query->where('user_settings.discoverable', true));
+                })->orWhere(function (Builder $query) use ($resolved): void {
+                    $query->where('actors.type', Actor::TYPE_PERSON)
+                        ->where('actors.is_local', false)
+                        ->when($resolved === null, fn (Builder $query) => $query->where('actors.discoverable', true));
+                })->orWhere(function (Builder $query): void {
+                    $query->where('actors.type', Actor::TYPE_APPLICATION)
+                        ->where('actors.is_local', false);
+                })->orWhere(function (Builder $query): void {
+                    $query->where('actors.type', Actor::TYPE_FEED);
+                })->orWhere(function (Builder $query): void {
+                    $query->where('actors.type', Actor::TYPE_GROUP)
+                        ->where(function (Builder $query): void {
+                            $query->where('actors.is_local', false)
+                                ->orWhere('communities.is_private', false);
+                        });
+                });
+            });
     }
 
     private function prefix(string $term): string

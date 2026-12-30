@@ -8,12 +8,14 @@ use App\Application\Queries\HashtagQuery;
 use App\Application\Queries\LocalSearchQuery;
 use App\Application\Queries\PeopleSearchQuery;
 use App\Domain\Posts\Hashtag;
+use App\Federation\Actors\ActorHandleResolver;
 use App\Http\Controllers\Concerns\PaginatesRestCollections;
 use App\Http\Controllers\Concerns\ValidatesHashtag;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Rest\V1\HashtagResource;
 use App\Http\Resources\Rest\V1\PersonReferenceResource;
 use App\Http\Resources\Rest\V1\PostResource;
+use App\Http\Support\FederatedHandleParser;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,6 +26,7 @@ final class SearchController extends Controller
     public function __invoke(
         Request $request,
         PeopleSearchQuery $peopleSearch,
+        ActorHandleResolver $handles,
         LocalSearchQuery $local,
         HashtagQuery $hashtags,
         CollectionPagination $pagination,
@@ -31,6 +34,7 @@ final class SearchController extends Controller
         $minLength = (int) config('openbook.search.min_length', 2);
         $rules = [
             'q' => ['required', 'string', 'min:'.$minLength],
+            'resolve' => ['sometimes', 'in:true,false,1,0'],
             'type' => ['sometimes', 'string', 'in:profile,hashtag,post'],
         ];
         if (! $request->query->has('type')) {
@@ -47,7 +51,15 @@ final class SearchController extends Controller
         $viewer = $request->user()->actor;
         $results = [];
         if ($type === null || $type === 'profile') {
-            $profiles = $peopleSearch->search($query, $limit + 1, $minLength, $after);
+            $handle = in_array($parameters['resolve'] ?? 'false', ['true', '1'], true)
+                ? FederatedHandleParser::exactAddress($query)
+                : null;
+            if ($handle !== null && $after !== null) {
+                $this->invalid(['after' => ['An exact profile lookup has no next page.']]);
+            }
+            $profiles = $handle !== null
+                ? $peopleSearch->resolvedProfile($handles->resolve(...$handle))
+                : $peopleSearch->search($query, $limit + 1, $minLength, $after);
             if ($profiles === null) {
                 $this->invalid(['after' => ['The reference profile is unavailable in this search.']]);
             }

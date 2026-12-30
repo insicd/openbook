@@ -10,7 +10,7 @@ use App\Domain\Feeds\FeedImporter;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
-use App\Federation\Actors\LocalActorResolver;
+use App\Federation\Actors\ActorHandleResolver;
 use App\Federation\Actors\RemoteActorResolver;
 use App\Federation\Events\RemoteEventUrlResolver;
 use App\Federation\Inbox\RemoteNoteDocumentFetcher;
@@ -45,7 +45,7 @@ class SearchController extends Controller
         private readonly RemoteEventUrlResolver $eventResolver,
         private readonly RemotePostUrlResolver $postResolver,
         private readonly RemoteNoteDocumentFetcher $activityPubDocuments,
-        private readonly LocalActorResolver $localActors,
+        private readonly ActorHandleResolver $handles,
         private readonly LocalSearchQuery $localSearch,
         private readonly PeopleSearchQuery $peopleSearch,
         private readonly FeedDiscoverer $feedDiscoverer,
@@ -76,7 +76,7 @@ class SearchController extends Controller
             return $this->resolveHttpUrl($query, $request->user()?->actor);
         }
 
-        $handle = $this->extractHandle($query);
+        $handle = FederatedHandleParser::parse($query);
 
         if ($handle !== null) {
             return $this->resolveHandle($handle);
@@ -190,7 +190,7 @@ class SearchController extends Controller
                 return $response;
             }
         }
-        $actor = $this->lookupHandle($handle);
+        $actor = $this->handles->resolve(...$handle);
 
         return $actor !== null ? redirect()->to($actor->profileUrl()) : null;
     }
@@ -210,20 +210,6 @@ class SearchController extends Controller
         }
 
         return ! str_contains($handle[0], '.');
-    }
-
-    /**
-     * @param  array{0: string, 1: string}  $handle
-     */
-    private function lookupHandle(array $handle): ?Actor
-    {
-        [$username, $domain] = $handle;
-
-        if (strcasecmp($domain, (string) config('openbook.domain')) === 0) {
-            return $this->localActors->findByUsername($username);
-        }
-
-        return $this->resolver->resolveByHandle($username.'@'.$domain);
     }
 
     /**
@@ -247,7 +233,7 @@ class SearchController extends Controller
     {
         $domain = $handle[1];
 
-        $actor = $this->lookupHandle($handle);
+        $actor = $this->handles->resolve(...$handle);
 
         if ($actor === null) {
             $isLocal = strcasecmp($domain, (string) config('openbook.domain')) === 0;
@@ -260,13 +246,5 @@ class SearchController extends Controller
         }
 
         return redirect()->to($actor->profileUrl());
-    }
-
-    /**
-     * @return array{0: string, 1: string}|null
-     */
-    private function extractHandle(string $query): ?array
-    {
-        return FederatedHandleParser::parse($query);
     }
 }

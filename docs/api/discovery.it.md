@@ -99,6 +99,14 @@ partendo dalla prima pagina.
   blocchi e indicizzazione.
   I messaggi delle conversazioni private sono esclusi.
 
+Per i suggerimenti durante la digitazione ometti `resolve`. Quando l’utente
+conferma un indirizzo completo, usa
+`GET /rest/v1/search?q=%40alex%40social.example&resolve=true`, anche con
+`type=profile`. Il server può contattare l’istanza remota e trovare un profilo
+non elencato o ancora sconosciuto. La sezione dei profili contiene al massimo
+la corrispondenza esatta. Ometti `after` per questa richiesta. Parole chiave,
+URL, hashtag e post continuano a usare la ricerca locale.
+
 Solo con `type` puoi usare `limit` (da 1 a 100, predefinito 20) e `after`.
 Se il flag della categoria è vero, segui il collegamento `Link` con
 `rel="next"`. Il cursore è il `personId`, il nome canonico `hashtagName` o il `postId`

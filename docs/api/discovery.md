@@ -93,6 +93,13 @@ from the first page.
   single post. The same visibility, blocking and indexing rules as on the
   website apply. Private conversation messages are excluded.
 
+For autocomplete, leave `resolve` off. When a user submits a full address,
+use `GET /rest/v1/search?q=%40alex%40social.example&resolve=true`, optionally
+with `type=profile`. The server can contact the remote instance and find an
+unlisted or previously unknown profile. The profiles array contains at most
+one exact match. Do not send `after` for this lookup. Keywords, URLs, hashtags
+and posts still use local search.
+
 Only typed searches accept `limit` (1 to 100, default 20) and `after`.
 When the category flag is true, follow the `Link` header with `rel="next"`.
 The cursor is the last result’s `personId`, canonical `hashtagName` or `postId`.

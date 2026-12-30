@@ -615,8 +615,11 @@ riprende dalla data di pubblicazione e dall’UUID in ordine decrescente.
 La risposta usa la stessa risorsa `Post` delle altre collezioni REST,
 incluse le citazioni visibili.
 
-La risoluzione federata e l'importazione da URL del flusso Web sono operazioni
-distinte dalla ricerca per parole chiave esposta qui.
+La ricerca è locale durante la digitazione. Su conferma esplicita, `resolve=true`
+con un indirizzo completo usa lo stesso `ActorHandleResolver` del web.
+Solo per il profilo risolto si omette il filtro di reperibilità. Restano i
+controlli di stato e visibilità. La sezione profili non ha pagine successive.
+L’importazione da URL resta sul web.
 
 La rotta eredita autenticazione Bearer, scope `api` e limiti REST. Usa Problem
 Details per input invalidi ed ETag privato calcolato dopo aver rieseguito la

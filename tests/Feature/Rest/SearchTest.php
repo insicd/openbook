@@ -4,6 +4,7 @@ namespace Tests\Feature\Rest;
 
 use App\Application\Services\CommunityRegistrar;
 use App\Domain\Messaging\Conversation;
+use App\Domain\Moderation\DomainBlock;
 use App\Domain\Posts\Hashtag;
 use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
@@ -13,12 +14,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Passport\Passport;
 use Tests\Concerns\CreatesAccounts;
+use Tests\Concerns\CreatesRemoteActors;
 use Tests\Concerns\UsesPassportKeys;
 use Tests\TestCase;
 
 class SearchTest extends TestCase
 {
-    use CreatesAccounts, RefreshDatabase, UsesPassportKeys;
+    use CreatesAccounts, CreatesRemoteActors, RefreshDatabase, UsesPassportKeys;
 
     protected function setUp(): void
     {
@@ -27,6 +29,67 @@ class SearchTest extends TestCase
         Passport::actingAs($this->createFullAccount('searchviewer'), ['api'], 'rest');
         $this->withToken('test-token');
         Http::preventStrayRequests();
+    }
+
+    public function test_explicit_lookup_finds_an_unknown_remote_person_without_listing_them_in_autocomplete(): void
+    {
+        $key = $this->createRemoteActor('key')->key->public_key;
+        $uri = 'https://social.example/users/hidden';
+        Http::fake([
+            'https://social.example/.well-known/webfinger?resource='.urlencode('acct:hidden@social.example') => [
+                'links' => [['rel' => 'self', 'type' => 'application/activity+json', 'href' => $uri]],
+            ],
+            $uri => [
+                '@context' => 'https://www.w3.org/ns/activitystreams', 'id' => $uri,
+                'type' => 'Person', 'preferredUsername' => 'hidden', 'inbox' => $uri.'/inbox',
+                'discoverable' => false,
+                'publicKey' => ['id' => $uri.'#key', 'owner' => $uri, 'publicKeyPem' => $key],
+            ],
+        ]);
+        $url = '/rest/v1/search?q='.rawurlencode('@hidden@social.example');
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertNothingSent();
+        $this->getJson($url.'&resolve=true')->assertOk()->assertJsonCount(1, 'profiles')
+            ->assertJsonPath('profiles.0.personUsername', 'hidden')->assertJsonPath('hasMore.profiles', false)
+            ->assertJsonStructure(['hashtags', 'posts']);
+        Http::assertSentCount(2);
+        $actor = Actor::where('uri', $uri)->firstOrFail();
+        $this->getJson($url.'&resolve=false')->assertOk()->assertJsonCount(0, 'profiles');
+        $this->getJson($url.'&type=profile&resolve=true')->assertOk()->assertHeaderMissing('Link')
+            ->assertJsonPath('profiles.0.personId', $actor->id);
+        $actor->update(['remote_suspended' => true]);
+        $this->getJson($url.'&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+    }
+
+    public function test_explicit_local_lookup_preserves_private_group_visibility(): void
+    {
+        $owner = $this->createFullAccount('hiddenowner');
+        $owner->settings->update(['discoverable' => false]);
+        app(CommunityRegistrar::class)->register($owner, ['slug' => 'secretgarden', 'name' => 'Secret', 'is_private' => true]);
+        $url = '/rest/v1/search?type=profile&resolve=true&q=';
+        $domain = '@'.config('openbook.domain');
+        $this->getJson($url.'hiddenowner'.$domain)->assertOk()->assertJsonPath('profiles.0.personId', $owner->actor->id);
+        $this->getJson($url.'secretgarden'.$domain)->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertNothingSent();
+    }
+
+    public function test_only_explicit_exact_profile_lookups_use_federation(): void
+    {
+        Http::fake(['*' => Http::response([], 404)]);
+        $url = '/rest/v1/search?q=missing@social.example';
+        $this->getJson($url.'&resolve=maybe')->assertUnprocessable();
+        $this->getJson($url.'&type=profile&resolve=true&after='.fake()->uuid())->assertUnprocessable();
+        foreach (['post', 'hashtag'] as $type) {
+            $this->getJson($url.'&resolve=true&type='.$type)->assertOk();
+        }
+        DomainBlock::query()->create(['domain' => 'blocked.example']);
+        $this->getJson('/rest/v1/search?q=user@blocked.example&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+        foreach (['garden', '@user@', 'https://social.example/@user', 'user@social.example/path'] as $term) {
+            $this->getJson('/rest/v1/search?resolve=true&q='.rawurlencode($term))->assertOk();
+        }
+        Http::assertNothingSent();
+        $this->getJson($url.'&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertSentCount(1);
     }
 
     public function test_search_includes_all_searchable_profile_types_in_web_search_order(): void
