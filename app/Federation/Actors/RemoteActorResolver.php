@@ -509,14 +509,14 @@ final class RemoteActorResolver
         }
 
         foreach ($document['links'] as $link) {
-            if (! is_array($link) || ! isset($link['href']) || ! is_string($link['href'])) {
+            if (! is_array($link) || ($link['rel'] ?? null) !== 'self'
+                || ! is_string($link['href'] ?? null) || trim($link['href']) === ''
+                || ! is_string($link['type'] ?? null)) {
                 continue;
             }
 
-            $type = (string) ($link['type'] ?? '');
-            $rel = (string) ($link['rel'] ?? '');
-
-            if ($rel === 'self' && (str_contains($type, 'activity+json') || str_contains($type, 'ld+json'))) {
+            $type = $link['type'];
+            if (str_contains($type, 'activity+json') || str_contains($type, 'ld+json')) {
                 return $link['href'];
             }
         }

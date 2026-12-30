@@ -338,6 +338,7 @@ class RemoteActorResolverTest extends TestCase
             'https://remoto.example/.well-known/webfinger*' => Http::response([
                 'subject' => 'acct:walt@remoto.example',
                 'links' => [
+                    ['rel' => 'self', 'type' => ['application/activity+json'], 'href' => self::ACTOR_URI],
                     ['rel' => 'self', 'type' => 'application/activity+json', 'href' => self::ACTOR_URI],
                 ],
             ], 200, ['Content-Type' => 'application/jrd+json']),

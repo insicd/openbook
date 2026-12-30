@@ -25,7 +25,8 @@ la [roadmap](docs/roadmap.md).
   fino a 20 risultati per categoria e caricare altre pagine di profili,
   hashtag o post. I risultati escludono i post degli account sospesi dal
   server di origine. Con l’indirizzo completo le app possono trovare anche
-  profili non elencati o ancora sconosciuti all’istanza.
+  profili non elencati o ancora sconosciuti all’istanza. I profili già noti
+  e i feed RSS e Atom restano reperibili anche se il server di origine non risponde.
 - **Informazioni per le app** — Le app possono identificare il software e la
   versione del server. Prima di inviare un post possono verificare
   quali formati accetta il server, la durata massima dei video e il supporto

@@ -59,6 +59,52 @@ class SearchTest extends TestCase
             ->assertJsonPath('profiles.0.personId', $actor->id);
         $actor->update(['remote_suspended' => true]);
         $this->getJson($url.'&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertSentCount(2);
+    }
+
+    public function test_known_remote_profile_does_not_depend_on_webfinger_availability(): void
+    {
+        $actor = $this->remoteActor('alex', Actor::TYPE_PERSON);
+        Http::fake(['*' => Http::response([], 503)]);
+        $url = '/rest/v1/search?q=alex@social.example&type=profile';
+
+        $this->getJson($url)->assertOk()->assertJsonPath('profiles.0.personId', $actor->id);
+        $this->getJson($url.'&resolve=true')->assertOk()->assertJsonPath('profiles.0.personId', $actor->id);
+        Http::assertNothingSent();
+    }
+
+    public function test_exact_lookup_respects_domain_blocks_for_cached_profiles(): void
+    {
+        DomainBlock::query()->create(['domain' => 'social.example']);
+        $this->remoteActor('alex', Actor::TYPE_PERSON);
+        $feed = $this->remoteActor('news', Actor::TYPE_FEED);
+        $feed->update(['domain' => config('openbook.domain')]);
+        $this->getJson('/rest/v1/search?q=news@'.$feed->domain.'&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+        $this->getJson('/rest/v1/search?q=alex@social.example&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertNothingSent();
+    }
+
+    public function test_exact_lookup_finds_active_feeds_on_the_instance_domain(): void
+    {
+        $feed = $this->remoteActor('news', Actor::TYPE_FEED);
+        $feed->update(['domain' => config('openbook.domain'), 'discoverable' => false]);
+        $url = '/rest/v1/search?type=profile&resolve=true&q=news@'.$feed->domain;
+        $this->getJson($url)->assertOk()->assertJsonPath('profiles.0.personId', $feed->id);
+        $feed->update(['status' => Actor::STATUS_SUSPENDED]);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertNothingSent();
+    }
+
+    public function test_invalid_webfinger_link_fields_return_an_empty_profile_section(): void
+    {
+        $link = ['rel' => 'self', 'type' => 'application/activity+json', 'href' => 'https://social.example/users/alex'];
+        Http::fake(['https://social.example/.well-known/webfinger*' => ['links' => [
+            ['type' => ['application/activity+json']] + $link,
+            ['rel' => ['self']] + $link,
+            ['href' => []] + $link,
+        ]]]);
+        $this->getJson('/rest/v1/search?q=alex@social.example&resolve=true')->assertOk()->assertJsonCount(0, 'profiles');
+        Http::assertSentCount(1);
     }
 
     public function test_explicit_local_lookup_preserves_private_group_visibility(): void

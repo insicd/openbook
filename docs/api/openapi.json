@@ -950,7 +950,7 @@
           {
             "name": "resolve",
             "in": "query",
-            "description": "Set to true on explicit submission of a complete user@domain or @user@domain address. In mixed and profile searches, the profiles section then contains only the exact match, if available, even if unlisted or previously unknown. This may contact the remote server. hasMore.profiles is false and after is invalid for this lookup. Other categories, keywords and URLs retain local search behavior. Leave false for autocomplete.",
+            "description": "Set to true on explicit submission of a complete user@domain or @user@domain address. In mixed and profile searches, the profiles section then contains only the exact match, if available, even if unlisted or previously unknown. Known profiles and feeds are matched locally. Unknown remote addresses may require contacting the remote server. hasMore.profiles is false and after is invalid for this lookup. Other categories, keywords and URLs retain local search behavior. Leave false for autocomplete.",
             "schema": {
               "type": "boolean",
               "default": false

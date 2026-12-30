@@ -617,6 +617,8 @@ incluse le citazioni visibili.
 
 La ricerca è locale durante la digitazione. Su conferma esplicita, `resolve=true`
 con un indirizzo completo usa lo stesso `ActorHandleResolver` del web.
+La ricerca controlla prima gli indirizzi già noti e i feed pubblicati sul
+dominio locale. Solo gli indirizzi remoti sconosciuti richiedono WebFinger.
 Solo per il profilo risolto si omette il filtro di reperibilità. Restano i
 controlli di stato e visibilità. La sezione profili non ha pagine successive.
 L’importazione da URL resta sul web.

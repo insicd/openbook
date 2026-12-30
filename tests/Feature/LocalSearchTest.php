@@ -12,6 +12,7 @@ use App\Domain\Posts\PostAttachment;
 use App\Federation\Actors\Actor;
 use App\Infrastructure\Media\Media;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\Concerns\CreatesAccounts;
 use Tests\Concerns\CreatesRemoteActors;
 use Tests\TestCase;
@@ -23,6 +24,17 @@ use Tests\TestCase;
 class LocalSearchTest extends TestCase
 {
     use CreatesAccounts, CreatesRemoteActors, RefreshDatabase;
+
+    public function test_full_address_opens_a_known_remote_profile_without_webfinger(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $viewer = $this->createFullAccount('viewer');
+        $actor = $this->createRemoteActor('alex', 'social.example', ['discoverable' => false]);
+
+        $this->actingAs($viewer)->get(route('search.create', ['q' => '@alex@social.example']))
+            ->assertRedirect($actor->profileUrl());
+        Http::assertNothingSent();
+    }
 
     public function test_a_keyword_search_finds_local_people_by_username_display_name_and_bio(): void
     {

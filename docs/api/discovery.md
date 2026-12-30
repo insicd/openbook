@@ -95,8 +95,9 @@ from the first page.
 
 For autocomplete, leave `resolve` off. When a user submits a full address,
 use `GET /rest/v1/search?q=%40alex%40social.example&resolve=true`, optionally
-with `type=profile`. The server can contact the remote instance and find an
-unlisted or previously unknown profile. The profiles array contains at most
+with `type=profile`. The server first checks known profiles, including unlisted
+accounts and RSS or Atom feeds. It contacts the remote instance for unknown
+remote addresses. The profiles array contains at most
 one exact match. Do not send `after` for this lookup. Keywords, URLs, hashtags
 and posts still use local search.
 

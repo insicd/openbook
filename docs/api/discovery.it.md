@@ -102,8 +102,9 @@ partendo dalla prima pagina.
 Per i suggerimenti durante la digitazione ometti `resolve`. Quando l’utente
 conferma un indirizzo completo, usa
 `GET /rest/v1/search?q=%40alex%40social.example&resolve=true`, anche con
-`type=profile`. Il server può contattare l’istanza remota e trovare un profilo
-non elencato o ancora sconosciuto. La sezione dei profili contiene al massimo
+`type=profile`. Il server cerca prima tra i profili già noti, anche quelli non
+elencati, e i feed RSS e Atom. Per un indirizzo remoto sconosciuto contatta
+l’istanza di origine. La sezione dei profili contiene al massimo
 la corrispondenza esatta. Ometti `after` per questa richiesta. Parole chiave,
 URL, hashtag e post continuano a usare la ricerca locale.
 
