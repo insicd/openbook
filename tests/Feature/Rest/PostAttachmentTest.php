@@ -358,6 +358,24 @@ SH;
             ->assertJsonPath('postAttachments.0.mediaAltText', str_repeat('x', 1000));
     }
 
+    public function test_advertised_audio_format_is_preserved_when_staged_with_video(): void
+    {
+        $this->enableVideo();
+        config(['openbook.media.allowed_mime_types' => ['image/jpeg', 'audio/x-m4a']]);
+        $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonPath('instanceCapabilities.audio', true)
+            ->assertJsonPath('instanceUploadLimits.acceptedAudioMimeTypes', ['audio/x-m4a']);
+
+        $this->upload(['postAttachments' => [['filePart' => 'audio'], ['filePart' => 'video']]], [
+            'audio' => UploadedFile::fake()->create('recording.m4a', 1, 'audio/x-m4a'),
+            'video' => $this->video(),
+        ])->assertStatus(202);
+
+        $audio = PendingPostPublication::query()->sole()->attachments()->where('media_type', 'audio')->sole();
+        $this->assertSame('audio/x-m4a', $audio->mime_type);
+        $this->assertStringEndsWith('.m4a', $audio->path);
+    }
+
     public function test_invalid_video_is_rejected_without_leaving_a_staged_publication(): void
     {
         $this->enableVideo();

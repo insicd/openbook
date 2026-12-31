@@ -18,6 +18,24 @@ final class LocalActorResolver
             ->first();
     }
 
+    public function findByUsernameOrFeed(string $username): ?Actor
+    {
+        $local = $this->findByUsername($username);
+
+        if ($local !== null) {
+            return $local;
+        }
+
+        $domain = (string) config('openbook.domain');
+
+        return Actor::query()
+            ->where('type', Actor::TYPE_FEED)
+            ->where('preferred_username', mb_strtolower($username))
+            ->where('domain', $domain)
+            ->where('status', Actor::STATUS_ACTIVE)
+            ->first();
+    }
+
     /**
      * Profilo HTML locale: attivi e sospesi (oscurati). Gli account disabilitati
      * (Actor blocked) restano fuori e il controller risponde 404.

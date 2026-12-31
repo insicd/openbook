@@ -7,6 +7,7 @@
 | Raccolta | Confine e dimensione | Ordine |
 | --- | --- | --- |
 | Follower, seguiti e richieste ricevute | `after` = ultimo personId; `limit` 20 predefinito, massimo 100 | `sort=personId`; `direction=asc` predefinita o `desc` |
+| `/search` con `type` | `after` = ultimo personId, hashtagName o postId, `limit` 20/100 | Post dal più recente, profili per rilevanza, hashtag come descritto sotto |
 | `/me/hashtags` | `after` = ultimo hashtagName, `limit` 20/100 | `sort=hashtagName`, `direction=asc` |
 | `/me/posts`, `/posts?engine=world` e `/hashtags/{tag}/posts` | `after` = ultimo postId; `limit` 20/100 | `sort=postPublishedAt`; `direction=desc` |
 | `/posts?engine=timeline` | `after` + `afterAt`; `limit` 20/100 | `sort=postTimelineAt`; `direction=desc` |
@@ -78,8 +79,12 @@ la aggiungono o la rimuovono dalla collezione indicata e rispondono `204`.
 
 `GET /rest/v1/search?q=alex` restituisce un array per ogni tipo di entità
 cercato. Il parametro facoltativo `type` limita la ricerca a un tipo di entità.
-Senza filtro la risposta include sia `profiles` sia `hashtags`. Ogni sezione
-senza corrispondenze contiene un array vuoto. Il limite vale per sezione.
+Senza filtro la risposta include `profiles`, `hashtags` e `posts`. Ogni sezione
+senza corrispondenze contiene un array vuoto. Il server restituisce fino a 20 risultati
+per categoria. Ogni voce di `hasMore` corrisponde
+a un elenco restituito. Ad esempio, `hasMore.profiles: true` indica che ci
+sono altri profili. Per esplorarli, ripeti la ricerca con `type=profile`
+partendo dalla prima pagina.
 
 - `type=profile` restituisce solo `profiles` come elenco di `PersonReference`.
   La ricerca per nome, username o handle include persone, bot, feed e community
@@ -87,11 +92,30 @@ senza corrispondenze contiene un array vuoto. Il limite vale per sezione.
 - `type=hashtag` restituisce solo `hashtags` come elenco di `Hashtag`. Ad esempio
   `/rest/v1/search?q=%23foto&type=hashtag` trova i nomi che contengono foto.
   La corrispondenza esatta precede gli altri risultati in ordine alfabetico.
+- `type=post` restituisce solo `posts` in formato `Post`, dal più recente.
+  La ricerca considera testo, titolo, avviso sui contenuti e testo alternativo
+  degli allegati. Ogni post compare una sola volta, anche se più allegati
+  corrispondono alla ricerca. Valgono le stesse regole del web per visibilità,
+  blocchi e indicizzazione.
+  I messaggi delle conversazioni private sono esclusi.
 
-Il termine di ricerca è obbligatorio. Lunghezza minima e limite dei risultati
-sono decisi dall’istanza. I valori predefiniti sono due caratteri e dieci
-risultati. La ricerca restituisce un insieme limitato di risultati e supporta
-la rivalidazione privata via ETag.
+Per i suggerimenti durante la digitazione ometti `resolve`. Quando l’utente
+conferma un indirizzo completo, usa
+`GET /rest/v1/search?q=%40alex%40social.example&resolve=true`, anche con
+`type=profile`. Il server cerca prima tra i profili già noti, anche quelli non
+elencati, e i feed RSS e Atom. Per un indirizzo remoto sconosciuto contatta
+l’istanza di origine. La sezione dei profili contiene al massimo
+la corrispondenza esatta. Ometti `after` per questa richiesta. Parole chiave,
+URL, hashtag e post continuano a usare la ricerca locale.
+
+Solo con `type` puoi usare `limit` (da 1 a 100, predefinito 20) e `after`.
+Se il flag della categoria è vero, segui il collegamento `Link` con
+`rel="next"`. Il cursore è il `personId`, il nome canonico `hashtagName` o il `postId`
+dell’ultimo risultato. Se il riferimento non è più disponibile per la stessa
+ricerca, il server restituisce 422. Riparti dalla prima pagina.
+
+Il termine è obbligatorio. L’istanza decide la lunghezza minima.
+La ricerca supporta la rivalidazione privata via ETag.
 
 ## Blocchi personali
 

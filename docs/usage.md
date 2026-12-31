@@ -173,9 +173,10 @@ hashtags; after your first follow, the button at the bottom lets you keep explor
 
 Search finds known profiles (people, bots, RSS feeds and public communities),
 hashtags and visible events. Typing suggestions stay on those profiles and
-hashtags. Submitting a keyword also searches the text of public posts already
-known to the instance (local and cached remote), plus local comments. Local
-people’s public posts still require their indexing consent. To find a remote
+hashtags. Submitting a keyword also searches local comments and public posts
+already known to the instance. For posts, this includes the content, title,
+content warning and attachment alt text. Local people’s public posts still
+require their indexing consent. To find a remote
 account not yet cached, use its full address `user@domain`. Mentions while
 writing recognize local and already-known remote accounts: search for a new
 remote address first.
@@ -244,7 +245,7 @@ audience for new posts. You can change the audience before publishing each post.
   allows automatic approval of requests to include your profile in collections.
   If you turn it off, people can still find your profile by its exact address.
 - **Show my public posts in search results** lets others find your public
-  posts by searching for words in the text.
+  posts by searching their text or the alt text of attachments.
 
 In **Settings → Account and privacy → Time zone**, **Automatic — from your device** follows
 your browser's time zone, including when travelling or changing devices. Choose

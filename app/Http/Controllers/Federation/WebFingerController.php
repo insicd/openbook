@@ -39,7 +39,7 @@ final class WebFingerController extends Controller
 
         $actor = $username === InstanceRelayActor::USERNAME
             ? $this->relayActor->getOrCreate()
-            : $this->findActor($username);
+            : $this->localActors->findByUsernameOrFeed($username);
 
         if ($actor === null || ! $actor->isActive()) {
             throw new NotFoundHttpException;
@@ -106,24 +106,6 @@ final class WebFingerController extends Controller
                 ],
             ],
         ], 200, ['Content-Type' => 'application/jrd+json; charset=utf-8']);
-    }
-
-    private function findActor(string $username): ?Actor
-    {
-        $local = $this->localActors->findByUsername($username);
-
-        if ($local !== null) {
-            return $local;
-        }
-
-        $domain = (string) config('openbook.domain');
-
-        return Actor::query()
-            ->where('type', Actor::TYPE_FEED)
-            ->where('preferred_username', mb_strtolower($username))
-            ->where('domain', $domain)
-            ->where('status', Actor::STATUS_ACTIVE)
-            ->first();
     }
 
     private function extractLocalUsername(string $resource): ?string

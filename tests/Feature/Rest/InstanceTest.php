@@ -35,7 +35,11 @@ class InstanceTest extends TestCase
         config(['app.url' => 'https://social.example/', 'openbook.domain' => 'social.example']);
         $this->phpUploadSettings();
         config(['openbook.media.max_size_kb' => 8192, 'openbook.media.max_attachments_per_post' => 4,
-            'openbook.video.enabled' => false, 'openbook.video.max_upload_mb' => 40]);
+            'openbook.media.allowed_mime_types' => ['image/jpeg', 'audio/mpeg', 'image/png'],
+            'openbook.media.vips_enabled' => false,
+            'openbook.video.allowed_mime_types' => ['video/mp4', 'application/mp4'],
+            'openbook.video.enabled' => false, 'openbook.video.max_upload_mb' => 40,
+            'openbook.video.max_duration_seconds' => 180]);
     }
 
     private function phpUploadSettings(array $overrides = []): void
@@ -50,7 +54,15 @@ class InstanceTest extends TestCase
     private function defaultUploadLimits(): array
     {
         return ['maxAttachmentsPerPost' => 4, 'maxAttachmentBytes' => 8388608,
-            'maxVideoAttachmentBytes' => null, 'maxRequestBytes' => 134217728];
+            'maxVideoAttachmentBytes' => null, 'maxRequestBytes' => 134217728,
+            'maxVideoDurationSeconds' => null, 'acceptedImageMimeTypes' => ['image/jpeg', 'image/png'],
+            'acceptedAudioMimeTypes' => ['audio/mpeg'], 'acceptedVideoMimeTypes' => []];
+    }
+
+    private function defaultCapabilities(): array
+    {
+        return ['video' => false, 'audio' => true, 'avif' => false, 'hdr' => false,
+            'geotagging' => false, 'exif' => true];
     }
 
     #[DataProvider('uploadLimitCases')]
@@ -58,7 +70,18 @@ class InstanceTest extends TestCase
     {
         $this->phpUploadSettings($ini);
         config(['openbook.video.enabled' => $videoEnabled]);
-        $this->getJson('/rest/v1/instance')->assertOk()->assertJsonPath('instanceUploadLimits', $expected);
+        $uploads = $expected['maxAttachmentsPerPost'] > 0;
+        $video = $uploads && $videoEnabled;
+        $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonPath('instanceUploadLimits', $expected + [
+                'maxVideoDurationSeconds' => $video ? 180 : null,
+                'acceptedImageMimeTypes' => $uploads ? ['image/jpeg', 'image/png'] : [],
+                'acceptedAudioMimeTypes' => $uploads ? ['audio/mpeg'] : [],
+                'acceptedVideoMimeTypes' => $video ? ['video/mp4', 'application/mp4'] : [],
+            ])
+            ->assertJsonPath('instanceCapabilities.video', $video)
+            ->assertJsonPath('instanceCapabilities.audio', $uploads)
+            ->assertJsonPath('instanceCapabilities.exif', $uploads);
     }
 
     public static function uploadLimitCases(): array
@@ -84,6 +107,67 @@ class InstanceTest extends TestCase
                 ['maxAttachmentsPerPost' => 0, 'maxAttachmentBytes' => 8388608,
                     'maxVideoAttachmentBytes' => null, 'maxRequestBytes' => 134217728]],
         ];
+    }
+
+    public function test_avif_input_does_not_imply_hdr_and_exif_is_independent_of_account_preferences(): void
+    {
+        config(['openbook.media.allowed_mime_types' => ['image/avif', 'audio/unknown', 'image/jpeg']]);
+        $this->viewer->settings->update(['share_photo_exif' => false]);
+        $first = $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonPath('instanceCapabilities.avif', true)
+            ->assertJsonPath('instanceCapabilities.hdr', false)
+            ->assertJsonPath('instanceCapabilities.exif', true)
+            ->assertJsonPath('instanceCapabilities.audio', false)
+            ->assertJsonPath('instanceUploadLimits.acceptedAudioMimeTypes', [])
+            ->assertJsonPath('instanceUploadLimits.acceptedImageMimeTypes', ['image/avif', 'image/jpeg']);
+        $this->viewer->settings->update(['share_photo_exif' => true]);
+        $this->withHeader('If-None-Match', $first->headers->get('ETag'))->getJson('/rest/v1/instance')->assertNotModified();
+    }
+
+    public function test_capabilities_and_video_duration_follow_admin_changes_and_invalidate_the_etag(): void
+    {
+        $settings = app(InstanceSettings::class);
+        $first = $this->getJson('/rest/v1/instance')->assertOk();
+        $settings->update([InstanceSettings::KEY_VIPS_ENABLED => true]);
+        $hdr = $this->withHeader('If-None-Match', $first->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceCapabilities.hdr', true)
+            ->assertJsonPath('instanceCapabilities.avif', true)
+            ->assertJsonPath('instanceUploadLimits.acceptedImageMimeTypes', ['image/jpeg', 'image/png', 'image/avif']);
+        SystemSetting::put(InstanceSettings::KEY_LOCATIONS_CATALOG_READY, '1');
+        $geo = $this->withHeader('If-None-Match', $hdr->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceCapabilities.geotagging', true);
+        SystemSetting::put(InstanceSettings::KEY_VIDEO_ENABLED, '1');
+        $video = $this->withHeader('If-None-Match', $geo->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceCapabilities.video', true);
+        SystemSetting::put(InstanceSettings::KEY_VIDEO_MAX_DURATION_SECONDS, '45');
+        $this->withHeader('If-None-Match', $video->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceUploadLimits.maxVideoDurationSeconds', 45);
+        Http::assertNothingSent();
+    }
+
+    public function test_disabling_uploads_hides_all_attachment_capabilities_but_keeps_geotagging(): void
+    {
+        app(InstanceSettings::class)->update([
+            InstanceSettings::KEY_VIPS_ENABLED => true,
+            InstanceSettings::KEY_VIDEO_ENABLED => true,
+        ]);
+        SystemSetting::put(InstanceSettings::KEY_LOCATIONS_CATALOG_READY, '1');
+        $enabled = $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonPath('instanceCapabilities', [
+                'video' => true, 'audio' => true, 'avif' => true,
+                'hdr' => true, 'geotagging' => true, 'exif' => true,
+            ]);
+
+        $this->phpUploadSettings(['max_file_uploads' => '0']);
+        $this->withHeader('If-None-Match', $enabled->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceCapabilities', [
+                'video' => false, 'audio' => false, 'avif' => false,
+                'hdr' => false, 'geotagging' => true, 'exif' => false,
+            ])
+            ->assertJsonPath('instanceUploadLimits.maxVideoDurationSeconds', null)
+            ->assertJsonPath('instanceUploadLimits.acceptedImageMimeTypes', [])
+            ->assertJsonPath('instanceUploadLimits.acceptedAudioMimeTypes', [])
+            ->assertJsonPath('instanceUploadLimits.acceptedVideoMimeTypes', []);
     }
 
     public function test_administrator_overrides_and_php_limit_changes_invalidate_the_etag(): void
@@ -122,6 +206,8 @@ class InstanceTest extends TestCase
             'instanceContactEmail' => 'contact@example.test',
             'instancePrivacyPolicyUrl' => 'https://social.example/privacy',
             'instanceRulesUrl' => 'https://social.example/regole',
+            'instanceCapabilities' => $this->defaultCapabilities(),
+            'instanceSoftware' => 'OpenBook', 'instanceVersion' => config('openbook.version'),
             'instanceUploadLimits' => $this->defaultUploadLimits(),
             'instanceIcon' => 'https://social.example/storage/'.self::ICON_DIRECTORY.'/icon-512.png',
         ])->assertHeader('Content-Type', 'application/json');
@@ -141,6 +227,8 @@ class InstanceTest extends TestCase
         $this->getJson('/rest/v1/instance')->assertOk()->assertExactJson([
             'instanceName' => 'Fallback Social', 'instanceDomain' => 'social.example',
             'instanceUrl' => 'https://social.example', 'instanceDescription' => '',
+            'instanceCapabilities' => $this->defaultCapabilities(),
+            'instanceSoftware' => 'OpenBook', 'instanceVersion' => config('openbook.version'),
             'instanceUploadLimits' => $this->defaultUploadLimits(),
         ]);
         $this->assertNotEmpty($queries);
@@ -206,6 +294,20 @@ class InstanceTest extends TestCase
         }
         $changed->assertJsonPath('instancePrivacyPolicyUrl', 'https://new.example/openbook/privacy')
             ->assertJsonPath('instanceRulesUrl', 'https://new.example/openbook/regole');
+    }
+
+    public function test_software_version_is_independent_of_site_branding_and_invalidates_the_etag(): void
+    {
+        config(['openbook.version' => '26.48.rc1', 'openbook.release_label' => '26.48.rc1 - Example']);
+        SystemSetting::put(InstanceSettings::KEY_SITE_NAME, 'Example Social');
+        $first = $this->getJson('/rest/v1/instance')->assertOk()
+            ->assertJsonPath('instanceName', 'Example Social')
+            ->assertJsonPath('instanceSoftware', 'OpenBook')
+            ->assertJsonPath('instanceVersion', '26.48.rc1');
+
+        config(['openbook.version' => '26.48']);
+        $this->withHeader('If-None-Match', $first->headers->get('ETag'))->getJson('/rest/v1/instance')
+            ->assertOk()->assertJsonPath('instanceVersion', '26.48');
     }
 
     public function test_authentication_and_scope_checks_precede_304(): void

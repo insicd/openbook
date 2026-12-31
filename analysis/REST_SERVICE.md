@@ -97,6 +97,8 @@ Metadati da InstanceSettings e limiti effettivi di upload, senza conteggi o stat
 | Nome campo | Tipo campo | Obbligatorio | Nullable | Descrizione |
 | --- | --- | --- | --- | --- |
 | `instanceName` | string | Sì | No | Nome configurato dell’istanza; riusa InstanceSettings::siteName. |
+| `instanceSoftware` | string | Sì | No | Nome del software del server, indipendente dal nome dell’istanza. |
+| `instanceVersion` | string | Sì | No | Versione tecnica, con eventuale suffisso di prerelease e senza nome in codice. |
 | `instanceDomain` | string | Sì | No | Dominio configurato, come usato dagli indirizzi federati. |
 | `instanceUrl` | string; uri | Sì | No | URL base configurato dell’istanza, senza slash finale. |
 | `instanceDescription` | string | Sì | No | Descrizione configurata, senza rendering aggiuntivo; stringa vuota se assente. |
@@ -105,10 +107,13 @@ Metadati da InstanceSettings e limiti effettivi di upload, senza conteggi o stat
 | `instanceContactPerson` | PersonReference | No | No | Referente configurato, se ancora amministratore con account e attore attivi. |
 | `instancePrivacyPolicyUrl` | string; uri | No | No | URL assoluto dell’informativa, se presente. |
 | `instanceRulesUrl` | string; uri | No | No | URL assoluto del regolamento, se presente. |
+| `instanceCapabilities` | object | Sì | No | Flag booleani per video, audio, avif, hdr, geotagging ed exif. Descrivono le funzionalità dell’istanza per i nuovi post. La preferenza personale di condivisione EXIF rimane separata. |
 | `instanceUploadLimits` | object | Sì | No | Limiti pubblici per controllare l'upload prima dell'invio; dimensioni in byte. |
 | `instanceUploadLimits.maxAttachmentsPerPost` | integer | Sì | No | Minimo tra limite OpenBook e PHP `max_file_uploads`; zero se gli upload sono disabilitati. |
 | `instanceUploadLimits.maxAttachmentBytes` | integer | Sì | No | Minimo tra limite immagini/audio OpenBook e PHP `upload_max_filesize`, quando quest'ultimo è positivo. |
 | `instanceUploadLimits.maxVideoAttachmentBytes` | integer | Sì | Sì | Analogo limite per video; null quando i video sono disabilitati. |
+| `instanceUploadLimits.maxVideoDurationSeconds` | integer | Sì | Sì | Durata massima in secondi, null se il caricamento video non è disponibile. |
+| `instanceUploadLimits.acceptedImageMimeTypes`, `acceptedAudioMimeTypes`, `acceptedVideoMimeTypes` | array | Sì | No | Formati in ingresso per tipo di allegato, lista vuota se non disponibile. |
 | `instanceUploadLimits.maxRequestBytes` | integer | Sì | Sì | PHP `post_max_size` per l'intera richiesta multipart, JSON e struttura inclusi; null se non positivo, quindi senza soglia finita. |
 
 I valori PHP sono letti durante la richiesta web, non dalla configurazione CLI.
@@ -564,7 +569,7 @@ di ambiente per il supporto autenticato.
 | Event | Catalogo/dettaglio, /me/events; follow «mi interessa» separato da participation «parteciperò», followers e participants. Definire Event e Location estesa. |
 | Hashtag | Raccolta dei post sotto `/hashtags/{tag}/posts`. Follow locale disponibile. Dettaglio, seguiti, ricerca e tendenze. Catalogo escluso per dimensioni. |
 | Media e post complessi | Allegati multipart e monitoraggio/annullamento tramite PostPublication proposti in [Allegati REST](REST_POST_ATTACHMENTS.md); niente upload indipendente /media. La modifica di allegati e citazioni e il supporto ai sondaggi restano successivi. |
-| Ricerca | `GET /search` supporta la ricerca di profili e hashtag. Restano da aggiungere le altre entità ricercabili. |
+| Ricerca | `GET /search` supporta la ricerca di profili, hashtag e post. Restano da aggiungere le altre entità ricercabili. |
 | Impostazioni | Contratti ancora da discutere. |
 
 Le liste generali future useranno relationship con valori multipli in OR e
@@ -592,10 +597,31 @@ La prima integrazione riusa `PeopleSearchQuery`, condivisa dalla ricerca per
 parole chiave e dai suggerimenti Web. Include persone, bot remoti, feed e
 community secondo gli stessi controlli di visibilità, pertinenza e stato.
 Sono ricercabili sia i profili locali sia quelli remoti già noti all'istanza,
-anche tramite handle. Si riusano soglia minima e limite della ricerca Web
-completa. I risultati sono limitati e senza paginazione in questa fase.
-La risoluzione federata e l'importazione da URL del flusso Web sono operazioni
-distinte dalla ricerca per parole chiave esposta qui.
+anche tramite handle. La soglia minima è condivisa con il web. La ricerca REST
+usa il limite predefinito delle collezioni (20 per categoria), indipendente da
+`OPENBOOK_SEARCH_PER_SECTION`. Ogni array ha un flag in `hasMore`, calcolato
+leggendo una riga in più. Con `type` valgono i limiti delle collezioni (20/100)
+e `Link` indica la pagina successiva. Il cursore `after` identifica un profilo
+o un post per UUID e un hashtag per nome canonico. La query verifica che il
+riferimento sia ancora visibile e corrisponda alla ricerca. Per profili e
+hashtag la paginazione usa priorità e chiave univoca (username e dominio
+per i profili, nome per gli hashtag).
+
+Per i post, `LocalSearchQuery::postsQuery` condivide con il web i criteri di
+ricerca e i controlli di accesso. Esclude anche gli autori sospesi dal server
+di origine. Per il testo alternativo usa `EXISTS` sulla relazione media, così
+più allegati corrispondenti non duplicano il post. `CollectionPagination`
+riprende dalla data di pubblicazione e dall’UUID in ordine decrescente.
+La risposta usa la stessa risorsa `Post` delle altre collezioni REST,
+incluse le citazioni visibili.
+
+La ricerca è locale durante la digitazione. Su conferma esplicita, `resolve=true`
+con un indirizzo completo usa lo stesso `ActorHandleResolver` del web.
+La ricerca controlla prima gli indirizzi già noti e i feed pubblicati sul
+dominio locale. Solo gli indirizzi remoti sconosciuti richiedono WebFinger.
+Solo per il profilo risolto si omette il filtro di reperibilità. Restano i
+controlli di stato e visibilità. La sezione profili non ha pagine successive.
+L’importazione da URL resta sul web.
 
 La rotta eredita autenticazione Bearer, scope `api` e limiti REST. Usa Problem
 Details per input invalidi ed ETag privato calcolato dopo aver rieseguito la

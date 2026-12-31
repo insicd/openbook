@@ -10,6 +10,7 @@ use App\Domain\Posts\Post;
 use App\Federation\Actors\Actor;
 use App\Http\Controllers\SearchController;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -59,9 +60,11 @@ final class LocalSearchQuery
         }
 
         $pattern = $this->likePattern($term);
+        $posts = $this->postsQuery($term, $viewer)->with(Post::CARD_RELATIONS)->limit($limit)->get();
+        Post::annotateViewerState($posts, $viewer);
 
         return [
-            'posts' => $this->posts($pattern, $viewer, $limit),
+            'posts' => $posts,
             'comments' => $this->comments($pattern, $viewer, $limit),
             'hashtags' => $this->hashtags(Hashtag::normalize($term), $limit),
             'events' => $this->events($pattern, $viewer, $limit),
@@ -107,18 +110,19 @@ final class LocalSearchQuery
         ];
     }
 
-    /**
-     * @return Collection<int, Post>
-     */
-    private function posts(string $pattern, ?Actor $viewer, int $limit): Collection
+    /** @return Builder<Post> */
+    public function postsQuery(string $term, ?Actor $viewer): Builder
     {
-        $posts = Post::query()
+        $pattern = $this->likePattern($term);
+
+        return Post::query()
             ->select('posts.*')
-            ->with(Post::CARD_RELATIONS)
-            ->excludingPrivateMessages()
+            ->availableTo($viewer)
             ->join('actors', 'actors.id', '=', 'posts.actor_id')
             ->where('actors.status', Actor::STATUS_ACTIVE)
-            ->where('posts.status', Post::STATUS_PUBLISHED)
+            ->where(function (Builder $query) {
+                $query->where('actors.is_local', true)->orWhere('actors.remote_suspended', false);
+            })
             ->where(function ($query) use ($pattern) {
                 $this->whereContains($query, 'posts.body', $pattern);
                 $query->orWhere(function ($query) use ($pattern) {
@@ -127,8 +131,10 @@ final class LocalSearchQuery
                 $query->orWhere(function ($query) use ($pattern) {
                     $this->whereContains($query, 'posts.content_warning', $pattern);
                 });
+                $query->orWhereHas('media', function (Builder $media) use ($pattern) {
+                    $this->whereContains($media, 'media.alt_text', $pattern);
+                });
             })
-            ->visibleTo($viewer)
             ->where(function ($query) use ($viewer) {
                 $query->where(function ($query) {
                     $query->where('posts.visibility', Post::VISIBILITY_PUBLIC)
@@ -143,13 +149,7 @@ final class LocalSearchQuery
                 }
             })
             ->orderByDesc('posts.published_at')
-            ->orderByDesc('posts.id')
-            ->limit($limit)
-            ->get();
-
-        Post::annotateViewerState($posts, $viewer);
-
-        return $posts;
+            ->orderByDesc('posts.id');
     }
 
     /**
@@ -244,26 +244,19 @@ final class LocalSearchQuery
     }
 
     /**
-     * @return Collection<int, Hashtag>
+     * @return Models<int, Hashtag>|null
      */
-    public function hashtags(string $normalizedTerm, int $limit): Collection
+    public function hashtags(string $normalizedTerm, int $limit, ?string $after = null): ?Models
     {
         if ($normalizedTerm === '') {
-            return collect();
+            return $after === null ? new Models : null;
         }
 
-        $pattern = $this->likePattern($normalizedTerm);
+        $query = Hashtag::query()->select(['id', 'name']);
+        $this->whereContains($query, 'name', $this->likePattern($normalizedTerm));
 
-        return Hashtag::query()
-            ->select(['id', 'name'])
-            ->where(function ($query) use ($pattern) {
-                $this->whereContains($query, 'name', $pattern);
-            })
-            // Match esatto in cima quando si cerca "#tag" o "tag".
-            ->orderByRaw('case when name = ? then 0 else 1 end', [$normalizedTerm])
-            ->orderBy('name')
-            ->limit($limit)
-            ->get();
+        return RankedSearch::get($query, 'case when name = ? then 0 else 1 end',
+            [$normalizedTerm], ['name'], $limit, $after, 'name');
     }
 
     /** @return Collection<int, Event> */

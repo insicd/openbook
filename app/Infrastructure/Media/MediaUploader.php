@@ -21,18 +21,6 @@ final class MediaUploader
 {
     use ManipulatesImagesWithGd, NormalizesPublicDiskPermissions;
 
-    private const AUDIO_EXTENSIONS = [
-        'audio/mpeg' => 'mp3',
-        'audio/ogg' => 'ogg',
-        'audio/wav' => 'wav',
-        'audio/x-wav' => 'wav',
-        'audio/mp4' => 'm4a',
-        'audio/x-m4a' => 'm4a',
-        'audio/flac' => 'flac',
-        'audio/webm' => 'webm',
-        'audio/aac' => 'aac',
-    ];
-
     public function __construct(private readonly int $previewSize = Media::PREVIEW_SIZE) {}
 
     public function store(UploadedFile $file, Actor $actor, ?string $altText = null): Media
@@ -220,9 +208,7 @@ final class MediaUploader
 
     private function storeAudio(UploadedFile $file, Actor $actor, string $mimeType, ?string $altText): Media
     {
-        $allowedMimeTypes = (array) config('openbook.media.allowed_mime_types');
-
-        if (! in_array($mimeType, $allowedMimeTypes, true) || ! isset(self::AUDIO_EXTENSIONS[$mimeType])) {
+        if (! AttachmentAudioFormats::allows($mimeType)) {
             throw new InvalidArgumentException("Tipo di file non consentito: {$mimeType}.");
         }
 
@@ -232,7 +218,7 @@ final class MediaUploader
             throw new InvalidArgumentException('Il file supera la dimensione massima consentita.');
         }
 
-        $extension = self::AUDIO_EXTENSIONS[$mimeType];
+        $extension = AttachmentAudioFormats::EXTENSIONS[$mimeType];
         $randomName = Str::uuid()->toString().'.'.$extension;
         $directory = 'media/'.date('Y/m');
         $path = $directory.'/'.$randomName;

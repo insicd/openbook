@@ -44,4 +44,20 @@ final class FederatedHandleParser
 
         return [$parts[0], $parts[1]];
     }
+
+    /** @return array{string, string}|null */
+    public static function exactAddress(string $query): ?array
+    {
+        if (strlen($query) > 2048 || preg_match('~^(?:acct:)?@?([^@\s/:?#]+)@([^@\s/:?#]+)$~uD', $query, $parts) !== 1) {
+            return null;
+        }
+
+        $domain = $parts[2];
+        if (strcasecmp($domain, (string) config('openbook.domain')) !== 0
+            && (! str_contains($domain, '.') || ! filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME))) {
+            return null;
+        }
+
+        return [$parts[1], $domain];
+    }
 }

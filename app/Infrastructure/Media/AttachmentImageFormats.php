@@ -62,9 +62,10 @@ final class AttachmentImageFormats
         return function_exists('imagecreatefromavif') ? (@imagecreatefromavif($path) ?: null) : null;
     }
 
+    /** @return list<string> */
     public static function allowedImages(): array
     {
-        return array_intersect(config('openbook.media.allowed_mime_types'), array_keys(self::EXTENSIONS));
+        return array_values(array_intersect(config('openbook.media.allowed_mime_types'), array_keys(self::EXTENSIONS)));
     }
 
     public static function allows(string $mime): bool
